@@ -15,4 +15,12 @@ run:
 image:
 	docker build --platform linux/amd64 -t harness:dev .
 
-.PHONY: test lint fmt run image
+up: image
+	docker rm -f harness 2>/dev/null || true
+	docker run -d --name harness --env-file .env -e HARNESS_STATE_DIR=/data/state -e HARNESS_WORKDIR=/data/work \
+		-v "$(CURDIR)/state/docker:/data" -p 8080:8080 harness:dev
+
+tunnel:
+	uv run python scripts/tunnel.py 8080
+
+.PHONY: test lint fmt run image up tunnel

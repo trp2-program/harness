@@ -15,6 +15,8 @@ class SignatureVerifier:
         self._seen: dict[str, int] = {}
 
     def verify(self, headers: Mapping[str, str], raw_body: bytes, now: int) -> None:
+        if not self._bearer:
+            raise AuthError("no registration secret set yet")
         if not hmac.compare_digest(headers.get("authorization", ""), f"Bearer {self._bearer}"):
             raise AuthError("bad bearer")
         t, sig = _parse(headers.get("x-simhours-signature", ""))

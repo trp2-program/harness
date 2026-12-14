@@ -17,7 +17,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
-            registration_secret=os.environ["SIMHOURS_REGISTRATION_SECRET"],
+            registration_secret=os.environ.get("SIMHOURS_REGISTRATION_SECRET", ""),
             state_dir=Path(os.environ.get("HARNESS_STATE_DIR", "./state")),
             workdir=Path(os.environ.get("HARNESS_WORKDIR", "./work")),
             repo_url=os.environ.get("HARNESS_REPO_URL", cls.repo_url),

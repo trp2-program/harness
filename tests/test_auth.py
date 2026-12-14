@@ -42,3 +42,10 @@ def test_refuses_the_same_signed_call_twice():
 def test_refuses_a_call_without_a_signature_header():
     with pytest.raises(AuthError):
         SignatureVerifier(SECRET).verify({"authorization": f"Bearer {SECRET}"}, BODY, now=T)
+
+
+def test_refuses_everything_until_a_secret_is_set():
+    # a call signed with an empty key, which would pass if an empty secret were accepted
+    empty_key_sig = "948a8d0246d330f02787f96de7c4dcbc70dc8ddf91d6e6147820a754e78dc36c"
+    with pytest.raises(AuthError):
+        SignatureVerifier("").verify(headers(sig=empty_key_sig, bearer=""), BODY, now=T)
