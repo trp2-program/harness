@@ -150,3 +150,12 @@ async def test_a_rolling_daily_limit_does_not_refill_at_midnight():
     await p.complete("read", MSG)
 
     assert len(groq.calls) == 3
+
+
+def test_small_discovery_calls_go_to_groq_first_and_the_mold_stays_on_gemini():
+    from harness.models.config import build_pool
+
+    p = build_pool(env={})
+
+    assert p.routes["discover_small"][0].provider == "groq"
+    assert p.routes["discover"][0].provider == "gemini"
