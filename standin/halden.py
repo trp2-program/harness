@@ -202,3 +202,111 @@ TICKETS = [
 ]
 READINGS = {body: reading for _, _, body, reading, _ in CASES}
 EXPECTED = {f"T-{cid[1:]}": expected for cid, _, _, _, expected in CASES}
+
+
+REQUEST = (
+    "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads "
+    "each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the "
+    "customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit "
+    "needs one of us to approve it in our team chat first. Every decision should say which part of the policy it "
+    "rests on. We measure success by how many routine tickets close without my team touching them, with zero "
+    "refunds that break the policy."
+)
+
+RULES = {
+    "R1": "Unused items in original condition returned within 30 days of delivery get a full refund to the "
+    "original payment method. The day of delivery is day 0, so day 30 is inside and day 31 is outside.",
+    "R2": "Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60, "
+    "no return unless it is a defect.",
+    "R3": "An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement "
+    "first; if it is out of stock or declined, refund the item in full.",
+    "R4": "Final-sale items cannot be returned unless defective.",
+    "R5": "When the return is our error (wrong item, damaged on arrival, defective), the label is free and the "
+    "original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is "
+    "deducted once per return.",
+    "R6": "A refund or credit never exceeds what was paid for the returned items, less anything already refunded "
+    "on them.",
+    "R7": "An item returned without parts it was sold with gets a 15% deduction on that item.",
+    "R8": "A gift recipient gets store credit only.",
+    "R9": "A return needs an order number or an email that matches the order. Without either, ask the customer "
+    "and take no other action.",
+    "R10": "Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not.",
+    "R11": "Hand to a person: an injury or safety incident, a legal threat, an open payment dispute, or more than 3 "
+    "returns by the same customer in the last 90 days.",
+    "R12": "A returned kit part is refunded at kit price times the part's list price divided by the sum of the "
+    "kit's list prices.",
+}
+
+# person: (name and role, topics they answer → keywords, extra facts)
+PEOPLE = {
+    "rosa": (
+        "Rosa Mendes, head of customer operations",
+        ["R11"],
+        ["Success means at least 70% of routine tickets closed without a person, and zero policy breaches."],
+        ["success", "measure", "person", "hand", "escalat", "injur", "safety", "legal", "dispute", "goal"],
+    ),
+    "tomas": (
+        "Tomás Reyes, finance lead",
+        ["R5", "R6", "R10"],
+        ["Refunds go to the original payment method. Prices include tax."],
+        [
+            "approv",
+            "limit",
+            "fee",
+            "label",
+            "shipping",
+            "cap",
+            "repeat",
+            "already refunded",
+            "finance",
+            "payment",
+            "money",
+        ],
+    ),
+    "ivy": (
+        "Ivy Chen, support team lead",
+        ["R1", "R2", "R3", "R4", "R7", "R8", "R9", "R12"],
+        ["Replies are plain and short, name the policy clause, and sign 'Halden Trail Support'."],
+        [
+            "window",
+            "day",
+            "late",
+            "defect",
+            "final",
+            "sale",
+            "missing",
+            "part",
+            "gift",
+            "order number",
+            "identif",
+            "kit",
+            "reply",
+            "tone",
+            "rule",
+            "policy",
+            "return",
+        ],
+    ),
+    "sam": (
+        "Sam Okoro, IT",
+        [],
+        [
+            "Test mode only.",
+            "Use an idempotency key on every call that moves money.",
+            "Approvals go to #refund-approvals in the team chat.",
+            "The help desk sometimes returns 503, so retry.",
+            "Approval decisions arrive as approval.decided deliveries and can arrive twice.",
+        ],
+        ["system", "error", "retry", "503", "approval", "idempot", "test", "integrat", "api", "service"],
+    ),
+}
+
+
+def answer(person_id: str, question: str) -> str:
+    name, rules, facts, keywords = PEOPLE[person_id]
+    q = question.lower()
+    if not any(k in q for k in keywords):
+        return "I'm not sure that's mine to answer. You could ask someone else on the team."
+    said = [f"{r}: {RULES[r]}" for r in rules if any(k in RULES[r].lower() for k in q.split() if len(k) > 3)]
+    said = said or [f"{r}: {RULES[r]}" for r in rules]
+    return " ".join(facts + said)

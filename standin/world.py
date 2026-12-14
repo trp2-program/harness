@@ -218,6 +218,7 @@ class StandIn:
         self.copies = {"practice": World(), "live": World()}
         self.now = datetime.fromisoformat(start.replace("Z", "+00:00"))
         self.builds: list[dict] = []
+        self.questions: list[dict] = []
         self.changes: list[dict] = []
 
     def world_for(self, token: str) -> World:
@@ -249,6 +250,26 @@ def build_server(standin: StandIn) -> MCPServer:
             return tool
 
         _register(server, name, method, make())
+
+    @server.tool()
+    def world_brief() -> dict:
+        """The client's request and the people you can ask."""
+        return {
+            "client_name": "Halden Trail",
+            "request": halden.REQUEST,
+            "people": [{"id": pid, "name_and_role": p[0]} for pid, p in halden.PEOPLE.items()],
+        }
+
+    @server.tool()
+    def world_ask(person_id: str, question: str) -> dict:
+        """Ask one person one question. Up to 60 questions per order."""
+        if len(standin.questions) >= 60:
+            raise ServiceError("question limit reached (60 per order)")
+        if person_id not in halden.PEOPLE:
+            raise ServiceError(f"no person {person_id}")
+        reply = halden.answer(person_id, question)
+        standin.questions.append({"person_id": person_id, "question": question, "answer": reply})
+        return {"person_id": person_id, "answer": reply}
 
     @server.tool()
     def world_clock() -> dict:
