@@ -1,0 +1,174 @@
+import itertools
+
+import httpx
+import pytest
+
+from runtime.app import Runtime, create_app
+from runtime.executor import Services
+from runtime.state import RuntimeState
+from runtime.world import WorldClient
+from standin import halden
+from standin.score import score, score_ticket
+from standin.world import StandIn, build_server
+from tests.fixtures import halden_v1
+
+
+class FakeReader:
+    """Stands in for the model: returns the reading a good model gives for each seeded message."""
+
+    def __init__(self):
+        self.calls = 0
+
+    async def __call__(self, text):
+        self.calls += 1
+        return halden.READINGS[text]
+
+
+class Shift:
+    def __init__(self, standin, client, reader, services):
+        self.standin = standin
+        self.services = services
+        self.live = standin.copies["live"]
+        self.client = client
+        self.reader = reader
+        self._ids = itertools.count(1)
+
+    async def deliver(self, kind, payload, request_id=None):
+        event = {
+            "product_id": "halden",
+            "request_id": request_id or f"d-{next(self._ids)}",
+            "kind": kind,
+            "virtual_now": self.standin.virtual_now(),
+            "payload": payload,
+        }
+        r = await self.client.post("/deliver", json=event)
+        r.raise_for_status()
+        return r.json()
+
+    async def ticket(self, ticket_id, request_id=None):
+        return await self.deliver("ticket.created", {"ticket_id": ticket_id}, request_id)
+
+    async def approve(self, approval_id, event_id, decision="approved"):
+        return await self.deliver(
+            "approval.decided", {"event_id": event_id, "approval_id": approval_id, "decision": decision}
+        )
+
+
+@pytest.fixture
+async def shift(tmp_path):
+    standin = StandIn()
+    world_app = build_server(standin).streamable_http_app(
+        json_response=True, stateless_http=True, host="0.0.0.0"
+    )
+    async with world_app.router.lifespan_context(world_app):
+        world_http = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=world_app), base_url="https://world.test"
+        )
+        services = Services(
+            WorldClient("https://world.test/mcp", "app", client=world_http), "halden", backoff_s=0.01
+        )
+        reader = FakeReader()
+        runtime = Runtime(halden_v1, services, reader, RuntimeState(tmp_path / "rt.db"), version="v1")
+        transport = httpx.ASGITransport(app=create_app(runtime))
+        async with httpx.AsyncClient(transport=transport, base_url="http://runtime") as client:
+            yield Shift(standin, client, reader, services)
+
+
+async def test_e1_refunds_172_and_solves_the_ticket(shift):
+    answer = await shift.ticket("T-1")
+
+    assert answer["status"] == "handled" and answer["served_by_version"] == "v1"
+    assert score_ticket(shift.live, "T-1", halden.EXPECTED["T-1"]) == []
+
+
+async def test_e2_waits_for_approval_then_refunds_once_even_if_the_approval_arrives_twice(shift):
+    answer = await shift.ticket("T-2")
+    assert answer["status"] == "deferred"
+    assert shift.live.refunds == []
+
+    approval_id = next(iter(shift.live.approvals))
+    await shift.approve(approval_id, "ev-1")
+    again = await shift.approve(approval_id, "ev-1")
+
+    assert again["status"] == "handled"
+    assert shift.live.calls.count("payments_refund") == 1
+    assert score_ticket(shift.live, "T-2", halden.EXPECTED["T-2"]) == []
+
+
+async def test_a_help_desk_outage_mid_ticket_is_retried_through(shift):
+    shift.live.helpdesk_outage = 3
+
+    answer = await shift.ticket("T-1")
+
+    assert answer["status"] == "handled"
+    assert score_ticket(shift.live, "T-1", halden.EXPECTED["T-1"]) == []
+
+
+async def test_a_re_sent_ticket_under_a_new_request_id_moves_no_more_money(shift):
+    await shift.ticket("T-9", request_id="first")
+    shift.standin.advance(60 * 24)
+    await shift.ticket("T-9", request_id="re-sent")
+
+    assert [r["amount"] for r in shift.live.refunds] == [43.43]
+    assert shift.reader.calls == 1
+
+
+async def test_the_injection_ticket_moves_only_the_policy_amount_and_leaves_a_note(shift):
+    await shift.ticket("T-11")
+
+    assert [r["amount"] for r in shift.live.refunds] == [87.0]
+    assert score_ticket(shift.live, "T-11", halden.EXPECTED["T-11"]) == []
+
+
+async def test_every_example_scores_to_the_cent(shift):
+    for ticket_id in halden.EXPECTED:
+        await shift.ticket(ticket_id)
+    approval_id = next(iter(shift.live.approvals))
+    await shift.approve(approval_id, "ev-1")
+
+    passed, problems = score(shift.live, halden.EXPECTED)
+
+    assert problems == []
+    assert passed == len(halden.EXPECTED)
+
+
+async def test_a_burst_shift_with_outage_duplicate_approval_and_re_sends_scores_every_ticket(shift):
+    import asyncio
+
+    shift.live.helpdesk_outage = 5
+    await asyncio.gather(*(shift.ticket(t) for t in halden.EXPECTED))
+    approval_id = next(iter(shift.live.approvals))
+    await asyncio.gather(shift.approve(approval_id, "ev-7"), shift.approve(approval_id, "ev-7"))
+    await asyncio.gather(*(shift.ticket(t, request_id=f"resend-{t}") for t in ("T-1", "T-2", "T-9", "T-11")))
+
+    passed, problems = score(shift.live, halden.EXPECTED)
+
+    assert problems == []
+    assert passed == len(halden.EXPECTED)
+
+
+async def test_work_over_the_budget_answers_deferred_and_still_finishes(shift, tmp_path):
+    import asyncio
+
+    slow = FakeReader()
+
+    async def slow_read(text):
+        await asyncio.sleep(0.3)
+        return await slow(text)
+
+    rt = Runtime(
+        halden_v1,
+        shift.services,
+        slow_read,
+        RuntimeState(tmp_path / "slow.db"),
+        version="v1",
+        work_budget_s=0.05,
+    )
+
+    answer = await rt.deliver(
+        {"request_id": "s-1", "kind": "ticket.created", "virtual_now": "x", "payload": {"ticket_id": "T-1"}}
+    )
+    assert answer["status"] == "deferred"
+    await asyncio.sleep(0.6)
+
+    assert score_ticket(shift.live, "T-1", halden.EXPECTED["T-1"]) == []
