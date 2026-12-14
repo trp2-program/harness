@@ -1,0 +1,120 @@
+import asyncio
+import hashlib
+
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from runtime.contract import Action, Decision, Reading
+from runtime.executor import Services
+from runtime.state import RuntimeState
+
+
+class Runtime:
+    """Answers deliveries for one version: read, fetch, decide (module), then act with idempotency keys."""
+
+    def __init__(
+        self,
+        module,
+        services: Services,
+        reader,
+        state: RuntimeState,
+        version: str,
+        work_budget_s: float = 30.0,
+    ):
+        self.module = module
+        self.services = services
+        self.reader = reader
+        self.state = state
+        self.version = version
+        self.work_budget_s = work_budget_s
+        self._background: set[asyncio.Task] = set()
+        self._approval_locks: dict[str, asyncio.Lock] = {}
+
+    async def deliver(self, event: dict) -> dict:
+        task = asyncio.create_task(self._handle(event))
+        try:
+            status, summary = await asyncio.wait_for(asyncio.shield(task), self.work_budget_s)
+        except TimeoutError:
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
+            status, summary = "deferred", "accepted; still working and will finish in the background"
+        return {
+            "request_id": event["request_id"],
+            "status": status,
+            "served_by_version": self.version,
+            "summary": summary,
+        }
+
+    async def _handle(self, event: dict) -> tuple[str, str]:
+        if event["kind"] == "approval.decided":
+            return await self._approval(event["payload"])
+        try:
+            decision = await self._decide(event)
+        except Exception as e:  # noqa: BLE001 - any failure becomes a hand-off, never a guess (D20)
+            on_error = getattr(self.module, "on_error", None)
+            if on_error is None:
+                return "rejected", f"could not handle: {e}"
+            decision = on_error(event, str(e))
+        await self.services.run(decision.actions)
+        if decision.approval:
+            result = await self.services.act(decision.approval.request)
+            self.state.save_pending(
+                result["approval_id"],
+                [a.model_dump() for a in decision.approval.then],
+                [a.model_dump() for a in decision.approval.if_rejected],
+            )
+            return "deferred", decision.summary
+        return "handled", decision.summary
+
+    async def _decide(self, event: dict) -> Decision:
+        loop = asyncio.get_running_loop()
+
+        def read(tool, **args):
+            return asyncio.run_coroutine_threadsafe(self.services.read(tool, **args), loop).result(
+                timeout=120
+            )
+
+        text = await asyncio.to_thread(self.module.customer_text, event, read)
+        reading = await self._read(text) if text else None
+        facts = await asyncio.to_thread(self.module.fetch, event, reading, read)
+        return self.module.decide(event, facts, reading)
+
+    async def _read(self, text: str) -> Reading | None:
+        text_hash = hashlib.sha256(text.encode()).hexdigest()
+        cached = self.state.reading(text_hash)
+        if cached is not None:
+            return Reading.model_validate(cached)
+        reading = await self.reader(text)
+        if reading is not None:
+            self.state.save_reading(text_hash, reading.model_dump())
+        return reading
+
+    async def _approval(self, payload: dict) -> tuple[str, str]:
+        event_id, approval_id = payload["event_id"], payload["approval_id"]
+        async with self._approval_locks.setdefault(approval_id, asyncio.Lock()):
+            done = self.state.event_result(event_id)
+            if done:
+                return "handled", "duplicate approval event; nothing changed"
+            pending = self.state.pending(approval_id)
+            if pending is None:
+                return "rejected", f"unknown approval {approval_id}"
+            approved = (
+                payload.get("decision", "approved" if payload.get("approved") else "rejected") == "approved"
+            )
+            actions = [Action.model_validate(a) for a in pending[0 if approved else 1]]
+            await self.services.run(actions)
+            summary = f"approval {approval_id} {'approved' if approved else 'rejected'}; done"
+            self.state.save_event(event_id, {"summary": summary})
+            return "handled", summary
+
+
+def create_app(runtime: Runtime) -> Starlette:
+    async def deliver(request: Request):
+        return JSONResponse(await runtime.deliver(await request.json()))
+
+    async def health(_request: Request):
+        return JSONResponse({"status": "ok", "version": runtime.version})
+
+    return Starlette(routes=[Route("/deliver", deliver, methods=["POST"]), Route("/health", health)])
