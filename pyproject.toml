@@ -12,6 +12,7 @@ dependencies = [
     "openai",
     "pyyaml",
     "starlette",
+    "tzdata>=2026.6",
     "uvicorn",
     "z3-solver",
 ]

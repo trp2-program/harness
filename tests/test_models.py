@@ -1,0 +1,129 @@
+import pytest
+
+from harness.models.pool import Completion, ModelPool, NoCapacity, RateLimited, Scope, Target
+
+
+class FakeClock:
+    def __init__(self, t=1_000_000.0):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+class FakeTransport:
+    """Answers per key: 'ok' or 'limited'; records every call."""
+
+    def __init__(self, behaviour: dict[str, str], price_out=0.0):
+        self.behaviour = behaviour
+        self.calls: list[tuple[str, str]] = []
+
+    async def complete(self, key, model, messages, schema, max_tokens):
+        self.calls.append((key, model))
+        if self.behaviour.get(key) == "limited":
+            raise RateLimited(retry_after=30)
+        return Completion(text='{"ok": true}', model=model, input_tokens=100, output_tokens=20)
+
+
+def pool(transports, scopes, routes, clock=None, **kw):
+    return ModelPool(transports=transports, scopes=scopes, routes=routes, clock=clock or FakeClock(), **kw)
+
+
+MSG = [{"role": "user", "content": "hi"}]
+
+
+async def test_a_limited_key_hands_over_to_the_next_key_of_the_same_provider():
+    gemini = FakeTransport({"g1": "limited", "g2": "ok"})
+    p = pool(
+        {"gemini": gemini},
+        [Scope("gemini", "g1"), Scope("gemini", "g2")],
+        {"plan": [Target("gemini", "gemini-3.8-flash")]},
+    )
+
+    out = await p.complete("plan", MSG)
+
+    assert out.provider == "gemini" and out.scope == "gemini#2"
+    assert gemini.calls == [("g1", "gemini-3.8-flash"), ("g2", "gemini-3.8-flash")]
+    assert p.switches[-1]["from"] == "gemini#1"
+
+
+async def test_when_every_groq_key_is_limited_the_role_falls_to_the_next_provider():
+    groq = FakeTransport({"q1": "limited"})
+    gemini = FakeTransport({"g1": "ok"})
+    p = pool(
+        {"groq": groq, "gemini": gemini},
+        [Scope("groq", "q1"), Scope("gemini", "g1")],
+        {"read": [Target("groq", "openai/gpt-oss-120b"), Target("gemini", "gemini-3.8-flash")]},
+    )
+
+    out = await p.complete("read", MSG)
+
+    assert out.provider == "gemini"
+
+
+async def test_a_key_at_its_minute_limit_is_skipped_without_a_call():
+    clock = FakeClock()
+    gemini = FakeTransport({"g1": "ok", "g2": "ok"})
+    p = pool(
+        {"gemini": gemini},
+        [Scope("gemini", "g1"), Scope("gemini", "g2")],
+        {"plan": [Target("gemini", "gemini-3.8-flash")]},
+        clock=clock,
+        limits={("gemini", "gemini-3.8-flash"): {"rpm": 2, "rpd": 100}},
+    )
+
+    for _ in range(3):
+        await p.complete("plan", MSG)
+
+    assert [k for k, _ in gemini.calls] == ["g1", "g1", "g2"]
+    clock.t += 61
+    await p.complete("plan", MSG)
+    assert gemini.calls[-1][0] == "g1"
+
+
+HAIKU_PRICE = {("anthropic", "claude-haiku-5-5"): {"input": 0.10, "output": 0.50}}
+
+
+async def test_a_paid_call_that_could_pass_the_cap_is_refused_before_it_is_sent():
+    haiku = FakeTransport({"a1": "ok"})
+    p = pool(
+        {"anthropic": haiku},
+        [Scope("anthropic", "a1")],
+        {"examine": [Target("anthropic", "claude-haiku-5-5")]},
+        prices=HAIKU_PRICE,
+        spent_usd=5.4999,
+        cap_usd=5.50,
+    )
+
+    with pytest.raises(NoCapacity):
+        await p.complete("examine", MSG, max_tokens=4000)
+
+    assert haiku.calls == []
+
+
+async def test_paid_calls_add_their_reported_cost_to_the_running_total():
+    haiku = FakeTransport({"a1": "ok"})
+    p = pool(
+        {"anthropic": haiku},
+        [Scope("anthropic", "a1")],
+        {"examine": [Target("anthropic", "claude-haiku-5-5")]},
+        prices=HAIKU_PRICE,
+        spent_usd=1.0,
+        cap_usd=5.50,
+    )
+
+    out = await p.complete("examine", MSG)
+
+    # 100 input tokens at $0.10/M + 20 output tokens at $0.50/M
+    assert out.cost_usd == pytest.approx(0.00002)
+    assert p.spent_usd == pytest.approx(1.00002)
+
+
+def test_the_shipped_config_routes_reading_to_groq_first_and_prices_haiku():
+    from harness.models.config import build_pool
+
+    p = build_pool(env={"GROQ_API_KEY": "q", "GEMINI_API_KEYS": "g1, g2", "ANTHROPIC_API_KEY": "a"})
+
+    assert p.routes["read"][0] == Target("groq", "openai/gpt-oss-120b")
+    assert [s.name for s in p.scopes["gemini"]] == ["gemini#1", "gemini#2"]
+    assert p.prices[("anthropic", "claude-haiku-5-5")]["output"] == 0.50

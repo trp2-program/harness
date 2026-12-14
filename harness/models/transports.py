@@ -1,0 +1,88 @@
+import json
+
+import anthropic
+import openai
+
+from harness.models.pool import Completion, RateLimited
+
+BASE_URLS = {
+    "groq": "https://api.groq.com/openai/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "openrouter": "https://openrouter.ai/api/v1",
+}
+
+
+def _retry_after(err) -> float:
+    try:
+        return float(err.response.headers.get("retry-after", 60))
+    except (AttributeError, TypeError, ValueError):
+        return 60.0
+
+
+class OpenAICompatible:
+    """Groq, Gemini and OpenRouter through their OpenAI-compatible endpoints."""
+
+    def __init__(self, provider: str, timeout_s: float = 60.0):
+        self.base_url = BASE_URLS[provider]
+        self.timeout_s = timeout_s
+        self._clients: dict[str, openai.AsyncOpenAI] = {}
+
+    def _client(self, key: str) -> openai.AsyncOpenAI:
+        if key not in self._clients:
+            self._clients[key] = openai.AsyncOpenAI(
+                api_key=key, base_url=self.base_url, timeout=self.timeout_s, max_retries=0
+            )
+        return self._clients[key]
+
+    async def complete(self, key, model, messages, schema, max_tokens) -> Completion:
+        kwargs = {}
+        if schema:
+            kwargs["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "answer", "schema": schema, "strict": True},
+            }
+        try:
+            r = await self._client(key).chat.completions.create(
+                model=model, messages=messages, max_completion_tokens=max_tokens, **kwargs
+            )
+        except openai.RateLimitError as e:
+            raise RateLimited(_retry_after(e)) from e
+        usage = r.usage
+        return Completion(
+            text=r.choices[0].message.content or "",
+            model=model,
+            input_tokens=usage.prompt_tokens if usage else 0,
+            output_tokens=usage.completion_tokens if usage else 0,
+        )
+
+
+class Anthropic:
+    def __init__(self, timeout_s: float = 60.0):
+        self.timeout_s = timeout_s
+        self._clients: dict[str, anthropic.AsyncAnthropic] = {}
+
+    async def complete(self, key, model, messages, schema, max_tokens) -> Completion:
+        client = self._clients.setdefault(
+            key, anthropic.AsyncAnthropic(api_key=key, timeout=self.timeout_s, max_retries=0)
+        )
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        turns = [m for m in messages if m["role"] != "system"]
+        output_config: dict = {"effort": "low"}
+        if schema:
+            output_config["format"] = {"type": "json_schema", "schema": schema}
+        try:
+            r = await client.messages.create(
+                model=model,
+                max_tokens=max_tokens,
+                messages=turns,
+                output_config=output_config,
+                **({"system": system} if system else {}),
+            )
+        except anthropic.RateLimitError as e:
+            raise RateLimited(_retry_after(e)) from e
+        text = "".join(b.text for b in r.content if b.type == "text")
+        if r.stop_reason == "refusal":
+            text = json.dumps({"refused": True})
+        return Completion(
+            text=text, model=model, input_tokens=r.usage.input_tokens, output_tokens=r.usage.output_tokens
+        )

@@ -1,0 +1,143 @@
+import time
+from collections import deque
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
+from zoneinfo import ZoneInfo
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+class RateLimited(Exception):
+    def __init__(self, retry_after: float = 60.0):
+        super().__init__(f"rate limited, retry after {retry_after}s")
+        self.retry_after = retry_after
+
+
+class NoCapacity(Exception):
+    pass
+
+
+@dataclass
+class Completion:
+    text: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    provider: str = ""
+    scope: str = ""
+    cost_usd: float = 0.0
+
+
+@dataclass(frozen=True)
+class Target:
+    provider: str
+    model: str
+
+
+@dataclass
+class Scope:
+    """One quota scope: a Gemini project, a Groq organisation, an Anthropic account."""
+
+    provider: str
+    key: str
+    name: str = ""
+    cool_until: float = 0.0
+
+
+class Transport(Protocol):
+    async def complete(self, key, model, messages, schema, max_tokens) -> Completion: ...
+
+
+class ModelPool:
+    def __init__(
+        self,
+        transports: dict,
+        scopes: list[Scope],
+        routes: dict[str, list[Target]],
+        clock=time.time,
+        limits: dict[tuple[str, str], dict] | None = None,
+        prices: dict[tuple[str, str], dict] | None = None,
+        spent_usd: float = 0.0,
+        cap_usd: float = 5.50,
+    ):
+        self.prices = prices or {}
+        self.spent_usd = spent_usd
+        self.cap_usd = cap_usd
+        self.transports = transports
+        self.limits = limits or {}
+        self._minute: dict[tuple[str, str], deque] = {}
+        self._day: dict[tuple[str, str], tuple[str, int]] = {}
+        self.routes = routes
+        self.clock = clock
+        self.scopes: dict[str, list[Scope]] = {}
+        for s in scopes:
+            group = self.scopes.setdefault(s.provider, [])
+            s.name = s.name or f"{s.provider}#{len(group) + 1}"
+            group.append(s)
+        self.switches: list[dict] = []
+
+    async def complete(
+        self, role: str, messages: list[dict], schema: dict | None = None, max_tokens: int = 1024
+    ):
+        last = None
+        for target in self.routes[role]:
+            for scope in self.scopes.get(target.provider, []):
+                now = self.clock()
+                if scope.cool_until > now or not self._has_room(scope, target, now):
+                    continue
+                if self._worst_case(target, messages, max_tokens) + self.spent_usd > self.cap_usd:
+                    self.switches.append(
+                        {"at": now, "role": role, "from": scope.name, "reason": "budget cap"}
+                    )
+                    continue
+                self._count(scope, target, now)
+                try:
+                    out = await self.transports[target.provider].complete(
+                        scope.key, target.model, messages, schema, max_tokens
+                    )
+                except RateLimited as e:
+                    scope.cool_until = now + e.retry_after
+                    last = scope.name
+                    self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
+                    continue
+                out.provider, out.scope = target.provider, scope.name
+                out.cost_usd = self._cost(target, out.input_tokens, out.output_tokens)
+                self.spent_usd += out.cost_usd
+                return out
+        raise NoCapacity(f"no model available for role {role} (last tried {last})")
+
+    def _cost(self, target: Target, input_tokens: int, output_tokens: int) -> float:
+        price = self.prices.get((target.provider, target.model))
+        if not price:
+            return 0.0
+        return (input_tokens * price["input"] + output_tokens * price["output"]) / 1_000_000
+
+    def _worst_case(self, target: Target, messages: list[dict], max_tokens: int) -> float:
+        # ~4 characters per token, rounded up generously
+        chars = sum(len(str(m.get("content", ""))) for m in messages)
+        return self._cost(target, chars // 3 + 100, max_tokens)
+
+    def _has_room(self, scope: Scope, target: Target, now: float) -> bool:
+        limit = self.limits.get((target.provider, target.model))
+        if not limit:
+            return True
+        key = (scope.name, target.model)
+        minute = self._minute.setdefault(key, deque())
+        while minute and now - minute[0] >= 60:
+            minute.popleft()
+        day, used = self._day.get(key, ("", 0))
+        if day != _pacific_day(now):
+            used = 0
+        return len(minute) < limit.get("rpm", 10**9) and used < limit.get("rpd", 10**9)
+
+    def _count(self, scope: Scope, target: Target, now: float) -> None:
+        key = (scope.name, target.model)
+        self._minute.setdefault(key, deque()).append(now)
+        day, used = self._day.get(key, ("", 0))
+        today = _pacific_day(now)
+        self._day[key] = (today, used + 1 if day == today else 1)
+
+
+def _pacific_day(ts: float) -> str:
+    return datetime.fromtimestamp(ts, PACIFIC).date().isoformat()

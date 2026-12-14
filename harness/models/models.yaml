@@ -1,0 +1,16 @@
+# Role → ordered targets (D27, D44). Limits are per quota scope (Gemini project, Groq organisation).
+routes:
+  discover: [gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
+  plan: [gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
+  implement: [gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  examine: [groq/openai/gpt-oss-120b, anthropic/claude-haiku-5-5]
+  examine_change: [anthropic/claude-haiku-5-5, groq/openai/gpt-oss-120b]
+  read: [groq/openai/gpt-oss-120b, gemini/gemini-3.8-flash, anthropic/claude-haiku-5-5]
+limits:
+  gemini/gemini-4-hydrogen: {rpm: 5, rpd: 20}
+  gemini/gemini-3.8-flash: {rpm: 10, rpd: 250}
+  groq/openai/gpt-oss-120b: {rpm: 10, rpd: 100}
+  openrouter/nvidia/nemotron-3-ultra-550b-a55b:free: {rpm: 20, rpd: 50}
+prices:
+  anthropic/claude-haiku-5-5: {input: 0.10, output: 0.50}
+cap_usd: 5.50
