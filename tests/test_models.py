@@ -119,14 +119,15 @@ async def test_paid_calls_add_their_reported_cost_to_the_running_total():
     assert p.spent_usd == pytest.approx(1.00002)
 
 
-def test_the_shipped_config_routes_reading_to_groq_first_and_prices_haiku():
+def test_the_shipped_config_routes_reading_to_groq_first_and_uses_no_paid_model():
     from harness.models.config import build_pool
 
-    p = build_pool(env={"GROQ_API_KEY": "q", "GEMINI_API_KEYS": "g1, g2", "ANTHROPIC_API_KEY": "a"})
+    p = build_pool(env={"GROQ_API_KEY": "q", "GEMINI_API_KEYS": "g1, g2"})
 
     assert p.routes["read"][0] == Target("groq", "openai/gpt-oss-120b")
     assert [s.name for s in p.scopes["gemini"]] == ["gemini#1", "gemini#2"]
-    assert p.prices[("anthropic", "claude-haiku-5-5")]["output"] == 0.50
+    paid = [t for targets in p.routes.values() for t in targets if t.provider == "anthropic"]
+    assert paid == []
 
 
 async def test_a_rolling_daily_limit_does_not_refill_at_midnight():
