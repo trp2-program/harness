@@ -1,0 +1,108 @@
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS orders (
+    order_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    client_name TEXT,
+    request_text TEXT,
+    world TEXT NOT NULL,
+    virtual_now TEXT,
+    model_gateway TEXT,
+    state TEXT NOT NULL DEFAULT 'queued',
+    stage TEXT,
+    note TEXT,
+    release TEXT,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS deliveries (
+    request_id TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    virtual_now TEXT,
+    payload TEXT NOT NULL,
+    status TEXT NOT NULL,
+    served_by_version TEXT,
+    summary TEXT,
+    received_at REAL NOT NULL,
+    answered_at REAL NOT NULL
+);
+"""
+
+_DELIVERY_COLUMNS = (
+    "request_id",
+    "product_id",
+    "kind",
+    "virtual_now",
+    "payload",
+    "status",
+    "served_by_version",
+    "summary",
+    "received_at",
+    "answered_at",
+)
+_JSON_COLUMNS = {"world", "model_gateway", "release", "payload"}
+
+
+class Store:
+    def __init__(self, state_dir: Path):
+        state_dir.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(state_dir / "harness.db", check_same_thread=False, isolation_level=None)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.executescript(SCHEMA)
+        self._lock = threading.Lock()
+
+    def add_order(self, order: dict) -> tuple[dict, bool]:
+        """Insert the order unless its id exists; returns (stored order, created)."""
+        row = {**order, "created_at": time.time()}
+        cols = ", ".join(row)
+        marks = ", ".join(f":{k}" for k in row)
+        with self._lock:
+            cur = self._db.execute(f"INSERT OR IGNORE INTO orders ({cols}) VALUES ({marks})", _encode(row))
+        return self.get_order(order["order_id"]), cur.rowcount == 1
+
+    def get_order(self, order_id: str) -> dict | None:
+        row = self._db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+        return _decode(row)
+
+    def update_order(self, order_id: str, **fields) -> None:
+        sets = ", ".join(f"{k} = :{k}" for k in fields)
+        with self._lock:
+            self._db.execute(
+                f"UPDATE orders SET {sets} WHERE order_id = :order_id",
+                _encode({**fields, "order_id": order_id}),
+            )
+
+    def add_delivery(self, delivery: dict) -> dict:
+        """Store the first answer for a request_id; a repeat returns that first answer."""
+        with self._lock:
+            cols = ", ".join(_DELIVERY_COLUMNS)
+            marks = ", ".join(f":{c}" for c in _DELIVERY_COLUMNS)
+            self._db.execute(
+                f"INSERT OR IGNORE INTO deliveries ({cols}) VALUES ({marks})",
+                _encode(delivery),
+            )
+        return self.get_delivery(delivery["request_id"])
+
+    def get_delivery(self, request_id: str) -> dict | None:
+        row = self._db.execute("SELECT * FROM deliveries WHERE request_id = ?", (request_id,)).fetchone()
+        return _decode(row)
+
+
+def _encode(row: dict) -> dict:
+    return {k: json.dumps(v) if k in _JSON_COLUMNS and v is not None else v for k, v in row.items()}
+
+
+def _decode(row) -> dict | None:
+    if row is None:
+        return None
+    return {
+        k: json.loads(row[k]) if k in _JSON_COLUMNS and row[k] is not None else row[k] for k in row.keys()
+    }
