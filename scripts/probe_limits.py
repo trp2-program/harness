@@ -1,6 +1,6 @@
 """Send one tiny request per provider and print the rate-limit headers it returns (keys never printed).
 
-Run: uv run --env-file .env python scripts/probe_limits.py [groq|gemini|anthropic]
+Run: uv run --env-file .env python scripts/probe_limits.py [groq|gemini][:model] ...
 """
 
 import os
@@ -18,8 +18,10 @@ PROVIDERS = {
 }
 
 
-def probe(name: str) -> None:
+def probe(arg: str) -> None:
+    name, _, override = arg.partition(":")
     var, url, model = PROVIDERS[name]
+    model = override or model
     key = os.environ.get(var, "").split(",")[0].strip()
     if not key:
         print(f"{name}: {var} not set")

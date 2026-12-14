@@ -127,3 +127,25 @@ def test_the_shipped_config_routes_reading_to_groq_first_and_prices_haiku():
     assert p.routes["read"][0] == Target("groq", "openai/gpt-oss-120b")
     assert [s.name for s in p.scopes["gemini"]] == ["gemini#1", "gemini#2"]
     assert p.prices[("anthropic", "claude-haiku-5-5")]["output"] == 0.50
+
+
+async def test_a_rolling_daily_limit_does_not_refill_at_midnight():
+    clock = FakeClock(1_062_000.0)  # 23:00 Pacific
+    groq = FakeTransport({"q1": "ok"})
+    p = pool(
+        {"groq": groq},
+        [Scope("groq", "q1")],
+        {"read": [Target("groq", "openai/gpt-oss-120b")]},
+        clock=clock,
+        limits={("groq", "openai/gpt-oss-120b"): {"rpd": 2, "rolling": True}},
+    )
+
+    await p.complete("read", MSG)
+    await p.complete("read", MSG)
+    clock.t += 2 * 3600  # 01:00 Pacific, next calendar day
+    with pytest.raises(NoCapacity):
+        await p.complete("read", MSG)
+    clock.t += 86400 - 2 * 3600
+    await p.complete("read", MSG)
+
+    assert len(groq.calls) == 3

@@ -68,6 +68,7 @@ class ModelPool:
         self.limits = limits or {}
         self._minute: dict[tuple[str, str], deque] = {}
         self._day: dict[tuple[str, str], tuple[str, int]] = {}
+        self._rolling: dict[tuple[str, str], deque] = {}
         self.routes = routes
         self.clock = clock
         self.scopes: dict[str, list[Scope]] = {}
@@ -126,14 +127,21 @@ class ModelPool:
         minute = self._minute.setdefault(key, deque())
         while minute and now - minute[0] >= 60:
             minute.popleft()
-        day, used = self._day.get(key, ("", 0))
-        if day != _pacific_day(now):
-            used = 0
+        if limit.get("rolling"):
+            window = self._rolling.setdefault(key, deque())
+            while window and now - window[0] >= 86400:
+                window.popleft()
+            used = len(window)
+        else:
+            day, used = self._day.get(key, ("", 0))
+            if day != _pacific_day(now):
+                used = 0
         return len(minute) < limit.get("rpm", 10**9) and used < limit.get("rpd", 10**9)
 
     def _count(self, scope: Scope, target: Target, now: float) -> None:
         key = (scope.name, target.model)
         self._minute.setdefault(key, deque()).append(now)
+        self._rolling.setdefault(key, deque()).append(now)
         day, used = self._day.get(key, ("", 0))
         today = _pacific_day(now)
         self._day[key] = (today, used + 1 if day == today else 1)
