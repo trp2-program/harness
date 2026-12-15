@@ -169,3 +169,31 @@ async def test_a_goal_whose_number_was_changed_is_left_out():
     mold = await write_mold(Writer(*[[rule()]] * 3, success=[changed]), TALK, "p-1", sleep=no_wait)
 
     assert mold.success == []
+
+
+async def test_a_person_is_cited_over_the_policy_page_when_both_said_it():
+    page = {
+        "id": "p1",
+        "kind": "policy",
+        "page_id": "returns",
+        "title": "Returns",
+        "answer": TALK.entries[0]["answer"],
+    }
+    talk = Conversation(TALK.client_name, TALK.brief, TALK.people, [page, *TALK.entries])
+
+    mold = await write_mold(Writer([rule(source_id="p1")]), talk, "p-1", sleep=no_wait)
+
+    assert (mold.rules[0].source.person, mold.rules[0].source.question_id) == ("ivy", "q1")
+
+
+async def test_a_time_window_missing_from_the_money_rules_is_reported():
+    windowed = rule(
+        text="Store credit from day 31 to day 60; more than 3 returns in 90 days goes to a person."
+    )
+    window = {**FEE, "rule_id": "R1", "kind": "window", "unit": "days", "value": 31, "value_to": 60}
+
+    without = await write_mold(Writer([windowed]), TALK, "p-1", sleep=no_wait)
+    complete = await write_mold(Writer([windowed], money=[[window]]), TALK, "p-1", sleep=no_wait)
+
+    assert [f.kind for f in without.findings] == ["amount_missing"] * 2
+    assert complete.findings == []

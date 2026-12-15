@@ -16,6 +16,11 @@ from harness.verify.z3check import Finding, check_money
 log = logging.getLogger("harness.discovery")
 
 
+DOLLARS = re.compile(r"\$(\d[\d,]*(?:\.\d+)?)")
+PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s?%")
+WINDOW_DAY = re.compile(r"within (\d+) days|\bday (\d+)", re.I)
+
+
 class MoldError(Exception):
     pass
 
@@ -110,7 +115,8 @@ RULES_PROMPT = (
     "You write the rules part of a software spec from interviews with a client's staff. List every distinct rule, "
     "limit, exception, hand-off and reply requirement that changes what the software does, one rule each, with "
     "exact numbers and boundaries. If the client numbers its rules, keep those ids; otherwise use R1, R2 and so "
-    "on. For each rule set source_id to the bracketed id of the answer it came from, and quote to 5-20 words "
+    "on, continuing after the client's last number for requirements staff stated without one, such as how replies "
+    "read and are signed, the payment method, or how a system must be used. For each rule set source_id to the bracketed id of the answer it came from, and quote to 5-20 words "
     "copied exactly from that answer. If you must assume something nobody said, leave source_id and quote null "
     "and give default_reason. Keep text under 40 words. Each quote must be one unbroken run of words, with nothing "
     "left out or reworded. success: each goal the client stated, with its number exactly as they said it, its "
@@ -122,8 +128,8 @@ REST_PROMPT = (
     "value 100, unit percent. step is the order in which fees, deductions and bonuses apply, starting at 1. For a "
     "window, value is its first day and value_to its last day, both inside, and outcome is what is offered. "
     "condition names only the case, such as 'unused item' or 'defective item', never days or amounts, and entries "
-    "about the same case use exactly the same words. Every dollar amount and percentage in a rule needs its own "
-    "entry. services: the systems it uses. decisions: choices the software must make, with the reason and the "
+    "about the same case use exactly the same words. Every dollar amount, percentage and "
+    "window day in a rule needs an entry. services: the systems it uses. decisions: choices the software must make, with the reason and the "
     "rule ids. Use null for value_to unless it is a window."
 )
 
@@ -199,23 +205,27 @@ async def _rest(models, talk, rules, attempts, sleep) -> tuple[dict, list[dict],
 
 
 def _missing_amounts(rules: list[Rule], money: list[dict]) -> list[Finding]:
-    """Every dollar amount and percentage a rule states must be in its money entries."""
+    """Every dollar amount, percentage and window day a rule states must be in its money entries."""
     found = []
     for rule in rules:
-        have = {(m["unit"], float(m["value"])) for m in money if m["rule_id"] == rule.id}
-        for dollars, percent in re.findall(r"\$(\d[\d,]*(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?%", rule.text):
-            if dollars:
-                said, wanted = f"${dollars}", ("cents", round(float(dollars.replace(",", "")) * 100))
-            else:
-                said, wanted = f"{percent}%", ("percent", float(percent))
-            if wanted not in have:
-                found.append(
-                    Finding(
-                        kind="amount_missing",
-                        message=f"{rule.id} says {said}, but no money entry for {rule.id} has that value.",
-                        rule_ids=[rule.id],
-                    )
-                )
+        have = set()
+        for m in money:
+            if m["rule_id"] == rule.id:
+                have |= {(m["unit"], float(v)) for v in (m["value"], m["value_to"]) if v is not None}
+        said = {
+            f"${d}": ("cents", round(float(d.replace(",", "")) * 100)) for d in DOLLARS.findall(rule.text)
+        }
+        said |= {f"{p}%": ("percent", float(p)) for p in PERCENT.findall(rule.text)}
+        said |= {f"day {a or b}": ("days", float(a or b)) for a, b in WINDOW_DAY.findall(rule.text)}
+        found += [
+            Finding(
+                kind="amount_missing",
+                message=f"{rule.id} says {words}, but no money entry for {rule.id} has that value.",
+                rule_ids=[rule.id],
+            )
+            for words, wanted in said.items()
+            if wanted not in have
+        ]
     return found
 
 
@@ -275,13 +285,13 @@ def _stated(raw: list[dict], talk: Conversation) -> tuple[list[dict], list[str]]
 
 
 def _find(quote: str | None, source_id: str | None, talk: Conversation) -> Source | None:
-    """Where a quote was said, trying the cited answer first; a page or person, never a guess."""
+    """Where a quote was said: the cited answer, then any person's, then a policy page."""
     wanted = _plain(quote or "")
     if len(wanted.split()) < 3:
         return None
     if source_id == "brief" and wanted in _plain(talk.brief):
         return Source(person="client brief", question_id="brief", quote=quote)
-    for e in sorted(talk.entries, key=lambda e: e["id"] != source_id):
+    for e in sorted(talk.entries, key=lambda e: (e["kind"] == "policy", e["id"] != source_id)):
         if wanted in _plain(e["answer"]):
             return Source(person=e.get("persona_id") or e.get("title", ""), question_id=e["id"], quote=quote)
     return None

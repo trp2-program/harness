@@ -16,7 +16,11 @@ class RateLimited(Exception):
 
 
 class ModelUnavailable(Exception):
-    """This model cannot answer this request now: server error, timeout or request too large."""
+    """No usable answer: an outage (rest the model) or a request it cannot do (do not)."""
+
+    def __init__(self, reason: str, rest: bool = True):
+        super().__init__(reason)
+        self.rest = rest
 
 
 class NoCapacity(Exception):
@@ -38,6 +42,7 @@ class Completion:
 class Target:
     provider: str
     model: str
+    effort: str | None = None
 
 
 @dataclass
@@ -101,7 +106,12 @@ class ModelPool:
                 self._count(scope, target, now)
                 try:
                     out = await self.transports[target.provider].complete(
-                        scope.key, target.model, messages, schema, max_tokens
+                        scope.key,
+                        target.model,
+                        messages,
+                        schema,
+                        max_tokens,
+                        **({"effort": target.effort} if target.effort else {}),
                     )
                 except RateLimited as e:
                     self._cool_until[(scope.name, target.model)] = now + e.retry_after
@@ -109,7 +119,8 @@ class ModelPool:
                     self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
                     continue
                 except ModelUnavailable as e:
-                    self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
+                    if e.rest:
+                        self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
                     last = scope.name
                     self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
                     continue

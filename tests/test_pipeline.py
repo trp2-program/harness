@@ -72,7 +72,7 @@ async def test_an_order_becomes_a_conversation_a_mold_and_ledger_rows(factory):
 
     product = factory.tmp / "work" / stored["product_id"]
     mold = yaml.safe_load((product / "mold" / "mold.yaml").read_text(encoding="utf-8"))
-    assert mold["rules"][0]["source"]["question_id"] == "p1"
+    assert mold["rules"][0]["source"]["person"] == "ivy"
     assert (product / "conversations" / "o-1.jsonl").exists()
     assert [r["stage"] for r in factory.ledger.rows()] == ["discover", "mold"]
     assert factory.store.get_order("o-1")["state"] == "building"

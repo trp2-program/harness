@@ -220,3 +220,39 @@ async def test_a_limit_on_one_model_leaves_the_same_keys_other_models_usable():
     )
 
     assert (await p.complete("read", MSG)).model == "qwen"
+
+
+async def test_a_request_one_model_cannot_do_does_not_rest_that_model():
+    from harness.models.pool import ModelUnavailable
+
+    class CutsOffLongAnswers(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens):
+            if max_tokens > 1000:
+                raise ModelUnavailable("answer cut off", rest=False)
+            return await super().complete(key, model, messages, schema, max_tokens)
+
+    p = pool(
+        {"groq": CutsOffLongAnswers({}), "gemini": FakeTransport({})},
+        [Scope("groq", "q"), Scope("gemini", "g")],
+        {"read": [Target("groq", "oss"), Target("gemini", "flash")]},
+    )
+
+    assert (await p.complete("read", MSG, max_tokens=4000)).provider == "gemini"
+    assert (await p.complete("read", MSG, max_tokens=500)).provider == "groq"
+
+
+async def test_a_route_can_ask_a_model_for_less_reasoning():
+    class Records(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens, effort=None):
+            self.effort = effort
+            return await super().complete(key, model, messages, schema, max_tokens)
+
+    from harness.models.config import parse_target
+
+    groq = Records({})
+    route = [parse_target("groq/openai/gpt-oss-120b@low")]
+    p = pool({"groq": groq}, [Scope("groq", "q")], {"discover": route})
+
+    out = await p.complete("discover", MSG)
+
+    assert (out.model, groq.effort) == ("openai/gpt-oss-120b", "low")

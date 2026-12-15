@@ -19,6 +19,14 @@ def _retry_after(err) -> float:
         return 60.0
 
 
+def _unavailable(model: str, err) -> ModelUnavailable:
+    status = getattr(err, "status_code", None)
+    # 4xx is about this request; anything else is the service
+    return ModelUnavailable(
+        f"{model}: {type(err).__name__} {str(err)[:300]}", rest=not (status and status < 500)
+    )
+
+
 class OpenAICompatible:
     """Groq, Gemini and OpenRouter through their OpenAI-compatible endpoints."""
 
@@ -34,8 +42,8 @@ class OpenAICompatible:
             )
         return self._clients[key]
 
-    async def complete(self, key, model, messages, schema, max_tokens) -> Completion:
-        kwargs = {}
+    async def complete(self, key, model, messages, schema, max_tokens, effort=None) -> Completion:
+        kwargs = {"reasoning_effort": effort} if effort else {}
         if schema:
             kwargs["response_format"] = {
                 "type": "json_schema",
@@ -48,10 +56,12 @@ class OpenAICompatible:
         except openai.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
         except openai.APIError as e:
-            raise ModelUnavailable(f"{model}: {type(e).__name__} {str(e)[:300]}") from e
-        usage = r.usage
+            raise _unavailable(model, e) from e
+        usage, choice = r.usage, r.choices[0]
+        if choice.finish_reason == "length" or not choice.message.content:
+            raise ModelUnavailable(f"{model}: answer cut off or empty", rest=False)
         return Completion(
-            text=r.choices[0].message.content or "",
+            text=choice.message.content,
             model=model,
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,
@@ -63,13 +73,13 @@ class Anthropic:
         self.timeout_s = timeout_s
         self._clients: dict[str, anthropic.AsyncAnthropic] = {}
 
-    async def complete(self, key, model, messages, schema, max_tokens) -> Completion:
+    async def complete(self, key, model, messages, schema, max_tokens, effort=None) -> Completion:
         client = self._clients.setdefault(
             key, anthropic.AsyncAnthropic(api_key=key, timeout=self.timeout_s, max_retries=0)
         )
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         turns = [m for m in messages if m["role"] != "system"]
-        output_config: dict = {"effort": "low"}
+        output_config: dict = {"effort": effort or "low"}
         if schema:
             output_config["format"] = {"type": "json_schema", "schema": schema}
         try:
@@ -83,7 +93,7 @@ class Anthropic:
         except anthropic.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
         except anthropic.APIError as e:
-            raise ModelUnavailable(f"{model}: {type(e).__name__} {str(e)[:300]}") from e
+            raise _unavailable(model, e) from e
         text = "".join(b.text for b in r.content if b.type == "text")
         if r.stop_reason == "refusal":
             text = json.dumps({"refused": True})
