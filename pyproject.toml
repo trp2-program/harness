@@ -42,3 +42,4 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "standin/halden.py" = ["E501"]
+"harness/discovery/*.py" = ["E501"]
