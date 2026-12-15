@@ -1,0 +1,117 @@
+import json
+
+import pytest
+
+from harness.discovery.interview import Conversation
+from harness.discovery.mold import MoldError, write_mold
+from harness.models.pool import Completion, NoCapacity
+
+TALK = Conversation(
+    client_name="Halden Trail",
+    brief="Automate our returns.",
+    people=[{"id": "ivy", "name": "Ivy Chen", "role": "support team lead"}],
+    entries=[
+        {
+            "id": "q1",
+            "kind": "person",
+            "persona_id": "ivy",
+            "name": "Ivy Chen",
+            "role": "support team lead",
+            "topic": "time windows",
+            "question": "Which window?",
+            "answer": "Unused items get a full refund within 30 days of delivery. Day 30 is inside.",
+        }
+    ],
+)
+
+
+def rule(**changes):
+    return {
+        "id": "R1",
+        "text": "Full refund for unused items up to day 30.",
+        "params": [{"name": "window_days", "value": "30"}],
+        "source_id": "q1",
+        "quote": "full refund within 30 days of delivery",
+        "default_reason": None,
+        **changes,
+    }
+
+
+REST = {
+    "money": [],
+    "services": [{"name": "payments", "used_for": "refunds"}],
+    "decisions": [
+        {"decision": "Count days from delivery", "reason": "Ivy said day 30 is inside", "rule_ids": ["R1"]}
+    ],
+    "success": [],
+}
+
+
+class Writer:
+    """Answers the rules call with each given list in turn, then the rest of the mold."""
+
+    def __init__(self, *rule_lists):
+        self.rule_lists = list(rule_lists)
+        self.prompts = []
+
+    async def complete(self, role, messages, schema=None, max_tokens=1024):
+        self.prompts.append(messages)
+        if "rules" in schema["properties"]:
+            answer = self.rule_lists.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return Completion(json.dumps({"rules": answer}), "fake", 10, 5)
+        return Completion(json.dumps(REST), "fake", 10, 5)
+
+
+async def no_wait(_seconds):
+    pass
+
+
+async def test_a_rule_names_the_person_and_question_it_came_from():
+    mold = await write_mold(Writer([rule()]), TALK, "p-1", sleep=no_wait)
+
+    assert mold.rules[0].source.model_dump() == {
+        "person": "ivy",
+        "question_id": "q1",
+        "quote": "full refund within 30 days of delivery",
+    }
+    assert mold.rules[0].default is False
+
+
+async def test_an_invented_quote_is_sent_back_and_the_corrected_rule_is_kept():
+    writer = Writer([rule(quote="refunds are allowed for 90 days")], [rule()])
+
+    mold = await write_mold(writer, TALK, "p-1", sleep=no_wait)
+
+    assert "90 days" in json.dumps(writer.prompts[1])
+    assert mold.rules[0].default is False
+
+
+async def test_a_rule_that_never_traces_to_an_answer_is_marked_as_a_default():
+    invented = rule(id="R9", text="Refund in gold.", quote="we pay in gold")
+
+    mold = await write_mold(Writer(*[[rule(), invented]] * 3), TALK, "p-1", sleep=no_wait)
+
+    marked = next(r for r in mold.rules if r.id == "R9")
+    assert marked.default is True and marked.source is None
+    assert "could not be traced" in marked.reason
+
+
+async def test_a_default_the_writer_declares_keeps_its_reason():
+    declared = rule(id="R2", source_id=None, quote=None, default_reason="Nobody mentioned partial refunds.")
+
+    mold = await write_mold(Writer([rule(), declared]), TALK, "p-1", sleep=no_wait)
+
+    assert (mold.rules[1].default, mold.rules[1].reason) == (True, "Nobody mentioned partial refunds.")
+
+
+async def test_it_waits_and_tries_again_when_the_free_models_are_busy():
+    mold = await write_mold(Writer(NoCapacity("busy"), [rule()]), TALK, "p-1", sleep=no_wait)
+
+    assert [r.id for r in mold.rules] == ["R1"]
+
+
+async def test_no_rules_at_all_is_an_error_not_an_empty_spec():
+    with pytest.raises(MoldError):
+        await write_mold(Writer([], [], []), TALK, "p-1", sleep=no_wait)
