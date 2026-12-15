@@ -72,7 +72,7 @@ def build_server(settings: Settings, orders: Orders, traffic: Traffic) -> MCPSer
         )
 
     @server.tool()
-    def submit_order(
+    async def submit_order(
         order_id: str,
         run_id: str,
         kind: str,

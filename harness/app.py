@@ -11,9 +11,12 @@ from harness.deploy.router import Traffic
 from harness.frontdoor.auth import SignatureVerifier
 from harness.frontdoor.middleware import SignedCallsOnly
 from harness.frontdoor.tools import build_server
+from harness.models.config import build_pool
 from harness.orders import Orders
+from harness.records.ledger import Ledger
 from harness.relay import RelayLoop
 from harness.settings import Settings
+from harness.stages.pipeline import Pipeline
 from harness.store import Store
 from runtime.world import WorldClient
 
@@ -28,7 +31,11 @@ class HarnessServices:
 
 def build_services(settings: Settings) -> HarnessServices:
     store = Store(settings.state_dir)
-    orders, traffic = Orders(store), Traffic(store)
+    pipeline = None
+    if settings.work_on_orders:
+        ledger = Ledger(settings.state_dir / "ledger.jsonl")
+        pipeline = Pipeline(store, build_pool(), ledger, settings.workdir)
+    orders, traffic = Orders(store, start_pipeline=pipeline and pipeline.start), Traffic(store)
     return HarnessServices(build_server(settings, orders, traffic), orders, traffic, store)
 
 

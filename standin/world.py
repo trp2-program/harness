@@ -3,7 +3,7 @@
 import copy
 from datetime import datetime, timedelta
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from standin import halden
@@ -252,6 +252,10 @@ def build_server(standin: StandIn) -> MCPServer:
         request = ctx.request_context.request
         return request.headers.get("authorization", "").removeprefix("Bearer ").strip()
 
+    def factory_only(ctx) -> None:
+        if standin.tokens.get(token_of(ctx)) != "practice":
+            raise ServiceError("tool_not_allowed")
+
     for name in SERVICE_TOOLS:
         method = getattr(World, name)
 
@@ -264,8 +268,9 @@ def build_server(standin: StandIn) -> MCPServer:
         _register(server, name, method, make())
 
     @server.tool()
-    def view() -> dict:
+    def view(ctx: Context) -> dict:
         """The client's brief, the people you can ask, the virtual clock and the phase."""
+        factory_only(ctx)
         return {
             "client_name": "Halden Trail",
             "brief": halden.REQUEST,
@@ -283,8 +288,9 @@ def build_server(standin: StandIn) -> MCPServer:
         }
 
     @server.tool()
-    def ask_person(persona_id: str, question: str) -> dict:
+    def ask_person(persona_id: str, question: str, ctx: Context) -> dict:
         """Ask one person one question of at most 500 characters. Up to 60 questions per order."""
+        factory_only(ctx)
         if len(standin.questions) >= 60:
             raise ServiceError("question_limit: 60 questions per order")
         if len(question) > 500:
@@ -333,8 +339,6 @@ def build_server(standin: StandIn) -> MCPServer:
 def _register(server: MCPServer, name: str, method, impl) -> None:
     """Expose World.<name> as a tool with the method's own parameters plus the request context."""
     import inspect
-
-    from mcp.server.mcpserver import Context
 
     sig = inspect.signature(method)
     params = [p for p in sig.parameters.values() if p.name != "self"]
