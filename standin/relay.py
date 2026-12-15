@@ -1,4 +1,4 @@
-"""Stand-in for Sim Hours' relay: an inbox the harness polls, with the item fields the real tool descriptions give."""
+"""Stand-in for Sim Hours' relay: an inbox the harness polls, with the real item fields."""
 
 import asyncio
 import itertools
