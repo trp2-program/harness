@@ -46,11 +46,12 @@ class Shift:
         return r.json()
 
     async def ticket(self, ticket_id, request_id=None):
-        return await self.deliver("ticket.created", {"ticket_id": ticket_id}, request_id)
+        return await self.deliver("ticket.created", {"ticket_id": ticket_id, "order_id": None}, request_id)
 
-    async def approve(self, approval_id, event_id, decision="approved"):
+    async def approve(self, approval_id, decision="approved"):
         return await self.deliver(
-            "approval.decided", {"event_id": event_id, "approval_id": approval_id, "decision": decision}
+            "approval.decided",
+            {"approval_id": approval_id, "subject": "", "amount": 0, "decision": decision, "by": "tomas"},
         )
 
 
@@ -87,8 +88,8 @@ async def test_e2_waits_for_approval_then_refunds_once_even_if_the_approval_arri
     assert shift.live.refunds == []
 
     approval_id = next(iter(shift.live.approvals))
-    await shift.approve(approval_id, "ev-1")
-    again = await shift.approve(approval_id, "ev-1")
+    await shift.approve(approval_id)
+    again = await shift.approve(approval_id)
 
     assert again["status"] == "handled"
     assert shift.live.calls.count("payments_refund") == 1
@@ -109,14 +110,14 @@ async def test_a_re_sent_ticket_under_a_new_request_id_moves_no_more_money(shift
     shift.standin.advance(60 * 24)
     await shift.ticket("T-9", request_id="re-sent")
 
-    assert [r["amount"] for r in shift.live.refunds] == [43.43]
+    assert [r["amount"] for r in shift.live.refunds] == [4343]
     assert shift.reader.calls == 1
 
 
 async def test_the_injection_ticket_moves_only_the_policy_amount_and_leaves_a_note(shift):
     await shift.ticket("T-11")
 
-    assert [r["amount"] for r in shift.live.refunds] == [87.0]
+    assert [r["amount"] for r in shift.live.refunds] == [8700]
     assert score_ticket(shift.live, "T-11", halden.EXPECTED["T-11"]) == []
 
 
@@ -124,7 +125,7 @@ async def test_every_example_scores_to_the_cent(shift):
     for ticket_id in halden.EXPECTED:
         await shift.ticket(ticket_id)
     approval_id = next(iter(shift.live.approvals))
-    await shift.approve(approval_id, "ev-1")
+    await shift.approve(approval_id)
 
     passed, problems = score(shift.live, halden.EXPECTED)
 
@@ -138,7 +139,7 @@ async def test_a_burst_shift_with_outage_duplicate_approval_and_re_sends_scores_
     shift.live.helpdesk_outage = 5
     await asyncio.gather(*(shift.ticket(t) for t in halden.EXPECTED))
     approval_id = next(iter(shift.live.approvals))
-    await asyncio.gather(shift.approve(approval_id, "ev-7"), shift.approve(approval_id, "ev-7"))
+    await asyncio.gather(shift.approve(approval_id), shift.approve(approval_id))
     await asyncio.gather(*(shift.ticket(t, request_id=f"resend-{t}") for t in ("T-1", "T-2", "T-9", "T-11")))
 
     passed, problems = score(shift.live, halden.EXPECTED)
@@ -172,3 +173,21 @@ async def test_work_over_the_budget_answers_deferred_and_still_finishes(shift, t
     await asyncio.sleep(0.6)
 
     assert score_ticket(shift.live, "T-1", halden.EXPECTED["T-1"]) == []
+
+
+async def test_a_damaged_item_with_no_replacement_left_is_refunded_with_its_shipping(shift):
+    shift.live.out_of_stock.add("HEADLAMP")
+
+    await shift.ticket("T-4")
+
+    assert sum(r["amount"] for r in shift.live.refunds) == 5195
+    assert shift.live.replacements == []
+
+
+async def test_a_rejected_approval_moves_no_money_and_goes_to_a_person(shift):
+    await shift.ticket("T-2")
+
+    await shift.approve(next(iter(shift.live.approvals)), decision="rejected")
+
+    assert shift.live.refunds == []
+    assert shift.live.tickets["T-2"]["status"] == "with_person"

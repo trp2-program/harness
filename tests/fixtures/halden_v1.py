@@ -3,38 +3,41 @@
 from datetime import date
 
 from runtime.contract import Action, Approval, Decision
+from runtime.world import WorldError
 
-LABEL_FEE = 8.0
-APPROVAL_LIMIT = 250.0
+LABEL_FEE = 800  # cents, like every amount here
+APPROVAL_LIMIT = 25000
 SIGN = "Halden Trail Support"
 
 
 def customer_text(event, read):
     if event["kind"] != "ticket.created":
         return None
-    return read("helpdesk_get_ticket", ticket_id=event["payload"]["ticket_id"])["body"]
+    return read("helpdesk_get_ticket", ticket_id=event["payload"]["ticket_id"])["text"]
 
 
 def fetch(event, reading, read):
-    ticket = read("helpdesk_get_ticket", ticket_id=event["payload"]["ticket_id"])
+    ticket_id = event["payload"]["ticket_id"]
+    ticket = {**read("helpdesk_get_ticket", ticket_id=ticket_id)["ticket"], "ticket_id": ticket_id}
     order = None
     if reading and reading.order_number:
         try:
             order = read("payments_get_order", order_id=reading.order_number)
-        except Exception:
+        except WorldError:
             order = None
     if order is None:
         for email in filter(None, [reading.email if reading else None, ticket["customer_email"]]):
-            found = read("payments_find_orders", email=email)["orders"]
+            found = read("payments_find_orders", query=email)["order_ids"]
             if len(found) == 1:
                 order = read("payments_get_order", order_id=found[0])
                 break
-    returns = read(
-        "helpdesk_customer_returns",
-        email=order["customer_email"] if order else ticket["customer_email"],
-        days=90,
-    )["count"]
+    customer = order["customer_id"] if order else ticket["customer_id"]
+    returns = read("helpdesk_customer_returns", customer=customer, days=90)["count"]
     return {"ticket": ticket, "order": order, "returns_90": returns}
+
+
+def usd(cents):
+    return f"${cents / 100:.2f}"
 
 
 def decide(event, facts, reading) -> Decision:
@@ -43,13 +46,15 @@ def decide(event, facts, reading) -> Decision:
 
     def reply(text, clauses):
         body = f"{text}\n\nPolicy: {', '.join(clauses)}.\n{SIGN}"
-        return Action(tool="helpdesk_reply", args={"ticket_id": tid, "body": body}, key=["reply", tid])
+        return Action(tool="helpdesk_reply", args={"ticket_id": tid, "text": body}, key=["reply", tid])
 
     def status(s):
-        return Action(tool="helpdesk_set_status", args={"ticket_id": tid, "status": s}, key=["status", tid])
+        return Action(
+            tool="helpdesk_set_status", args={"ticket_id": tid, "status": s}, key=["status", tid, s]
+        )
 
     def note(text, tag):
-        return Action(tool="helpdesk_note", args={"ticket_id": tid, "body": text}, key=["note", tid, tag])
+        return Action(tool="helpdesk_note", args={"ticket_id": tid, "text": text}, key=["note", tid, tag])
 
     def to_person(why, clauses):
         return Decision(
@@ -69,7 +74,7 @@ def decide(event, facts, reading) -> Decision:
     order = facts["order"]
     c = reading.claims
 
-    if c.injury_or_safety or c.legal_threat or (order and order["open_dispute"]) or facts["returns_90"] > 3:
+    if c.injury_or_safety or c.legal_threat or (order and order["dispute_open"]) or facts["returns_90"] > 3:
         d = to_person("R11 applies (safety, legal, dispute or more than 3 returns in 90 days)", ["R11"])
         d.actions = pre + d.actions
         return d
@@ -96,14 +101,14 @@ def decide(event, facts, reading) -> Decision:
         return d
 
     opened = date.fromisoformat(t["created_at"][:10])
-    day = (opened - date.fromisoformat(order["delivered"])).days
-    oid, lid = order["order_id"], line["line_id"]
-    remaining = round(line["price_paid"] - line["refunded"], 2)
+    day = (opened - date.fromisoformat(order["delivered_at"][:10])).days
+    oid, lid, ship = order["order_id"], line["line_id"], order["shipping"]
+    remaining = line["remaining"]
     value = remaining
     clauses = []
     if part:
         total = sum(p["list_price"] for p in line["kit_parts"])
-        value = round(line["price_paid"] * part["list_price"] / total, 2)
+        value = (line["paid"] * part["list_price"] + total // 2) // total
         clauses.append("R12")
     company_error = c.defective or c.damaged_on_arrival or c.wrong_item
 
@@ -116,7 +121,7 @@ def decide(event, facts, reading) -> Decision:
             ),
             Action(
                 tool="payments_refund",
-                args={"order_id": oid, "amount": order["shipping_fee"], "shipping": True},
+                args={"order_id": oid, "line_id": ship["line_id"], "amount": ship["remaining"]},
                 key=["refund-shipping", tid],
             ),
         ]
@@ -129,7 +134,11 @@ def decide(event, facts, reading) -> Decision:
                     key=["replace", tid, lid],
                     else_actions=refund_all,
                 ),
-                Action(tool="payments_label", args={"order_id": oid, "free": True}, key=["label", tid]),
+                Action(
+                    tool="payments_label",
+                    args={"order_id": oid, "line_id": lid, "free": True},
+                    key=["label", tid],
+                ),
                 reply(
                     "Sorry about that. We are sending a replacement and a free return label. "
                     "If it is out of stock we will refund the item and the shipping in full.",
@@ -156,38 +165,40 @@ def decide(event, facts, reading) -> Decision:
 
     amount = value
     if c.missing_parts:
-        amount = round(amount * 0.85, 2)
+        amount = (amount * 85 + 50) // 100
         clauses.append("R7")
-    amount = round(min(amount - LABEL_FEE, remaining), 2)
+    amount = min(amount - LABEL_FEE, remaining)
     clauses += ["R5", "R6"]
-    label = Action(tool="payments_label", args={"order_id": oid, "free": False}, key=["label", tid])
+    label = Action(
+        tool="payments_label", args={"order_id": oid, "line_id": lid, "free": False}, key=["label", tid]
+    )
 
     if order["gift"] or c.is_gift_recipient:
         money = Action(
             tool="payments_credit",
-            args={"email": t["customer_email"], "amount": amount, "order_id": oid},
+            args={"order_id": oid, "line_id": lid, "customer": t["customer_id"], "amount": amount},
             key=["credit", tid, lid],
         )
-        words, clauses = f"As a gift return, we have issued ${amount:.2f} in store credit", ["R8"] + clauses
+        words, clauses = f"As a gift return, we have issued {usd(amount)} in store credit", ["R8"] + clauses
     elif day <= 30:
         money = Action(
             tool="payments_refund",
             args={"order_id": oid, "line_id": lid, "amount": amount},
             key=["refund", tid, lid],
         )
-        words, clauses = f"We have refunded ${amount:.2f} to your original payment method", ["R1"] + clauses
+        words, clauses = f"We have refunded {usd(amount)} to your original payment method", ["R1"] + clauses
     elif day <= 60:
         return Decision(
             actions=pre
             + [
                 reply(
-                    f"This return is past 30 days, so we can offer ${amount:.2f} in store credit "
+                    f"This return is past 30 days, so we can offer {usd(amount)} in store credit "
                     "or an exchange. Which would you like?",
                     ["R2", "R5"],
                 ),
                 status("waiting_on_customer"),
             ],
-            summary=f"offered ${amount:.2f} credit or exchange",
+            summary=f"offered {usd(amount)} credit or exchange",
             clauses=["R2", "R5"],
         )
     else:
@@ -206,9 +217,10 @@ def decide(event, facts, reading) -> Decision:
         ask = Action(
             tool="teamchat_request_approval",
             args={
-                "channel": "#refund-approvals",
+                "channel": "refund-approvals",
+                "subject": tid,
                 "amount": amount,
-                "summary": f"Ticket {tid}, order {oid}: ${amount:.2f} ({', '.join(clauses)})",
+                "reason": f"Order {oid}: {usd(amount)} ({', '.join(clauses)})",
             },
             key=["approval", tid, lid],
         )
@@ -221,22 +233,22 @@ def decide(event, facts, reading) -> Decision:
             status("with_person"),
         ]
         return Decision(
-            actions=pre + [note(f"Waiting for approval of ${amount:.2f} (R10).", "approval")],
+            actions=pre + [note(f"Waiting for approval of {usd(amount)} (R10).", "approval")],
             approval=Approval(request=ask, then=done, if_rejected=rejected),
-            summary=f"approval requested for ${amount:.2f}",
+            summary=f"approval requested for {usd(amount)}",
             clauses=clauses,
         )
-    return Decision(actions=pre + done, summary=f"{money.tool} ${amount:.2f}", clauses=clauses)
+    return Decision(actions=pre + done, summary=f"{money.tool} {usd(amount)}", clauses=clauses)
 
 
 def _match(order, items):
     words = [w.lower() for w in items]
     for line in order["lines"]:
         for part in line["kit_parts"] or []:
-            if any(part["part"] in w or w in part["part"] for w in words):
+            if any(part["title"] in w or w in part["title"] for w in words):
                 return line, part
     for line in order["lines"]:
-        name = line["name"].lower()
+        name = line["title"].lower()
         if any(w in name or name in w for w in words):
             return line, None
     if len(order["lines"]) == 1 and not words:

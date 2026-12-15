@@ -44,7 +44,10 @@ class Services:
         delay = self.backoff_s
         for attempt in range(self.retries + 1):
             try:
-                return await self.world.call(tool, **args)
+                result = await self.world.call(tool, **args)
+                if result.get("error"):
+                    raise WorldError(f"{tool}: {result['error']}")
+                return result
             except (WorldError, OSError) as e:
                 if attempt == self.retries or not _transient(e):
                     raise
@@ -66,8 +69,10 @@ class Services:
     async def run(self, actions: list[Action]) -> list[dict]:
         results = []
         for action in actions:
-            result = await self.act(action)
-            results.append(result)
-            if action.else_actions and (result.get("ok") is False or result.get("out_of_stock")):
+            try:
+                results.append(await self.act(action))
+            except WorldError as e:
+                if not action.else_actions or not any(code in str(e) for code in action.else_on):
+                    raise
                 results += await self.run(action.else_actions)
         return results

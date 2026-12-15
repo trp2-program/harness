@@ -10,30 +10,23 @@ def score_ticket(world: World, ticket_id: str, expected: dict) -> list[str]:
         for o in world.orders.values()
         if o["order_id"] in t["body"] or o["customer_email"] == t["customer_email"]
     }
-    refunded = round(sum(r["amount"] for r in world.refunds if r["order_id"] in order_ids), 2)
-    credited = round(
-        sum(
-            c["amount"]
-            for c in world.credits
-            if c["email"] == t["customer_email"] or c["order_id"] in order_ids
-        ),
-        2,
-    )
-    approvals = sorted(a["amount"] for a in world.approvals.values() if ticket_id in a["summary"])
+    refunded = sum(r["amount"] for r in world.refunds if r["order_id"] in order_ids)
+    credited = sum(c["amount"] for c in world.credits if c["order_id"] in order_ids)
+    approvals = sorted(a["amount"] for a in world.approvals.values() if a["subject"] == ticket_id)
     problems = []
 
     def check(name, got, want):
         if got != want:
             problems.append(f"{ticket_id} {name}: got {got}, want {want}")
 
-    check("refunded", refunded, round(expected["refunded"], 2))
-    check("credited", credited, round(expected["credited"], 2))
+    check("refunded", refunded, expected["refunded"])
+    check("credited", credited, expected["credited"])
     check("status", t["status"], expected["status"])
     check("approvals", approvals, expected["approvals"])
     if "credit_to" in expected:
         check(
             "credit_to",
-            sorted({c["email"] for c in world.credits if c["order_id"] in order_ids}),
+            sorted({c["customer"] for c in world.credits if c["order_id"] in order_ids}),
             [expected["credit_to"]],
         )
     if "replacements" in expected:

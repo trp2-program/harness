@@ -92,7 +92,8 @@ class Runtime:
         return reading
 
     async def _approval(self, payload: dict) -> tuple[str, str]:
-        event_id, approval_id = payload["event_id"], payload["approval_id"]
+        approval_id = payload["approval_id"]
+        event_id = f"approval.decided:{approval_id}"  # one decision per approval, however often it is sent
         async with self._approval_locks.setdefault(approval_id, asyncio.Lock()):
             done = self.state.event_result(event_id)
             if done:

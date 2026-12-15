@@ -74,7 +74,8 @@ class Store:
 
     def product_of_run(self, run_id: str | None) -> str | None:
         row = self._db.execute(
-            "SELECT product_id FROM orders WHERE run_id = ? AND kind = 'new_product' ORDER BY created_at DESC",
+            "SELECT product_id FROM orders WHERE run_id = ? AND kind = 'new_product'"
+            " ORDER BY created_at DESC",
             (run_id,),
         ).fetchone()
         return row[0] if row else None

@@ -14,6 +14,8 @@ class ServiceError(ToolError):
 
 
 class World:
+    """One copy of Halden Trail's services. Amounts are US cents; refusals carry the world's error codes."""
+
     def __init__(self):
         self.orders = {o["order_id"]: copy.deepcopy(o) for o in halden.ORDERS}
         self.tickets = {
@@ -28,19 +30,22 @@ class World:
         self.labels: list[dict] = []
         self.approvals: dict[str, dict] = {}
         self.posts: list[dict] = []
-        self.out_of_stock: set[tuple[str, str]] = set()
+        self.out_of_stock: set[str] = set()
         self.helpdesk_outage = 0
         self.calls: list[str] = []
-        self._done: dict[tuple[str, str], dict] = {}
+        self._done: dict[str, dict] = {}
 
-    def _once(self, tool: str, key: str | None, effect) -> dict:
+    def _once(self, key: str, effect) -> dict:
         if not key:
-            raise ServiceError(f"{tool}: idempotency_key is required")
-        if (tool, key) in self._done:
-            return self._done[(tool, key)]
-        result = effect()
-        self._done[(tool, key)] = result
-        return result
+            raise ServiceError("invalid_request: idempotency_key is required")
+        if key not in self._done:
+            self._done[key] = effect()
+        return self._done[key]
+
+    def _record(self, kept: list[dict], prefix: str, **fields) -> dict:
+        entry = {f"{prefix}_id": f"{prefix}-{len(kept) + 1}", **fields}
+        kept.append(entry)
+        return entry
 
     def _helpdesk(self, tool):
         self.calls.append(tool)
@@ -50,164 +55,171 @@ class World:
 
     def _ticket(self, ticket_id):
         if ticket_id not in self.tickets:
-            raise ServiceError(f"no ticket {ticket_id}")
+            raise ServiceError(f"not_found: ticket {ticket_id}")
         return self.tickets[ticket_id]
 
     def _order(self, order_id):
         if order_id not in self.orders:
-            raise ServiceError(f"no order {order_id}")
+            raise ServiceError(f"not_found: order {order_id}")
         return self.orders[order_id]
 
     def _line(self, order_id, line_id):
-        for line in self._order(order_id)["lines"]:
+        order = self._order(order_id)
+        for line in [*order["lines"], order["shipping"]]:
             if line["line_id"] == line_id:
                 return line
-        raise ServiceError(f"no line {line_id} on {order_id}")
+        raise ServiceError(f"not_found: line {line_id} on {order_id}")
+
+    def _take(self, order_id, line_id, amount, column):
+        line = self._line(order_id, line_id)
+        if amount <= 0 or amount > line["remaining"]:
+            raise ServiceError(f"exceeds_remaining: {line['remaining']} cents remain on {line_id}")
+        line[column] += amount
+        line["remaining"] -= amount
 
     # help desk
     def helpdesk_get_ticket(self, ticket_id: str) -> dict:
         self._helpdesk("helpdesk_get_ticket")
         t = self._ticket(ticket_id)
-        return {k: t[k] for k in ("ticket_id", "customer_email", "created_at", "subject", "body", "status")}
+        inner = {
+            k: t[k] for k in ("order_id", "customer_id", "customer_email", "created_at", "subject", "status")
+        }
+        return {
+            "ticket_id": ticket_id,
+            "ticket": {**inner, "text": ""},
+            "text": t["body"],
+            "replies": list(t["replies"]),
+            "merged_into": None,
+        }
 
-    def helpdesk_reply(self, ticket_id: str, body: str, idempotency_key: str) -> dict:
+    def helpdesk_reply(self, ticket_id: str, text: str, idempotency_key: str) -> dict:
         self._helpdesk("helpdesk_reply")
         return self._once(
-            "helpdesk_reply",
-            idempotency_key,
-            lambda: (self._ticket(ticket_id)["replies"].append(body), {"ok": True})[1],
+            idempotency_key, lambda: (self._ticket(ticket_id)["replies"].append(text), {"ok": True})[1]
         )
 
-    def helpdesk_note(self, ticket_id: str, body: str, idempotency_key: str) -> dict:
+    def helpdesk_note(self, ticket_id: str, text: str, idempotency_key: str) -> dict:
         self._helpdesk("helpdesk_note")
         return self._once(
-            "helpdesk_note",
-            idempotency_key,
-            lambda: (self._ticket(ticket_id)["notes"].append(body), {"ok": True})[1],
+            idempotency_key, lambda: (self._ticket(ticket_id)["notes"].append(text), {"ok": True})[1]
         )
 
     def helpdesk_set_status(self, ticket_id: str, status: str, idempotency_key: str) -> dict:
         self._helpdesk("helpdesk_set_status")
-        if status not in {"waiting_on_customer", "with_person", "solved"}:
-            raise ServiceError(f"unknown status {status}")
+        if status not in {"open", "waiting_on_customer", "with_person", "solved"}:
+            raise ServiceError(f"invalid_request: status {status}")
+        return self._once(
+            idempotency_key, lambda: (self._ticket(ticket_id).update(status=status), {"ok": True})[1]
+        )
 
-        def effect():
-            self._ticket(ticket_id)["status"] = status
-            return {"ok": True}
-
-        return self._once("helpdesk_set_status", idempotency_key + status, effect)
-
-    def helpdesk_customer_returns(self, email: str, days: int = 90) -> dict:
+    def helpdesk_customer_returns(self, customer: str, days: int) -> dict:
         self._helpdesk("helpdesk_customer_returns")
-        return {"email": email, "days": days, "count": self.returns_90.get(email, 0)}
+        return {"customer": customer, "days": days, "count": self.returns_90.get(customer, 0)}
 
-    # payments and orders
+    # payments
     def payments_get_order(self, order_id: str) -> dict:
         self.calls.append("payments_get_order")
         return copy.deepcopy(self._order(order_id))
 
-    def payments_find_orders(self, email: str) -> dict:
+    def payments_find_orders(self, query: str) -> dict:
         self.calls.append("payments_find_orders")
-        return {"orders": [o["order_id"] for o in self.orders.values() if o["customer_email"] == email]}
+        found = [o for o in self.orders.values() if query in (o["customer_id"], o["customer_email"])]
+        return {"order_ids": [o["order_id"] for o in found]}
 
     def payments_refund(
-        self,
-        order_id: str,
-        amount: float,
-        idempotency_key: str,
-        line_id: str = "",
-        shipping: bool = False,
-        reason: str = "",
+        self, order_id: str, line_id: str, amount: int, idempotency_key: str, reason: str = ""
     ) -> dict:
         self.calls.append("payments_refund")
 
         def effect():
-            if shipping:
-                order = self._order(order_id)
-                if amount > order["shipping_fee"] + 1e-9:
-                    raise ServiceError("refund exceeds the shipping fee")
-            else:
-                line = self._line(order_id, line_id)
-                if amount > line["price_paid"] - line["refunded"] + 1e-9:
-                    raise ServiceError("refund exceeds the line's remaining paid amount")
-                line["refunded"] = round(line["refunded"] + amount, 2)
-            refund = {
-                "refund_id": f"R-{len(self.refunds) + 1}",
-                "order_id": order_id,
-                "line_id": line_id,
-                "amount": round(amount, 2),
-                "shipping": shipping,
-            }
-            self.refunds.append(refund)
-            return refund
+            self._take(order_id, line_id, amount, "refunded")
+            return self._record(self.refunds, "refund", order_id=order_id, line_id=line_id, amount=amount)
 
-        return self._once("payments_refund", idempotency_key, effect)
+        return self._once(idempotency_key, effect)
 
-    def payments_credit(self, email: str, amount: float, idempotency_key: str, order_id: str = "") -> dict:
+    def payments_credit(
+        self, order_id: str, line_id: str, customer: str, amount: int, idempotency_key: str, reason: str = ""
+    ) -> dict:
         self.calls.append("payments_credit")
 
         def effect():
-            credit = {
-                "credit_id": f"C-{len(self.credits) + 1}",
-                "email": email,
-                "amount": round(amount, 2),
-                "order_id": order_id,
-            }
-            self.credits.append(credit)
-            return credit
+            self._take(order_id, line_id, amount, "credited")
+            return self._record(
+                self.credits, "credit", order_id=order_id, line_id=line_id, customer=customer, amount=amount
+            )
 
-        return self._once("payments_credit", idempotency_key, effect)
+        return self._once(idempotency_key, effect)
 
-    def payments_exchange(self, order_id: str, line_id: str, idempotency_key: str) -> dict:
+    def payments_exchange(self, order_id: str, line_id: str, sku: str, idempotency_key: str) -> dict:
         self.calls.append("payments_exchange")
         return self._once(
-            "payments_exchange",
             idempotency_key,
-            lambda: (self.exchanges.append({"order_id": order_id, "line_id": line_id}), {"ok": True})[1],
+            lambda: self._record(self.exchanges, "exchange", order_id=order_id, line_id=line_id, sku=sku),
         )
 
     def payments_replacement(self, order_id: str, line_id: str, idempotency_key: str) -> dict:
         self.calls.append("payments_replacement")
 
         def effect():
-            if (order_id, line_id) in self.out_of_stock:
-                return {"ok": False, "out_of_stock": True}
-            self.replacements.append({"order_id": order_id, "line_id": line_id})
-            return {"ok": True, "out_of_stock": False}
+            if self._line(order_id, line_id)["sku"] in self.out_of_stock:
+                raise ServiceError("out_of_stock: no replacement left")
+            return self._record(self.replacements, "replacement", order_id=order_id, line_id=line_id)
 
-        return self._once("payments_replacement", idempotency_key, effect)
+        return self._once(idempotency_key, effect)
 
-    def payments_label(self, order_id: str, free: bool, idempotency_key: str) -> dict:
+    def payments_label(self, order_id: str, line_id: str, free: bool, idempotency_key: str) -> dict:
         self.calls.append("payments_label")
         return self._once(
-            "payments_label",
             idempotency_key,
-            lambda: (self.labels.append({"order_id": order_id, "free": free}), {"ok": True})[1],
+            lambda: self._record(self.labels, "label", order_id=order_id, line_id=line_id, free=free),
         )
 
     # team chat
+    def _channel(self, channel):
+        if channel != "refund-approvals":
+            raise ServiceError(f"channel_unknown: {channel}")
+
     def teamchat_request_approval(
-        self, channel: str, amount: float, summary: str, idempotency_key: str
+        self, channel: str, subject: str, amount: int, reason: str, idempotency_key: str
     ) -> dict:
         self.calls.append("teamchat_request_approval")
+        self._channel(channel)
 
         def effect():
             approval_id = f"A-{len(self.approvals) + 1}"
-            self.approvals[approval_id] = {"channel": channel, "amount": round(amount, 2), "summary": summary}
-            return {"approval_id": approval_id}
+            self.approvals[approval_id] = {"subject": subject, "amount": amount, "reason": reason}
+            return {"approval_id": approval_id, "status": "pending"}
 
-        return self._once("teamchat_request_approval", idempotency_key, effect)
+        return self._once(idempotency_key, effect)
+
+    def teamchat_get_approval(self, approval_id: str) -> dict:
+        self.calls.append("teamchat_get_approval")
+        if approval_id not in self.approvals:
+            raise ServiceError(f"not_found: approval {approval_id}")
+        return {"approval_id": approval_id, "status": "pending", **self.approvals[approval_id]}
 
     def teamchat_post(self, channel: str, text: str, idempotency_key: str) -> dict:
         self.calls.append("teamchat_post")
+        self._channel(channel)
         return self._once(
-            "teamchat_post",
-            idempotency_key,
-            lambda: (self.posts.append({"channel": channel, "text": text}), {"ok": True})[1],
+            idempotency_key, lambda: self._record(self.posts, "post", channel=channel, text=text)
         )
 
+    # policy pages
+    def policy_list(self) -> dict:
+        page = halden.policy_page()
+        return {"pages": [{k: page[k] for k in ("page_id", "title", "updated_at")}]}
 
-SERVICE_TOOLS = [name for name in vars(World) if name.split("_")[0] in {"helpdesk", "payments", "teamchat"}]
+    def policy_read(self, page_id: str) -> dict:
+        page = halden.policy_page()
+        if page_id != page["page_id"]:
+            raise ServiceError(f"not_found: page {page_id}")
+        return page
+
+
+SERVICE_TOOLS = [
+    name for name in vars(World) if name.split("_")[0] in {"helpdesk", "payments", "teamchat", "policy"}
+]
 
 
 class StandIn:
@@ -252,41 +264,68 @@ def build_server(standin: StandIn) -> MCPServer:
         _register(server, name, method, make())
 
     @server.tool()
-    def world_brief() -> dict:
-        """The client's request and the people you can ask."""
+    def view() -> dict:
+        """The client's brief, the people you can ask, the virtual clock and the phase."""
         return {
             "client_name": "Halden Trail",
-            "request": halden.REQUEST,
-            "people": [{"id": pid, "name_and_role": p[0]} for pid, p in halden.PEOPLE.items()],
+            "brief": halden.REQUEST,
+            "people": [
+                {
+                    "id": pid,
+                    "display_name": who.split(",")[0],
+                    "role": who.split(", ")[1],
+                    "suggested_questions": [],
+                }
+                for pid, (who, *_) in halden.PEOPLE.items()
+            ],
+            "clock": {"virtual_now": standin.virtual_now()},
+            "phase": "shift" if standin.builds else "order",
         }
 
     @server.tool()
-    def world_ask(person_id: str, question: str) -> dict:
-        """Ask one person one question. Up to 60 questions per order."""
+    def ask_person(persona_id: str, question: str) -> dict:
+        """Ask one person one question of at most 500 characters. Up to 60 questions per order."""
         if len(standin.questions) >= 60:
-            raise ServiceError("question limit reached (60 per order)")
-        if person_id not in halden.PEOPLE:
-            raise ServiceError(f"no person {person_id}")
-        reply = halden.answer(person_id, question)
-        standin.questions.append({"person_id": person_id, "question": question, "answer": reply})
-        return {"person_id": person_id, "answer": reply}
+            raise ServiceError("question_limit: 60 questions per order")
+        if len(question) > 500:
+            raise ServiceError("invalid_request: question is over 500 characters")
+        if persona_id not in halden.PEOPLE:
+            raise ServiceError(f"not_found: person {persona_id}")
+        reply = halden.answer(persona_id, question)
+        standin.questions.append({"persona_id": persona_id, "question": question, "answer": reply})
+        return {"answer": reply}
 
     @server.tool()
-    def world_clock() -> dict:
-        """The virtual time."""
-        return {"virtual_now": standin.virtual_now(), "phase": "shift"}
+    def practice_reset() -> dict:
+        """Put the practice copy of the services back to its starting state."""
+        standin.copies["practice"] = World()
+        return {"ok": True}
 
     @server.tool()
     def mark_build_complete(order_id: str, release: dict) -> dict:
         """Record a release and start the shift."""
-        standin.builds.append({"order_id": order_id, "release": release})
-        return {"ok": True}
+        if "version" not in release:
+            raise ServiceError("invalid_request: release.version is required")
+        repeat = bool(standin.builds)
+        if not repeat:
+            standin.builds.append({"order_id": order_id, "release": release})
+        kept = standin.builds[0]["release"]
+        product_id = kept.get("product_id", order_id)
+        return {
+            "order_id": order_id,
+            "product_id": product_id,
+            "version": kept["version"],
+            "seq": 1,
+            "repeat": repeat,
+        }
 
     @server.tool()
-    def report_change_live(order_id: str, version: str, commit_sha: str) -> dict:
+    def report_change_live(order_id: str, version: str, commit_sha: str = "") -> dict:
         """Record that a change order is live."""
+        if not standin.builds:
+            raise ServiceError("build_not_complete")
         standin.changes.append({"order_id": order_id, "version": version, "commit_sha": commit_sha})
-        return {"ok": True}
+        return {"order_id": order_id, "version": version, "seq": len(standin.changes) + 1}
 
     return server
 

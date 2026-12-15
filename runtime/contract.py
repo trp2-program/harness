@@ -38,11 +38,15 @@ class Reading(BaseModel):
 
 
 class Action(BaseModel):
-    """One service call. `key` holds business facts the idempotency key is derived from (D11)."""
+    """One service call. `key` holds business facts the idempotency key is derived from (D11).
+
+    If the service refuses with one of the `else_on` codes, `else_actions` run instead.
+    """
 
     tool: str
     args: dict = Field(default_factory=dict)
     key: list[str] | None = None
+    else_on: list[str] = Field(default_factory=lambda: ["out_of_stock"])
     else_actions: list["Action"] = Field(default_factory=list)
 
 
