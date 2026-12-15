@@ -18,7 +18,7 @@ class Orders:
 
     def submit(self, order: dict) -> tuple[dict, bool]:
         if order["kind"] == "change":
-            product_id = order["product_id"]
+            product_id = order.get("product_id") or self.store.product_of_run(order["run_id"]) or "unknown"
         else:
             product_id = new_product_id(order.get("client_name") or "product", order["order_id"])
         stored, created = self.store.add_order({**order, "product_id": product_id})
