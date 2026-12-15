@@ -33,9 +33,9 @@ class FrontDoor:
         self.secret = secret
         self._id = 0
 
-    async def post(self, payload: dict, secret: str | None = None) -> httpx.Response:
+    async def post(self, payload: dict, secret: str | None = None, later_s: int = 0) -> httpx.Response:
         body = json.dumps(payload).encode()
-        t = int(time.time())
+        t = int(time.time()) + later_s
         key = (secret or self.secret).encode()
         sig = hmac.new(key, f"{t}.".encode() + body, hashlib.sha256).hexdigest()
         headers = {

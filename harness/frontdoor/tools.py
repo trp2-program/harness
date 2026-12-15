@@ -72,7 +72,7 @@ def build_server(settings: Settings, orders: Orders, traffic: Traffic) -> MCPSer
         model_gateway: dict | None = None,
     ) -> Accepted:
         """Factory contract v1: accept an order; the same order_id twice is one order."""
-        stored, created = orders.submit(
+        stored, _ = orders.submit(
             {
                 "order_id": order_id,
                 "run_id": run_id,
@@ -85,8 +85,9 @@ def build_server(settings: Settings, orders: Orders, traffic: Traffic) -> MCPSer
                 "model_gateway": model_gateway,
             }
         )
-        message = "accepted, working in the background" if created else "already accepted"
-        return Accepted(accepted=True, product_id=stored["product_id"], message=message)
+        return Accepted(
+            accepted=True, product_id=stored["product_id"], message="accepted, working in the background"
+        )
 
     @server.tool()
     def order_status(order_id: str) -> OrderStatus:

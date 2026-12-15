@@ -88,3 +88,27 @@ async def test_the_same_request_id_returns_the_first_answer(frontdoor):
     again = await frontdoor.call("deliver", **delivery("d-2", product_id="other"))
 
     assert again == first
+
+
+async def retried(frontdoor, tool, arguments):
+    call = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool, "arguments": arguments},
+    }
+    answers = [await frontdoor.post(call), await frontdoor.post(call, later_s=20)]
+    assert [r.status_code for r in answers] == [200, 200]
+    return [r.json()["result"]["structuredContent"] for r in answers]
+
+
+async def test_a_delivery_retried_with_a_new_signature_gets_the_first_result(frontdoor):
+    first, retry = await retried(frontdoor, "deliver", delivery("d-3"))
+
+    assert retry == first
+
+
+async def test_an_order_retried_with_a_new_signature_gets_the_first_result(frontdoor):
+    first, retry = await retried(frontdoor, "submit_order", order("o-3"))
+
+    assert retry == first
