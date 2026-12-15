@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from collections import OrderedDict
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -16,13 +17,20 @@ MAX_REPLY_BYTES = 64 * 1024
 
 class RelayLoop:
     def __init__(
-        self, inbox: WorldClient, services, pollers: int = 3, wait_s: float = 20, remember: int = 2000
+        self,
+        inbox: WorldClient,
+        services,
+        pollers: int = 3,
+        wait_s: float = 20,
+        remember: int = 2000,
+        resend_s: float = 3,
     ):
         self.inbox = inbox
         self.services = services
         self.pollers = pollers
         self.wait_s = wait_s
         self.remember = remember
+        self.resend_s = resend_s
         self._work: OrderedDict[str, asyncio.Task] = OrderedDict()
         self._replying: set[asyncio.Task] = set()
 
@@ -62,14 +70,37 @@ class RelayLoop:
         await self.inbox.call("endpoint_inbox_ack", message_id=message_id)
 
     async def _reply(self, message_id: str, work: asyncio.Task) -> None:
+        received = time.monotonic()
         answer = await asyncio.shield(work)
-        for attempt in range(4):
-            try:
-                await self.inbox.call("endpoint_reply", message_id=message_id, **answer)
-                return
-            except (WorldError, OSError, ValueError) as e:
-                log.warning("relay reply %s failed (attempt %d): %s", message_id, attempt + 1, e)
-                await asyncio.sleep(0.5 * 2**attempt)
+        ready = time.monotonic()
+        sending: set[asyncio.Task] = set()
+        try:
+            for attempt in range(1, 6):
+                # the first answer wins at the relay, so a copy of a hung reply is safe
+                call = self.inbox.call("endpoint_reply", message_id=message_id, **answer)
+                sending.add(asyncio.create_task(call))
+                done, sending = await asyncio.wait(
+                    sending, timeout=self.resend_s * attempt, return_when=asyncio.FIRST_COMPLETED
+                )
+                for sent in done:
+                    if sent.exception() is None:
+                        log.info(
+                            "relay reply %s: %s, worked %.1f s, sending took %.1f s",
+                            message_id,
+                            sent.result().get("status"),
+                            ready - received,
+                            time.monotonic() - ready,
+                        )
+                        return
+                    log.warning(
+                        "relay reply %s failed (attempt %d): %s", message_id, attempt, sent.exception()
+                    )
+                if done:
+                    await asyncio.sleep(0.5 * attempt)
+            log.error("relay reply %s was never confirmed", message_id)
+        finally:
+            for task in sending:
+                task.cancel()
 
     async def answer(self, item: dict) -> dict:
         kind = item.get("kind")

@@ -118,3 +118,11 @@ async def test_a_probe_reports_whether_the_runs_product_is_live(relay):
 
     assert before["output"]["status"] == 503
     assert after["output"] == {"status": 200, "body": {"status": "ok"}}
+
+
+async def test_a_reply_that_hangs_is_sent_again(relay):
+    relay.hung_replies = 1
+
+    described = await relay.call("describe")
+
+    assert described["contract_version"] == "1"

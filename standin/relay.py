@@ -14,6 +14,7 @@ class Relay:
         self._replies: dict[str, asyncio.Future] = {}
         self.reply_counts: dict[str, int] = {}
         self.acked: list[str] = []
+        self.hung_replies = 0
 
     async def send(self, kind: str, *, message_id: str | None = None, timeout_s: float = 5, **fields) -> dict:
         """Offer one item and wait for the harness's reply."""
@@ -44,6 +45,9 @@ def build_relay_server(relay: Relay) -> MCPServer:
 
     @server.tool()
     async def endpoint_reply(message_id: str, output: dict | None = None, error: dict | None = None) -> dict:
+        if relay.hung_replies > 0:
+            relay.hung_replies -= 1
+            await asyncio.sleep(60)
         relay.reply_counts[message_id] = relay.reply_counts.get(message_id, 0) + 1
         future = relay._replies.get(message_id)
         if future is None:
