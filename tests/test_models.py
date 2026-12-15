@@ -159,3 +159,23 @@ def test_small_discovery_calls_go_to_groq_first_and_the_mold_stays_on_gemini():
 
     assert p.routes["discover_small"][0].provider == "groq"
     assert p.routes["discover"][0].provider == "gemini"
+
+
+async def test_a_model_that_errors_hands_over_to_the_next_model():
+    from harness.models.pool import ModelUnavailable
+
+    class Broken(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens):
+            raise ModelUnavailable("503 overloaded")
+
+    groq = FakeTransport({"q": "ok"})
+    p = pool(
+        {"gemini": Broken({}), "groq": groq},
+        [Scope("gemini", "g1"), Scope("groq", "q")],
+        {"discover": [Target("gemini", "flash"), Target("groq", "oss")]},
+    )
+
+    out = await p.complete("discover", MSG)
+
+    assert out.provider == "groq"
+    assert "503" in p.switches[0]["reason"]

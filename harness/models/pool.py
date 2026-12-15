@@ -14,6 +14,10 @@ class RateLimited(Exception):
         self.retry_after = retry_after
 
 
+class ModelUnavailable(Exception):
+    """This model cannot answer this request now: server error, timeout or request too large."""
+
+
 class NoCapacity(Exception):
     pass
 
@@ -99,6 +103,10 @@ class ModelPool:
                     )
                 except RateLimited as e:
                     scope.cool_until = now + e.retry_after
+                    last = scope.name
+                    self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
+                    continue
+                except ModelUnavailable as e:
                     last = scope.name
                     self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
                     continue

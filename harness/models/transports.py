@@ -3,7 +3,7 @@ import json
 import anthropic
 import openai
 
-from harness.models.pool import Completion, RateLimited
+from harness.models.pool import Completion, ModelUnavailable, RateLimited
 
 BASE_URLS = {
     "groq": "https://api.groq.com/openai/v1",
@@ -47,6 +47,8 @@ class OpenAICompatible:
             )
         except openai.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
+        except openai.APIError as e:
+            raise ModelUnavailable(f"{model}: {type(e).__name__} {str(e)[:300]}") from e
         usage = r.usage
         return Completion(
             text=r.choices[0].message.content or "",
@@ -80,6 +82,8 @@ class Anthropic:
             )
         except anthropic.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
+        except anthropic.APIError as e:
+            raise ModelUnavailable(f"{model}: {type(e).__name__} {str(e)[:300]}") from e
         text = "".join(b.text for b in r.content if b.type == "text")
         if r.stop_reason == "refusal":
             text = json.dumps({"refused": True})
