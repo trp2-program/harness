@@ -46,3 +46,8 @@ def build_pool(env=os.environ, path: Path = DEFAULT_CONFIG, spent_usd: float = 0
         spent_usd=spent_usd,
         cap_usd=cfg.get("cap_usd", 5.50),
     )
+
+
+def routed_models(path: Path = DEFAULT_CONFIG) -> list[str]:
+    routes = yaml.safe_load(path.read_text())["routes"]
+    return sorted({_target(spec).model for specs in routes.values() for spec in specs})

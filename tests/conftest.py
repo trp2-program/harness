@@ -1,7 +1,7 @@
+import base64
 import contextlib
-import hashlib
-import hmac
 import inspect
+import itertools
 import json
 import time
 
@@ -9,9 +9,10 @@ import httpx
 import pytest
 
 from harness.app import create_app
+from harness.frontdoor.auth import sign
 from harness.settings import Settings
 
-SECRET = "test-secret"
+SECRET = "whsec_" + base64.b64encode(b"a test signing key").decode()
 
 
 @pytest.fixture
@@ -32,15 +33,18 @@ class FrontDoor:
         self.client = client
         self.secret = secret
         self._id = 0
+        self._messages = itertools.count(1)
 
-    async def post(self, payload: dict, secret: str | None = None, later_s: int = 0) -> httpx.Response:
+    async def post(
+        self, payload: dict, secret: str | None = None, later_s: int = 0, webhook_id: str | None = None
+    ) -> httpx.Response:
         body = json.dumps(payload).encode()
         t = int(time.time()) + later_s
-        key = (secret or self.secret).encode()
-        sig = hmac.new(key, f"{t}.".encode() + body, hashlib.sha256).hexdigest()
+        webhook_id = webhook_id or f"msg_{next(self._messages)}"
         headers = {
-            "authorization": f"Bearer {secret or self.secret}",
-            "x-simhours-signature": f"t={t},v1={sig}",
+            "webhook-id": webhook_id,
+            "webhook-timestamp": str(t),
+            "webhook-signature": sign(secret or self.secret, webhook_id, t, body),
             "content-type": "application/json",
             "accept": "application/json, text/event-stream",
         }
@@ -63,7 +67,7 @@ class FrontDoor:
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(registration_secret=SECRET, state_dir=tmp_path / "state", workdir=tmp_path / "work")
+    return Settings(signing_secret=SECRET, state_dir=tmp_path / "state", workdir=tmp_path / "work")
 
 
 @contextlib.asynccontextmanager

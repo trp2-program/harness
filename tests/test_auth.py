@@ -2,50 +2,45 @@ import pytest
 
 from harness.frontdoor.auth import AuthError, SignatureVerifier
 
-SECRET = "s3cret"
-T = 1_700_000_000
-BODY = b'{"a":1}'
-# HMAC-SHA256("s3cret", '1700000000.{"a":1}'), computed once as a fixed vector
-GOOD_SIG = "1698a50bc74d1ff1db85c4e0a5297c2ad9fdba245d5737cdb789e4cc6e098940"
+# Published example from the Standard Webhooks libraries
+SECRET = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+MSG_ID = "msg_p5jXN8AQM9LWM0D4loKWxJek"
+T = 1614265330
+BODY = b'{"test": 2432232314}'
+GOOD_SIG = "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
 
 
-def headers(sig=GOOD_SIG, t=T, bearer=SECRET):
-    return {"authorization": f"Bearer {bearer}", "x-simhours-signature": f"t={t},v1={sig}"}
+def headers(sig=GOOD_SIG, t=T, msg_id=MSG_ID):
+    return {"webhook-id": msg_id, "webhook-timestamp": str(t), "webhook-signature": sig}
 
 
-def test_accepts_a_fresh_correctly_signed_call():
-    SignatureVerifier(SECRET).verify(headers(), BODY, now=T + 10)
+def test_accepts_a_fresh_correctly_signed_call_and_names_its_message():
+    assert SignatureVerifier(SECRET).verify(headers(), BODY, now=T + 10) == MSG_ID
 
 
-def test_refuses_a_wrong_bearer_secret():
+def test_accepts_when_one_of_several_signatures_matches():
+    assert SignatureVerifier(SECRET).verify(headers(sig=f"v1,AAAA {GOOD_SIG}"), BODY, now=T) == MSG_ID
+
+
+@pytest.mark.parametrize(
+    "bad_headers, body, now",
+    [
+        (headers(), b'{"test": 1}', T),
+        (headers(msg_id="msg_other"), BODY, T),
+        (headers(), BODY, T + 301),
+        (headers(), BODY, T - 301),
+        (headers(sig="v1,AAAA"), BODY, T),
+        (headers(sig=GOOD_SIG.removeprefix("v1,")), BODY, T),
+        (headers(t="soon"), BODY, T),
+        ({}, BODY, T),
+    ],
+    ids=["body", "id", "stale", "future", "signature", "no version", "timestamp", "no headers"],
+)
+def test_refuses_a_call_that_is_altered_stale_or_malformed(bad_headers, body, now):
     with pytest.raises(AuthError):
-        SignatureVerifier(SECRET).verify(headers(bearer="other"), BODY, now=T + 10)
-
-
-def test_refuses_a_tampered_body():
-    with pytest.raises(AuthError):
-        SignatureVerifier(SECRET).verify(headers(), b'{"a":2}', now=T + 10)
-
-
-def test_refuses_a_call_older_than_five_minutes():
-    with pytest.raises(AuthError):
-        SignatureVerifier(SECRET).verify(headers(), BODY, now=T + 301)
-
-
-def test_refuses_the_same_signed_call_twice():
-    verifier = SignatureVerifier(SECRET)
-    verifier.verify(headers(), BODY, now=T + 10)
-    with pytest.raises(AuthError):
-        verifier.verify(headers(), BODY, now=T + 20)
-
-
-def test_refuses_a_call_without_a_signature_header():
-    with pytest.raises(AuthError):
-        SignatureVerifier(SECRET).verify({"authorization": f"Bearer {SECRET}"}, BODY, now=T)
+        SignatureVerifier(SECRET).verify(bad_headers, body, now=now)
 
 
 def test_refuses_everything_until_a_secret_is_set():
-    # a call signed with an empty key, which would pass if an empty secret were accepted
-    empty_key_sig = "948a8d0246d330f02787f96de7c4dcbc70dc8ddf91d6e6147820a754e78dc36c"
     with pytest.raises(AuthError):
-        SignatureVerifier("").verify(headers(sig=empty_key_sig, bearer=""), BODY, now=T)
+        SignatureVerifier("").verify(headers(), BODY, now=T)

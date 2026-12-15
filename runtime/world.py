@@ -1,3 +1,4 @@
+import asyncio
 import itertools
 import json
 
@@ -26,6 +27,7 @@ class WorldClient:
         self._ids = itertools.count(1)
         self._session: str | None = None
         self._ready = False
+        self._opening = asyncio.Lock()
 
     async def call(self, tool: str, **arguments) -> dict:
         await self._initialize()
@@ -44,20 +46,26 @@ class WorldClient:
         await self._initialize()
         return (await self._rpc("tools/list", {}))["tools"]
 
+    def reset(self) -> None:
+        """Forget the session so the next call opens a new one."""
+        self._ready = False
+        self._session = None
+
     async def aclose(self) -> None:
         await self._client.aclose()
 
     async def _initialize(self) -> None:
-        if self._ready:
-            return
-        params = {
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": {"name": "delivery-runtime", "version": "1"},
-        }
-        await self._rpc("initialize", params)
-        await self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
-        self._ready = True
+        async with self._opening:
+            if self._ready:
+                return
+            params = {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": {"name": "delivery-runtime", "version": "1"},
+            }
+            await self._rpc("initialize", params)
+            await self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            self._ready = True
 
     async def _rpc(self, method: str, params: dict) -> dict:
         msg_id = next(self._ids)
@@ -71,7 +79,10 @@ class WorldClient:
         headers = dict(self._headers)
         if self._session:
             headers["mcp-session-id"] = self._session
-        r = await self._client.post(self.mcp_url, json=payload, headers=headers)
+        try:
+            r = await self._client.post(self.mcp_url, json=payload, headers=headers)
+        except httpx.TransportError as e:
+            raise WorldError(f"unavailable: {type(e).__name__} {e}") from e
         if r.status_code >= 400:
             raise WorldError(f"HTTP {r.status_code}: {r.text[:300]}")
         self._session = r.headers.get("mcp-session-id", self._session)

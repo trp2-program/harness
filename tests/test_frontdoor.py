@@ -1,4 +1,4 @@
-from tests.conftest import SECRET
+import asyncio
 
 
 async def test_describe_answers_contract_v1(frontdoor):
@@ -18,7 +18,7 @@ async def test_unsigned_call_is_refused(frontdoor):
         "params": {"name": "describe", "arguments": {}},
     }
 
-    r = await frontdoor.post(payload, secret="not-" + SECRET)
+    r = await frontdoor.post(payload, secret="whsec_bm90IHRoZSBrZXk=")
 
     assert r.status_code == 401
 
@@ -27,7 +27,10 @@ WORLD = {
     "mcp_url": "https://world.test/mcp",
     "factory_token": "f",
     "app_token": "a",
-    "expires_at": "2026-12-16T20:00:00Z",
+    "webhook_secret": "whsec_YQ==",
+    "inbound_url": "https://world.test/hooks",
+    "inbound_secret": "whsec_Yg==",
+    "expires_at": "2026-12-16T20:00:00+00:00",
 }
 
 
@@ -97,7 +100,10 @@ async def retried(frontdoor, tool, arguments):
         "method": "tools/call",
         "params": {"name": tool, "arguments": arguments},
     }
-    answers = [await frontdoor.post(call), await frontdoor.post(call, later_s=20)]
+    answers = [
+        await frontdoor.post(call, webhook_id="msg_again"),
+        await frontdoor.post(call, later_s=20, webhook_id="msg_again"),
+    ]
     assert [r.status_code for r in answers] == [200, 200]
     return [r.json()["result"]["structuredContent"] for r in answers]
 
@@ -112,3 +118,34 @@ async def test_an_order_retried_with_a_new_signature_gets_the_first_result(front
     first, retry = await retried(frontdoor, "submit_order", order("o-3"))
 
     assert retry == first
+
+
+async def test_the_same_message_arriving_twice_at_once_is_worked_on_once(frontdoor):
+    call = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "deliver", "arguments": delivery("d-4")},
+    }
+    other = {**call, "params": {"name": "deliver", "arguments": delivery("d-5")}}
+
+    first, repeat = await asyncio.gather(
+        frontdoor.post(call, webhook_id="msg_twin"), frontdoor.post(other, webhook_id="msg_twin")
+    )
+
+    assert first.content == repeat.content
+
+
+async def test_fields_with_nothing_to_say_are_left_out(frontdoor):
+    await frontdoor.call("submit_order", **order("o-5"))
+
+    status = await frontdoor.call("order_status", order_id="o-5")
+
+    assert status == {"order_id": "o-5", "state": "queued"}
+
+
+async def test_describe_names_only_models_the_harness_routes_to(frontdoor):
+    models = (await frontdoor.call("describe"))["models"]
+
+    assert "openai/gpt-oss-120b" in models
+    assert not any("claude" in m for m in models)

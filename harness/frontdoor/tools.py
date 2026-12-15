@@ -1,5 +1,5 @@
 from mcp.server.mcpserver import MCPServer
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, model_serializer
 
 from harness import __version__
 from harness.deploy.router import Traffic
@@ -7,7 +7,15 @@ from harness.orders import Orders
 from harness.settings import Settings
 
 
-class Description(BaseModel):
+class Answer(BaseModel):
+    """Optional fields with no value are left out rather than sent as null."""
+
+    @model_serializer(mode="wrap")
+    def _without_nulls(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+
+class Description(Answer):
     contract_version: str
     name: str
     version: str
@@ -17,30 +25,34 @@ class Description(BaseModel):
 
 
 class World(BaseModel):
+    model_config = ConfigDict(extra="allow")
     mcp_url: str
     factory_token: str
     app_token: str
+    webhook_secret: str | None = None
+    inbound_url: str | None = None
+    inbound_secret: str | None = None
     expires_at: str | None = None
 
 
-class Accepted(BaseModel):
+class Accepted(Answer):
     accepted: bool
     product_id: str
     message: str
 
 
-class OrderStatus(BaseModel):
+class OrderStatus(Answer):
     order_id: str
     state: str
     stage: str | None = None
     note: str | None = None
-    release: dict | None = None
+    release: str | None = None
 
 
-class DeliveryAnswer(BaseModel):
+class DeliveryAnswer(Answer):
     request_id: str
     status: str
-    served_by_version: str | None
+    served_by_version: str | None = None
     summary: str
 
 
@@ -109,7 +121,7 @@ def build_server(settings: Settings, orders: Orders, traffic: Traffic) -> MCPSer
             request_id=d["request_id"],
             status=d["status"],
             served_by_version=d["served_by_version"],
-            summary=d["summary"],
+            summary=(d["summary"] or "")[:2000],
         )
 
     return server

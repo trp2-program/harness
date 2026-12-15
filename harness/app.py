@@ -1,3 +1,8 @@
+import asyncio
+import contextlib
+from dataclasses import dataclass
+
+from mcp.server.mcpserver import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -7,19 +12,50 @@ from harness.frontdoor.auth import SignatureVerifier
 from harness.frontdoor.middleware import SignedCallsOnly
 from harness.frontdoor.tools import build_server
 from harness.orders import Orders
+from harness.relay import RelayLoop
 from harness.settings import Settings
 from harness.store import Store
+from runtime.world import WorldClient
+
+
+@dataclass
+class HarnessServices:
+    server: MCPServer
+    orders: Orders
+    traffic: Traffic
+    store: Store
+
+
+def build_services(settings: Settings) -> HarnessServices:
+    store = Store(settings.state_dir)
+    orders, traffic = Orders(store), Traffic(store)
+    return HarnessServices(build_server(settings, orders, traffic), orders, traffic, store)
 
 
 def create_app(settings: Settings):
-    store = Store(settings.state_dir)
-    orders = Orders(store)
-    server = build_server(settings, orders, Traffic(store))
+    services = build_services(settings)
 
-    @server.custom_route("/health", methods=["GET"])
+    @services.server.custom_route("/health", methods=["GET"])
     async def health(_request: Request):
         return JSONResponse({"status": "ok", "version": __version__})
 
-    app = server.streamable_http_app(json_response=True, stateless_http=True, host="0.0.0.0")
-    app.add_middleware(SignedCallsOnly, verifier=SignatureVerifier(settings.registration_secret))
+    app = services.server.streamable_http_app(json_response=True, stateless_http=True, host="0.0.0.0")
+    app.add_middleware(SignedCallsOnly, verifier=SignatureVerifier(settings.signing_secret))
+    if settings.relay_key:
+        serve = app.router.lifespan_context
+
+        @contextlib.asynccontextmanager
+        async def with_relay(app):
+            inbox = WorldClient(f"{settings.simhours_url}/api/mcp/relay", settings.relay_key, timeout_s=40)
+            async with serve(app):
+                task = asyncio.create_task(RelayLoop(inbox, services).run())
+                try:
+                    yield
+                finally:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
+                    await inbox.aclose()
+
+        app.router.lifespan_context = with_relay
     return app

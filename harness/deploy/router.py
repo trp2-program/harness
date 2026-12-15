@@ -1,7 +1,12 @@
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 
 from harness.store import Store
+
+
+class NotLive(Exception):
+    pass
 
 
 class Traffic:
@@ -9,8 +14,25 @@ class Traffic:
 
     def __init__(self, store: Store):
         self.store = store
-        self._live: dict[str, object] = {}
+        self._live: dict[str, Callable[[dict], Awaitable[dict]]] = {}
         self._inflight: dict[str, asyncio.Future] = {}
+
+    def go_live(self, product_id: str, handler: Callable[[dict], Awaitable[dict]]) -> None:
+        """Point a product's traffic at a version; requests already running finish where they started."""
+        self._live[product_id] = handler
+
+    async def webhook(self, run_id: str | None, webhook_id: str, envelope: dict) -> dict:
+        """Pass a world event to the run's product once. Raises NotLive, so the sender tries again."""
+        product_id = self.store.product_of_run(run_id)
+        if product_id not in self._live:
+            raise NotLive(f"nothing live for run {run_id}")
+        return await self.deliver(
+            product_id,
+            f"webhook:{webhook_id}",
+            envelope["type"],
+            envelope.get("timestamp", ""),
+            envelope.get("data", {}),
+        )
 
     async def deliver(
         self, product_id: str, request_id: str, kind: str, virtual_now: str, payload: dict
@@ -50,4 +72,13 @@ class Traffic:
     async def _serve(self, product_id, request_id, kind, virtual_now, payload) -> tuple[str, str | None, str]:
         if product_id not in self._live:
             return "rejected", None, f"no live version of product {product_id}"
-        raise NotImplementedError("live versions arrive in M5")
+        answer = await self._live[product_id](
+            {
+                "product_id": product_id,
+                "request_id": request_id,
+                "kind": kind,
+                "virtual_now": virtual_now,
+                "payload": payload,
+            }
+        )
+        return answer["status"], answer.get("served_by_version"), answer.get("summary", "")

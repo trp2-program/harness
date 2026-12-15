@@ -72,6 +72,13 @@ class Store:
         row = self._db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
         return _decode(row)
 
+    def product_of_run(self, run_id: str | None) -> str | None:
+        row = self._db.execute(
+            "SELECT product_id FROM orders WHERE run_id = ? AND kind = 'new_product' ORDER BY created_at DESC",
+            (run_id,),
+        ).fetchone()
+        return row[0] if row else None
+
     def update_order(self, order_id: str, **fields) -> None:
         sets = ", ".join(f"{k} = :{k}" for k in fields)
         with self._lock:
