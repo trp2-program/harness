@@ -50,6 +50,8 @@ class Runtime:
     async def _handle(self, event: dict) -> tuple[str, str]:
         if event["kind"] == "approval.decided":
             return await self._approval(event["payload"])
+        if event.get("source") == "webhook":
+            return "handled", f"{event['kind']} noted; nothing to do"
         try:
             decision = await self._decide(event)
         except Exception as e:  # noqa: BLE001 - any failure becomes a hand-off, never a guess (D20)

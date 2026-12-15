@@ -33,11 +33,12 @@ class Shift:
         self.reader = reader
         self._ids = itertools.count(1)
 
-    async def deliver(self, kind, payload, request_id=None):
+    async def deliver(self, kind, payload, request_id=None, source="deliver"):
         event = {
             "product_id": "halden",
             "request_id": request_id or f"d-{next(self._ids)}",
             "kind": kind,
+            "source": source,
             "virtual_now": self.standin.virtual_now(),
             "payload": payload,
         }
@@ -191,3 +192,14 @@ async def test_a_rejected_approval_moves_no_money_and_goes_to_a_person(shift):
 
     assert shift.live.refunds == []
     assert shift.live.tickets["T-2"]["status"] == "with_person"
+
+
+async def test_a_settled_refund_notice_changes_nothing(shift):
+    await shift.ticket("T-1")
+    before = list(shift.live.calls)
+
+    settled = {"refund_id": "refund-1", "order_id": "H-1001", "amount": 17200, "status": "settled"}
+    answer = await shift.deliver("refund.settled", settled, source="webhook")
+
+    assert answer["status"] == "handled"
+    assert shift.live.calls == before

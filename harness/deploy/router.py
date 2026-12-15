@@ -35,10 +35,17 @@ class Traffic:
             envelope["type"],
             envelope.get("timestamp", ""),
             envelope.get("data", {}),
+            source="webhook",
         )
 
     async def deliver(
-        self, product_id: str, request_id: str, kind: str, virtual_now: str, payload: dict
+        self,
+        product_id: str,
+        request_id: str,
+        kind: str,
+        virtual_now: str,
+        payload: dict,
+        source: str = "deliver",
     ) -> dict:
         done = self.store.get_delivery(request_id)
         if done:
@@ -49,7 +56,16 @@ class Traffic:
         self._inflight[request_id] = fut
         try:
             received = time.time()
-            status, version, summary = await self._serve(product_id, request_id, kind, virtual_now, payload)
+            status, version, summary = await self._serve(
+                {
+                    "product_id": product_id,
+                    "request_id": request_id,
+                    "kind": kind,
+                    "source": source,
+                    "virtual_now": virtual_now,
+                    "payload": payload,
+                }
+            )
             stored = self.store.add_delivery(
                 {
                     "request_id": request_id,
@@ -72,16 +88,9 @@ class Traffic:
         finally:
             self._inflight.pop(request_id, None)
 
-    async def _serve(self, product_id, request_id, kind, virtual_now, payload) -> tuple[str, str | None, str]:
-        if product_id not in self._live:
-            return "rejected", None, f"no live version of product {product_id}"
-        answer = await self._live[product_id](
-            {
-                "product_id": product_id,
-                "request_id": request_id,
-                "kind": kind,
-                "virtual_now": virtual_now,
-                "payload": payload,
-            }
-        )
+    async def _serve(self, event: dict) -> tuple[str, str | None, str]:
+        live = self._live.get(event["product_id"])
+        if live is None:
+            return "rejected", None, f"no live version of product {event['product_id']}"
+        answer = await live(event)
         return answer["status"], answer.get("served_by_version"), answer.get("summary", "")
