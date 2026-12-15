@@ -179,3 +179,44 @@ async def test_a_model_that_errors_hands_over_to_the_next_model():
 
     assert out.provider == "groq"
     assert "503" in p.switches[0]["reason"]
+
+
+async def test_a_model_that_just_errored_is_left_alone_for_a_while():
+    from harness.models.pool import ModelUnavailable
+
+    class Broken(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens):
+            self.calls.append((key, model))
+            raise ModelUnavailable("timed out")
+
+    clock, broken = FakeClock(), Broken({})
+    p = pool(
+        {"gemini": broken, "groq": FakeTransport({})},
+        [Scope("gemini", "g1"), Scope("groq", "q")],
+        {"discover": [Target("gemini", "flash"), Target("groq", "oss")]},
+        clock=clock,
+    )
+
+    await p.complete("discover", MSG)
+    await p.complete("discover", MSG)
+    assert len(broken.calls) == 1
+
+    clock.t += 600
+    await p.complete("discover", MSG)
+    assert len(broken.calls) == 2
+
+
+async def test_a_limit_on_one_model_leaves_the_same_keys_other_models_usable():
+    class PerModel(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens):
+            if model == "oss-120b":
+                raise RateLimited(retry_after=30)
+            return await super().complete(key, model, messages, schema, max_tokens)
+
+    p = pool(
+        {"groq": PerModel({})},
+        [Scope("groq", "q")],
+        {"read": [Target("groq", "oss-120b"), Target("groq", "qwen")]},
+    )
+
+    assert (await p.complete("read", MSG)).model == "qwen"

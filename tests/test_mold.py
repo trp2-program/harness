@@ -43,15 +43,17 @@ REST = {
     "decisions": [
         {"decision": "Count days from delivery", "reason": "Ivy said day 30 is inside", "rule_ids": ["R1"]}
     ],
-    "success": [],
 }
+GOAL = {"measure": "policy breaches", "target": "zero", "source_id": "q1", "quote": "Day 30 is inside"}
 
 
 class Writer:
     """Answers the rules call with each given list in turn, then the rest of the mold."""
 
-    def __init__(self, *rule_lists):
+    def __init__(self, *rule_lists, success=(), money=()):
         self.rule_lists = list(rule_lists)
+        self.success = list(success)
+        self.money = list(money)
         self.prompts = []
 
     async def complete(self, role, messages, schema=None, max_tokens=1024):
@@ -60,8 +62,9 @@ class Writer:
             answer = self.rule_lists.pop(0)
             if isinstance(answer, Exception):
                 raise answer
-            return Completion(json.dumps({"rules": answer}), "fake", 10, 5)
-        return Completion(json.dumps(REST), "fake", 10, 5)
+            return Completion(json.dumps({"rules": answer, "success": self.success}), "fake", 10, 5)
+        rest = {**REST, "money": self.money.pop(0)} if self.money else REST
+        return Completion(json.dumps(rest), "fake", 10, 5)
 
 
 async def no_wait(_seconds):
@@ -115,3 +118,54 @@ async def test_it_waits_and_tries_again_when_the_free_models_are_busy():
 async def test_no_rules_at_all_is_an_error_not_an_empty_spec():
     with pytest.raises(MoldError):
         await write_mold(Writer([], [], []), TALK, "p-1", sleep=no_wait)
+
+
+async def test_a_quote_filed_under_the_wrong_answer_gets_the_right_one():
+    mold = await write_mold(Writer([rule(source_id="q7")]), TALK, "p-1", sleep=no_wait)
+
+    assert mold.rules[0].source.question_id == "q1"
+
+
+async def test_a_success_goal_nobody_stated_is_left_out():
+    invented = {**GOAL, "measure": "tickets closed", "target": ">=90%", "quote": "ninety percent closed"}
+
+    mold = await write_mold(Writer(*[[rule()]] * 3, success=[GOAL, invented]), TALK, "p-1", sleep=no_wait)
+
+    assert [g["measure"] for g in mold.success] == ["policy breaches"]
+
+
+FEE_RULE = rule(id="R5", text="An $8 label fee is deducted and a 15% cut applies.")
+FEE = {
+    "rule_id": "R5",
+    "kind": "flat_fee",
+    "value": 800,
+    "value_to": None,
+    "unit": "cents",
+    "condition": "return",
+    "outcome": "",
+    "step": 1,
+}
+CUT = {**FEE, "kind": "percent_deduction", "value": 15, "unit": "percent", "step": 2}
+
+
+async def test_an_amount_missing_from_the_money_rules_is_asked_for_again():
+    writer = Writer([FEE_RULE], money=[[CUT], [CUT, FEE]])
+
+    mold = await write_mold(writer, TALK, "p-1", sleep=no_wait)
+
+    assert "$8" in json.dumps(writer.prompts[-1])
+    assert {m["value"] for m in mold.money} == {800, 15}
+
+
+async def test_an_amount_that_stays_missing_is_reported_as_a_finding():
+    mold = await write_mold(Writer([FEE_RULE], money=[[CUT]] * 3), TALK, "p-1", sleep=no_wait)
+
+    assert [f.rule_ids for f in mold.findings if f.kind == "amount_missing"] == [["R5"]]
+
+
+async def test_a_goal_whose_number_was_changed_is_left_out():
+    changed = {**GOAL, "target": ">=90%"}
+
+    mold = await write_mold(Writer(*[[rule()]] * 3, success=[changed]), TALK, "p-1", sleep=no_wait)
+
+    assert mold.success == []

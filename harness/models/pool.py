@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
+UNAVAILABLE_REST_S = 300
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
@@ -46,7 +47,6 @@ class Scope:
     provider: str
     key: str
     name: str = ""
-    cool_until: float = 0.0
 
 
 class Transport(Protocol):
@@ -81,6 +81,7 @@ class ModelPool:
             s.name = s.name or f"{s.provider}#{len(group) + 1}"
             group.append(s)
         self.switches: list[dict] = []
+        self._cool_until: dict[tuple[str, str], float] = {}
 
     async def complete(
         self, role: str, messages: list[dict], schema: dict | None = None, max_tokens: int = 1024
@@ -89,7 +90,8 @@ class ModelPool:
         for target in self.routes[role]:
             for scope in self.scopes.get(target.provider, []):
                 now = self.clock()
-                if scope.cool_until > now or not self._has_room(scope, target, now):
+                cooling = self._cool_until.get((scope.name, target.model), 0.0)
+                if cooling > now or not self._has_room(scope, target, now):
                     continue
                 if self._worst_case(target, messages, max_tokens) + self.spent_usd > self.cap_usd:
                     self.switches.append(
@@ -102,11 +104,12 @@ class ModelPool:
                         scope.key, target.model, messages, schema, max_tokens
                     )
                 except RateLimited as e:
-                    scope.cool_until = now + e.retry_after
+                    self._cool_until[(scope.name, target.model)] = now + e.retry_after
                     last = scope.name
                     self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
                     continue
                 except ModelUnavailable as e:
+                    self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
                     last = scope.name
                     self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
                     continue

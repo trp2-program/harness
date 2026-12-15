@@ -34,7 +34,8 @@ class Models:
                         "quote": "Final-sale items cannot be returned unless defective",
                         "default_reason": None,
                     }
-                ]
+                ],
+                "success": [],
             }
         else:
             answer = REST
