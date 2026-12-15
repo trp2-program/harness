@@ -21,6 +21,9 @@ class Traffic:
         """Point a product's traffic at a version; requests already running finish where they started."""
         self._live[product_id] = handler
 
+    def is_live(self, run_id: str | None) -> bool:
+        return self.store.product_of_run(run_id) in self._live
+
     async def webhook(self, run_id: str | None, webhook_id: str, envelope: dict) -> dict:
         """Pass a world event to the run's product once. Raises NotLive, so the sender tries again."""
         product_id = self.store.product_of_run(run_id)

@@ -33,14 +33,19 @@ class RelayLoop:
 
     async def _poll(self) -> None:
         delay = 1.0
+        connected = False
         while True:
             try:
                 item = (await self.inbox.call("endpoint_inbox_next", wait_s=self.wait_s)).get("item")
                 delay = 1.0
+                if not connected:
+                    connected = True
+                    log.info("polling the relay")
                 if item:
                     await self._take(item)
             except (WorldError, OSError, ValueError) as e:
                 log.warning("relay poll failed, retrying in %.0f s: %s", delay, e)
+                connected = False
                 self.inbox.reset()
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 30)
@@ -68,12 +73,14 @@ class RelayLoop:
 
     async def answer(self, item: dict) -> dict:
         kind = item.get("kind")
+        log.info("relay item: kind=%s tool=%s type=%s", kind, item.get("tool"), item.get("type"))
         try:
             if kind == "webhook":
                 output = await self._webhook(item)
+            elif kind == "probe":
+                output = self._probe(item)
             else:
-                tool = _first(item, "tool", "name", "method") or "describe"
-                output = await self._call(tool, _first(item, "arguments", "input", "args", "payload") or {})
+                output = await self._call(item.get("tool") or "describe", item.get("args") or {})
         except NotLive as e:
             return _error("not_live", e)
         except ToolError as e:
@@ -91,16 +98,20 @@ class RelayLoop:
         return result.structured_content
 
     async def _webhook(self, item: dict) -> dict:
-        body = _first(item, "payload", "body", "event", "arguments") or item
+        body = item.get("body") or {}
         if isinstance(body, str):
             body = json.loads(body)
-        webhook_id = _first(item, "webhook_id", "webhook-id") or item["message_id"]
-        await self.services.traffic.webhook(item.get("run_id"), webhook_id, body)
+        if "data" not in body:
+            body = {"data": body}
+        envelope = {"type": item.get("type"), **body}
+        webhook_id = item.get("webhook_id") or item["message_id"]
+        await self.services.traffic.webhook(item.get("run_id"), webhook_id, envelope)
         return {"received": True}
 
-
-def _first(item: dict, *names: str):
-    return next((item[n] for n in names if item.get(n) is not None), None)
+    def _probe(self, item: dict) -> dict:
+        if self.services.traffic.is_live(item.get("run_id")):
+            return {"status": 200, "body": {"status": "ok"}}
+        return {"status": 503, "body": {"status": "not_live"}}
 
 
 def _error(code: str, e: Exception) -> dict:

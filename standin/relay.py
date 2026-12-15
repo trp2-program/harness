@@ -1,4 +1,4 @@
-"""Stand-in for Sim Hours' relay: an inbox the harness polls. The item's field names are our best guess."""
+"""Stand-in for Sim Hours' relay: an inbox the harness polls, with the item fields the real tool descriptions give."""
 
 import asyncio
 import itertools
@@ -24,7 +24,7 @@ class Relay:
         return await asyncio.wait_for(self._replies[message_id], timeout_s)
 
     async def call(self, tool: str, **arguments) -> dict:
-        return (await self.send("call", tool=tool, arguments=arguments))["output"]
+        return (await self.send("call", tool=tool, args=arguments))["output"]
 
 
 def build_relay_server(relay: Relay) -> MCPServer:
