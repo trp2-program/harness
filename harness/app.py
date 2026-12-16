@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 
 from harness import __version__
 from harness.deploy.router import Traffic
+from harness.deploy.supervisor import ModelDesk, Supervisor
 from harness.frontdoor.auth import SignatureVerifier
 from harness.frontdoor.middleware import SignedCallsOnly
 from harness.frontdoor.tools import build_server
@@ -32,6 +33,8 @@ class HarnessServices:
     orders: Orders
     traffic: Traffic
     store: Store
+    pipeline: Pipeline | None = None
+    supervisor: Supervisor | None = None
 
 
 def choose_home(settings: Settings):
@@ -46,12 +49,18 @@ def choose_home(settings: Settings):
 
 def build_services(settings: Settings) -> HarnessServices:
     store = Store(settings.state_dir)
-    pipeline = None
+    traffic = Traffic(store)
+    pipeline = supervisor = None
     if settings.work_on_orders:
-        ledger = Ledger(settings.state_dir / "ledger.jsonl")
-        pipeline = Pipeline(store, build_pool(), ledger, settings.workdir, choose_home(settings))
-    orders, traffic = Orders(store, start_pipeline=pipeline and pipeline.start), Traffic(store)
-    return HarnessServices(build_server(settings, orders, traffic), orders, traffic, store)
+        ledger, models = Ledger(settings.state_dir / "ledger.jsonl"), build_pool()
+        supervisor = Supervisor(ModelDesk(models, settings.state_dir / "readings.jsonl"), settings.state_dir)
+        pipeline = Pipeline(
+            store, models, ledger, settings.workdir, choose_home(settings),
+            traffic=traffic, supervisor=supervisor, state_dir=settings.state_dir,
+        )  # fmt: skip
+    orders = Orders(store, start_pipeline=pipeline and pipeline.start)
+    server = build_server(settings, orders, traffic)
+    return HarnessServices(server, orders, traffic, store, pipeline, supervisor)
 
 
 def create_app(settings: Settings):
@@ -63,6 +72,19 @@ def create_app(settings: Settings):
 
     app = services.server.streamable_http_app(json_response=True, stateless_http=True, host="0.0.0.0")
     app.add_middleware(SignedCallsOnly, verifier=SignatureVerifier(settings.signing_secret))
+    if services.pipeline:
+        serving = app.router.lifespan_context
+
+        @contextlib.asynccontextmanager
+        async def with_products(app):
+            async with serving(app):
+                await services.pipeline.restore()
+                try:
+                    yield
+                finally:
+                    services.supervisor.stop_all()
+
+        app.router.lifespan_context = with_products
     if settings.relay_key:
         serve = app.router.lifespan_context
 

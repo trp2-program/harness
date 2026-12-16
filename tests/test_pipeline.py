@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import subprocess
 
@@ -6,6 +7,7 @@ import httpx
 import pytest
 import yaml
 
+from harness.deploy.router import Traffic
 from harness.models.pool import Completion
 from harness.orders import Orders
 from harness.records.ledger import Ledger
@@ -15,15 +17,31 @@ from harness.store import Store
 from runtime.world import WorldClient
 from standin.halden import RULES
 from standin.world import StandIn, build_server
+from tests.fixtures import halden_v1
 from tests.test_frontdoor import WORLD, order
 from tests.test_mold import REST
 
+FINAL_SALE_CHECK = {
+    "rule_ids": ["R4"],
+    "title": "final sale",
+    "changes": [{"path": "reads.payments_get_order.lines.0.final_sale", "value_json": "true"}],
+    "working": "",
+    "first": [{"tool": "helpdesk_set_status", "args_json": '{"status": "solved"}'}],
+    "after_approval": [],
+    "never": ["payments_refund"],
+}
+
 
 class Models:
-    """Writes one rule quoting the policy page; asks nothing more."""
+    """Writes one rule quoting the policy page and asks nothing more; builds the hand-written module."""
 
     async def complete(self, role, messages, schema=None, max_tokens=1024):
-        if "questions" in schema["properties"]:
+        if schema is None:
+            text = "1. Final sale first." if role == "plan" else f"```python\n{SOURCE}```"
+            return Completion(text, "fake", 10, 5, provider="test")
+        if "checks" in schema["properties"]:
+            answer = {"checks": [FINAL_SALE_CHECK]}
+        elif "questions" in schema["properties"]:
             answer = {"questions": []}
         elif "rules" in schema["properties"]:
             answer = {
@@ -44,6 +62,35 @@ class Models:
         return Completion(json.dumps(answer), "fake", 10, 5, provider="test")
 
 
+SOURCE = inspect.getsource(halden_v1)
+
+
+class Version:
+    def __init__(self, version):
+        self.version = version
+
+
+class FakeSupervisor:
+    """Starts nothing; the hand-written module's own tests cover running it."""
+
+    def __init__(self):
+        self.started, self.retired = [], []
+
+    async def start(self, product_id, version, folder, world):
+        assert (folder / "app" / "module.py").exists()
+        self.started.append(version)
+        return Version(version)
+
+    def handler(self, running):
+        async def deliver(event):
+            return {"status": "handled", "served_by_version": running.version, "summary": ""}
+
+        return deliver
+
+    async def retire(self, running):
+        self.retired.append(running.version)
+
+
 @pytest.fixture
 async def factory(tmp_path):
     standin = StandIn()
@@ -58,6 +105,9 @@ async def factory(tmp_path):
             tmp_path / "work",
             GitRemoteHome(str(tmp_path / "remotes")),
             connect=lambda world: WorldClient(world["mcp_url"], world["factory_token"], client=http),
+            traffic=Traffic(store),
+            supervisor=FakeSupervisor(),
+            state_dir=tmp_path / "state",
         )
         pipeline.orders = Orders(store, start_pipeline=pipeline.start)
         pipeline.standin = standin
@@ -77,8 +127,56 @@ async def test_an_order_becomes_a_conversation_a_mold_and_ledger_rows(factory):
     mold = yaml.safe_load((product / "mold" / "mold.yaml").read_text(encoding="utf-8"))
     assert mold["rules"][0]["source"]["person"] == "ivy"
     assert (product / "conversations" / "o-1.jsonl").exists()
-    assert [r["stage"] for r in factory.ledger.rows()] == ["discover", "mold"]
-    assert factory.store.get_order("o-1")["state"] == "building"
+    stages = [r["stage"] for r in factory.ledger.rows()]
+    assert stages[:2] == ["discover", "mold"]
+    assert sorted(stages[2:4]) == ["examine", "plan"]
+    assert stages[4:] == ["implement", "gate", "deploy", "release"]
+    assert factory.store.get_order("o-1")["state"] == "live"
+
+
+async def test_a_release_goes_live_and_starts_the_shift_with_its_commit(factory):
+    stored, _ = factory.orders.submit(halden())
+    await factory.settled()
+
+    build = factory.standin.builds[0]["release"]
+    assert build["version"] == "1.0.0"
+    assert build["commit_sha"] == in_remote(factory, stored["product_id"], "rev-parse", "main")
+    assert factory.store.get_order("o-1")["release"] == "1.0.0"
+    answer = await factory.traffic.deliver(stored["product_id"], "r-1", "ticket.created", "x", {})
+    assert answer["served_by_version"] == "1.0.0"
+
+
+async def test_a_change_order_releases_a_new_version_beside_the_old_and_reports_it(factory):
+    stored, _ = factory.orders.submit(halden())
+    await factory.settled()
+    change = {**halden("o-2"), "kind": "change", "product_id": stored["product_id"],
+              "request_text": "Final-sale items can now be returned within 7 days."}  # fmt: skip
+    factory.orders.submit(change)
+    await factory.settled()
+
+    assert factory.standin.changes[0]["version"] == "1.1.0"
+    assert factory.supervisor.started == ["1.0.0", "1.1.0"]
+    assert factory.supervisor.retired == ["1.0.0"]
+    log = in_remote(factory, stored["product_id"], "log", "--format=%s", "main").splitlines()
+    assert log[0] == "Update the spec for the change order (#2, run r-1)"
+    assert factory.standin.changes[0]["commit_sha"] == in_remote(
+        factory, stored["product_id"], "rev-parse", "main"
+    )
+
+
+async def test_a_module_that_fails_its_checks_never_goes_live(factory):
+    global SOURCE
+    kept, SOURCE = SOURCE, SOURCE.replace('if line["final_sale"]:', "if False:")
+    try:
+        factory.rounds = 2
+        factory.orders.submit(halden())
+        await factory.settled()
+    finally:
+        SOURCE = kept
+
+    assert factory.store.get_order("o-1")["state"] == "failed"
+    assert factory.supervisor.started == []
+    assert factory.standin.builds == []
 
 
 async def test_an_order_sent_twice_is_worked_on_once(factory):
@@ -86,7 +184,7 @@ async def test_an_order_sent_twice_is_worked_on_once(factory):
     factory.orders.submit(halden())
     await factory.settled()
 
-    assert len(factory.ledger.rows()) == 2
+    assert [r["stage"] for r in factory.ledger.rows()].count("discover") == 1
 
 
 async def test_the_contract_checks_made_up_world_is_never_called(factory):
@@ -111,9 +209,11 @@ async def test_no_token_reaches_the_records(factory):
     await factory.settled()
 
     written = [
-        p.read_text(encoding="utf-8") for p in factory.tmp.rglob("*.*") if p.suffix in (".yaml", ".jsonl")
+        p.read_text(encoding="utf-8")
+        for p in factory.tmp.rglob("*.*")
+        if p.suffix in (".yaml", ".jsonl", ".json", ".md", ".py") and ".git" not in p.parts
     ]
-    assert len(written) == 3
+    assert len(written) > 5
     assert not any("app-token-9f2" in text or "whsec_" in text for text in written)
 
 
@@ -129,13 +229,19 @@ async def test_the_spec_is_committed_to_the_products_own_repo_under_the_orders_i
     stored, _ = factory.orders.submit(halden())
     await factory.settled()
 
-    product_id, mold_row = stored["product_id"], factory.ledger.rows()[-1]
-    assert in_remote(factory, product_id, "log", "--format=%s", "main") == (
-        "Add the spec from the client interviews (#1, run r-1)"
-    )
-    assert mold_row["commit"] == in_remote(factory, product_id, "rev-parse", "main")
+    product_id = stored["product_id"]
+    subjects = in_remote(factory, product_id, "log", "--format=%s", "main").splitlines()
+    assert subjects[-1] == "Add the spec from the client interviews (#1, run r-1)"
+    rows = {r["stage"]: r["commit"] for r in factory.ledger.rows()}
+    assert rows["release"] == in_remote(factory, product_id, "rev-parse", "main")
     files = in_remote(factory, product_id, "ls-tree", "-r", "--name-only", "main").splitlines()
-    assert files == ["conversations/o-1.jsonl", "issues/1.md", "mold/mold.yaml"]
+    assert {
+        "conversations/o-1.jsonl",
+        "issues/1.md",
+        "mold/mold.yaml",
+        "app/module.py",
+        "runtime/PIN",
+    } <= set(files)
 
 
 async def test_a_repo_that_cannot_be_made_fails_the_order_before_any_question_is_spent(factory):
@@ -167,4 +273,4 @@ async def test_a_short_github_outage_does_not_fail_the_order(factory):
     factory.orders.submit(halden())
     await factory.settled()
 
-    assert factory.store.get_order("o-1")["state"] == "building"
+    assert factory.store.get_order("o-1")["state"] == "live"

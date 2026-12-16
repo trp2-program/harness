@@ -1,11 +1,19 @@
-"""Takes an accepted order through its stages in the background and keeps order_status current."""
+"""Takes an accepted order through its stages in the background and keeps order_status current (D17)."""
 
 import asyncio
+import json
 import logging
 from pathlib import Path
 
+import yaml
+
+from harness.build.builder import write_module, write_plan
+from harness.build.examiner import write_checks
+from harness.build.gate import Gate
+from harness.build.services import service_tools
+from harness.deploy.supervisor import release_folder, runtime_pin, vendor_runtime
 from harness.discovery.interview import Interview
-from harness.discovery.mold import write_mold
+from harness.discovery.mold import Mold, amend_mold, write_mold
 from harness.records.ledger import Ledger
 from harness.repos.git import GitError
 from harness.repos.homes import HomeError
@@ -16,29 +24,53 @@ from runtime.world import WorldClient
 log = logging.getLogger("harness.pipeline")
 
 
+class GateFailed(Exception):
+    pass
+
+
 def connect_factory(world: dict) -> WorldClient:
     return WorldClient(world["mcp_url"], world["factory_token"], timeout_s=60)
 
 
+def next_version(version: str) -> str:
+    major, minor, _ = (int(p) for p in version.split("."))
+    return f"{major}.{minor + 1}.0"
+
+
 class Pipeline:
-    def __init__(self, store: Store, models, ledger: Ledger, workdir: Path, home, connect=connect_factory):
+    def __init__(
+        self,
+        store: Store,
+        models,
+        ledger: Ledger,
+        workdir: Path,
+        home,
+        connect=connect_factory,
+        traffic=None,
+        supervisor=None,
+        state_dir: Path | None = None,
+        rounds: int = 4,
+    ):
         self.store = store
         self.models = models
         self.ledger = ledger
         self.workdir = workdir
         self.home = home
         self.connect = connect
+        self.traffic = traffic
+        self.supervisor = supervisor
+        self.state_dir = state_dir or workdir.parent / "state"
+        self.rounds = rounds
         self.retry_wait_s = 3.0
         self._running: set[asyncio.Task] = set()
+        self._live: dict[str, object] = {}
 
     def start(self, order: dict) -> None:
-        if not order["world"]["mcp_url"].startswith("https://"):
+        if "://" not in order["world"]["mcp_url"]:
             log.info("order %s has no real world (contract check); not worked on", order["order_id"])
             return
-        if order["kind"] != "new_product":
-            self._show(order, note="change orders are not built yet")
-            return
-        task = asyncio.get_running_loop().create_task(self._work(order))
+        work = self._new_product(order) if order["kind"] == "new_product" else self._change(order)
+        task = asyncio.get_running_loop().create_task(self._guarded(order, work))
         self._running.add(task)
         task.add_done_callback(self._running.discard)
 
@@ -46,19 +78,46 @@ class Pipeline:
         while self._running:
             await asyncio.gather(*self._running)
 
-    async def _work(self, order: dict) -> None:
+    async def _guarded(self, order: dict, work) -> None:
         try:
-            mold = await self._specify(order)
-            self._show(
-                order,
-                state="building",
-                stage="plan",
-                note=f"spec ready: {len(mold.rules)} rules, {sum(r.default for r in mold.rules)} assumed, "
-                f"{len(mold.findings)} findings; building is not available yet",
-            )
+            await work
         except Exception as e:  # noqa: BLE001 - shown in order_status; other orders go on
             log.exception("order %s failed", order["order_id"])
-            self._show(order, state="failed", note=f"{type(e).__name__}: {str(e)[:300]}")
+            kept = self._live.get(order["product_id"])
+            still = f"; version {kept.version} stays live" if kept else ""
+            self._show(order, state="failed", note=f"{type(e).__name__}: {str(e)[:300]}{still}")
+
+    async def _new_product(self, order: dict) -> None:
+        repo, issue, mold = await self._specify(order)
+        self._show(order, state="building", stage="plan",
+                   note=f"spec ready: {len(mold.rules)} rules, {sum(r.default for r in mold.rules)} assumed, "
+                   f"{len(mold.findings)} findings")  # fmt: skip
+        sha = await self._build(order, repo, issue, mold, role="examine")
+        await self._release(order, repo, mold.version, sha)
+
+    async def _change(self, order: dict) -> None:
+        product_id, run_id = order["product_id"], order["run_id"]
+        live = self._live.get(product_id)
+        if live is None:
+            raise RuntimeError(f"no live version of {product_id} to change")
+        self._show(order, state="building", stage="mold")
+        repo = await ProductRepo.open(self.home, product_id, self.workdir / product_id, "")
+        issue = await repo.open_issue(
+            f"Change order {order['order_id']}", f"Run `{run_id}`.\n\n{order['request_text'] or ''}"
+        )
+        mold = Mold.model_validate(yaml.safe_load((repo.path / "mold" / "mold.yaml").read_text("utf-8")))
+        with self.ledger.stage(product_id, "mold", run_id, self.models) as stage:
+            mold = await amend_mold(
+                stage.models, mold, order["order_id"], order["request_text"] or "", next_version(live.version)
+            )
+            mold.save(repo.path / "mold" / "mold.yaml")
+            stage.commit = await repo.commit("Update the spec for the change order", issue, run_id)
+        previous = (repo.path / "app" / "module.py").read_text(encoding="utf-8")
+        change = f"The client changed the rules: {order['request_text']}. The rules above are the new ones."
+        sha = await self._build(
+            order, repo, issue, mold, role="examine_change", previous=previous, change=change
+        )
+        await self._release(order, repo, mold.version, sha)
 
     async def _specify(self, order: dict):
         product_id, run_id = order["product_id"], order["run_id"]
@@ -77,7 +136,108 @@ class Pipeline:
             mold = await write_mold(stage.models, talk, product_id)
             mold.save(repo.path / "mold" / "mold.yaml")
             stage.commit = await repo.commit("Add the spec from the client interviews", issue, run_id)
-        return mold
+        return repo, issue, mold
+
+    async def _build(self, order, repo, issue, mold, role, previous="", change="") -> str:
+        """Write, check and fix the module until the gate passes; returns the commit that passed."""
+        product_id, run_id = order["product_id"], order["run_id"]
+        tools = service_tools(await self.connect(order["world"]).list_tools())
+        (repo.path / "app").mkdir(parents=True, exist_ok=True)
+        (repo.path / "app" / "services.json").write_text(json.dumps(tools, indent=1), encoding="utf-8")
+
+        async def plan():
+            if previous:
+                return ""
+            with self.ledger.stage(product_id, "plan", run_id, self.models) as stage:
+                text = await write_plan(stage.models, mold, tools)
+                (repo.path / "app" / "plan.md").write_text(text + "\n", encoding="utf-8")
+                return text
+
+        async def examine():
+            with self.ledger.stage(product_id, "examine", run_id, self.models) as stage:
+                return await write_checks(stage.models, mold, tools, role=role)
+
+        self._show(order, stage="plan")
+        steps, checks = await asyncio.gather(plan(), examine())
+        gate = Gate(self.models, mold, checks, self.state_dir / "checks" / product_id / mold.version)
+        feedback = [change] if change else []
+        for attempt in range(1, self.rounds + 1):
+            self._show(order, state="building", stage="implement", note=f"build round {attempt}")
+            with self.ledger.stage(product_id, "implement", run_id, self.models) as stage:
+                source = await write_module(stage.models, mold, tools, previous, feedback, steps)
+                (repo.path / "app" / "module.py").write_text(source, encoding="utf-8", newline="\n")
+                vendor_runtime(repo.path)
+                (repo.path / "README.md").write_text(_readme(mold), encoding="utf-8", newline="\n")
+                words = "Write" if attempt == 1 and not previous else "Revise"
+                stage.commit = sha = await repo.commit(
+                    f"{words} the decision module {mold.version}", issue, run_id
+                )
+            self._show(
+                order, state="testing", stage="gate", note=f"{len(checks.checks)} checks, round {attempt}"
+            )
+            with self.ledger.stage(product_id, "gate", run_id, self.models) as stage:
+                verdict = await gate.judge(repo.path / "app" / "module.py")
+                stage.commit = sha
+            if verdict.passed:
+                return sha
+            hints = verdict.hints(mold)
+            failed = sorted({r for f in verdict.failures for r in f.rule_ids})
+            issue = await repo.open_issue(
+                f"Gate round {attempt} failed for {mold.version}: {', '.join(failed) or 'module error'}",
+                "What the builder was told:\n" + "\n".join(f"- {h}" for h in hints),
+            )
+            previous, feedback = source, hints
+        raise GateFailed(f"{mold.version} did not pass its checks in {self.rounds} rounds")
+
+    async def _release(self, order: dict, repo: ProductRepo, version: str, sha: str) -> None:
+        product_id = order["product_id"]
+        self._show(order, state="deploying", stage="deploy")
+        with self.ledger.stage(product_id, "deploy", order["run_id"], self.models) as stage:
+            folder = release_folder(self.state_dir, product_id, version, repo.path)
+            running = await self.supervisor.start(product_id, version, folder, order["world"])
+            old = self._live.get(product_id)
+            self.traffic.go_live(product_id, self.supervisor.handler(running))
+            self._live[product_id] = running
+            stage.commit = sha
+        if old:
+            asyncio.get_running_loop().create_task(self.supervisor.retire(old))
+        self.store.add_release(
+            {
+                "product_id": product_id,
+                "version": version,
+                "order_id": order["order_id"],
+                "run_id": order["run_id"],
+                "commit_sha": sha,
+                "repo_url": repo.url,
+                "folder": str(folder),
+                "world": order["world"],
+            }  # fmt: skip
+        )
+        world = self.connect(order["world"])
+        with self.ledger.stage(product_id, "release", order["run_id"], self.models) as stage:
+            stage.commit = sha
+            if order["kind"] == "new_product":
+                notes = f"runtime pin {runtime_pin()}; module and mold in the repo"
+                release = {"product_id": product_id, "version": version, "repo_url": repo.url,
+                           "commit_sha": sha, "notes": notes}  # fmt: skip
+                await world.call("mark_build_complete", order_id=order["order_id"], release=release)
+            else:
+                await world.call(
+                    "report_change_live", order_id=order["order_id"], version=version, commit_sha=sha
+                )
+        self._show(order, state="live", stage="live", release=version, note=f"{version} live at {sha[:10]}")
+
+    async def restore(self) -> None:
+        """After a restart, bring back the last released version of each product."""
+        latest = {r["product_id"]: r for r in self.store.releases()}
+        for product_id, r in latest.items():
+            try:
+                running = await self.supervisor.start(product_id, r["version"], Path(r["folder"]), r["world"])
+            except Exception as e:  # noqa: BLE001 - one product failing must not stop the rest
+                log.warning("could not bring back %s %s: %s", product_id, r["version"], e)
+                continue
+            self.traffic.go_live(product_id, self.supervisor.handler(running))
+            self._live[product_id] = running
 
     async def _open_repo(self, order: dict) -> tuple[ProductRepo, int]:
         """The product's repo and the issue this order is worked on under."""
@@ -96,3 +256,13 @@ class Pipeline:
 
     def _show(self, order: dict, **fields) -> None:
         self.store.update_order(order["order_id"], **fields)
+
+
+def _readme(mold: Mold) -> str:
+    return (
+        f"# {mold.client_name}: {mold.product_id}\n\n"
+        "Made by the delivery harness. `mold/mold.yaml` is the spec, each rule traced to the interview in "
+        "`conversations/` or marked as a default. `app/plan.md` is the procedure the builder followed and "
+        "`app/module.py` the decision module it wrote. `runtime/` is the harness's fixed runtime, copied "
+        "unchanged (`runtime/PIN`). Serve a version with `python -m runtime` from this folder.\n"
+    )

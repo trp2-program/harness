@@ -21,6 +21,18 @@ CREATE TABLE IF NOT EXISTS orders (
     release TEXT,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS releases (
+    product_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    order_id TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    commit_sha TEXT NOT NULL,
+    repo_url TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    world TEXT NOT NULL,
+    released_at REAL NOT NULL,
+    PRIMARY KEY (product_id, version)
+);
 CREATE TABLE IF NOT EXISTS deliveries (
     request_id TEXT PRIMARY KEY,
     product_id TEXT NOT NULL,
@@ -47,7 +59,7 @@ _DELIVERY_COLUMNS = (
     "received_at",
     "answered_at",
 )
-_JSON_COLUMNS = {"world", "model_gateway", "release", "payload"}
+_JSON_COLUMNS = {"world", "model_gateway", "payload"}
 
 
 class Store:
@@ -87,6 +99,19 @@ class Store:
                 f"UPDATE orders SET {sets} WHERE order_id = :order_id",
                 _encode({**fields, "order_id": order_id}),
             )
+
+    def add_release(self, release: dict) -> None:
+        row = {**release, "released_at": time.time()}
+        cols, marks = ", ".join(row), ", ".join(f":{k}" for k in row)
+        with self._lock:
+            self._db.execute(f"INSERT OR REPLACE INTO releases ({cols}) VALUES ({marks})", _encode(row))
+
+    def releases(self, product_id: str | None = None) -> list[dict]:
+        rows = self._db.execute(
+            "SELECT * FROM releases WHERE ? IS NULL OR product_id = ? ORDER BY released_at",
+            (product_id, product_id),
+        ).fetchall()
+        return [_decode(r) for r in rows]
 
     def add_delivery(self, delivery: dict) -> dict:
         """Store the first answer for a request_id; a repeat returns that first answer."""

@@ -254,3 +254,16 @@ def _match(order, items):
     if len(order["lines"]) == 1 and not words:
         return order["lines"][0], None
     return None, None
+
+
+def on_error(event, message):
+    tid = event["payload"].get("ticket_id", "")
+    return Decision(
+        actions=[
+            Action(tool="helpdesk_note", args={"ticket_id": tid, "text": "Could not finish this ticket."},
+                   key=["note", tid, "error"]),
+            Action(tool="helpdesk_set_status", args={"ticket_id": tid, "status": "with_person"},
+                   key=["status", tid, "with_person"]),
+        ],
+        summary=f"handed to a person: {message[:200]}",
+    )  # fmt: skip
