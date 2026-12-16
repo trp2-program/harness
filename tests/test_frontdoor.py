@@ -88,7 +88,8 @@ async def test_a_delivery_for_an_unknown_product_is_rejected(frontdoor):
 
 async def test_the_same_request_id_returns_the_first_answer(frontdoor):
     first = await frontdoor.call("deliver", **delivery("d-2"))
-    again = await frontdoor.call("deliver", **delivery("d-2", product_id="other"))
+    later = {**delivery("d-2"), "virtual_now": "2026-12-20T15:00:00Z"}
+    again = await frontdoor.call("deliver", **later)
 
     assert again == first
 
