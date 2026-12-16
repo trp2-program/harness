@@ -42,7 +42,9 @@ class OpenAICompatible:
             )
         return self._clients[key]
 
-    async def complete(self, key, model, messages, schema, max_tokens, effort=None) -> Completion:
+    async def complete(
+        self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
+    ) -> Completion:
         kwargs = {"reasoning_effort": effort} if effort else {}
         if schema:
             kwargs["response_format"] = {
@@ -51,7 +53,11 @@ class OpenAICompatible:
             }
         try:
             r = await self._client(key).chat.completions.create(
-                model=model, messages=messages, max_completion_tokens=max_tokens, **kwargs
+                model=model,
+                messages=messages,
+                max_completion_tokens=max_tokens,
+                timeout=timeout_s or self.timeout_s,
+                **kwargs,
             )
         except openai.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
@@ -73,7 +79,9 @@ class Anthropic:
         self.timeout_s = timeout_s
         self._clients: dict[str, anthropic.AsyncAnthropic] = {}
 
-    async def complete(self, key, model, messages, schema, max_tokens, effort=None) -> Completion:
+    async def complete(
+        self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
+    ) -> Completion:
         client = self._clients.setdefault(
             key, anthropic.AsyncAnthropic(api_key=key, timeout=self.timeout_s, max_retries=0)
         )
@@ -88,6 +96,7 @@ class Anthropic:
                 max_tokens=max_tokens,
                 messages=turns,
                 output_config=output_config,
+                timeout=timeout_s or self.timeout_s,
                 **({"system": system} if system else {}),
             )
         except anthropic.RateLimitError as e:

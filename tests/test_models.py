@@ -289,3 +289,24 @@ async def test_a_patient_role_waits_out_a_short_limit_instead_of_using_a_weaker_
     waits.clear()
     assert (await routed("read", LimitedOnce({})).complete("read", MSG)).provider == "openrouter"
     assert waits == []
+
+
+async def test_a_token_per_minute_limit_shrinks_the_answer_room_or_skips_the_model():
+    seen = []
+
+    class Recording(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens, **kw):
+            seen.append((model, max_tokens))
+            return await super().complete(key, model, messages, schema, max_tokens)
+
+    models = pool(
+        {"groq": Recording({}), "openrouter": Recording({})},
+        [Scope("groq", "q"), Scope("openrouter", "o")],
+        {"implement": [Target("groq", "oss"), Target("openrouter", "free")]},
+        limits={("groq", "oss"): {"tpm": 8000}},
+    )
+
+    await models.complete("implement", [{"role": "user", "content": "x" * 3000}], max_tokens=16000)
+    await models.complete("implement", [{"role": "user", "content": "x" * 21000}], max_tokens=16000)
+
+    assert seen == [("oss", 6700), ("free", 16000)]

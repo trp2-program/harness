@@ -4,21 +4,30 @@ routes:
   discover_small: [groq/openai/gpt-oss-120b@low, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b@low, gemini/gemini-3.8-flash@low]
   # long calls: write the whole mold from all answers
   # @low: hidden reasoning counts as output and cut these long answers off
-  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
-  plan: [gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
-  implement: [gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
-  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash]
-  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash]
-  read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash]
+  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5@low]
+  # D50: Haiku 5.5 through OpenRouter builds; free models were too unreliable to build on 16 Dec
+  plan: [openrouter/anthropic/claude-haiku-5.5, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  implement: [openrouter/anthropic/claude-haiku-5.5, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  # checks come from another family than the builder's first; Haiku only when they fail
+  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5]
+  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/anthropic/claude-haiku-5.5]
+  # settles a check the product fails: neither the builder's nor the examiner's model comes first
+  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5]
+  read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@low]
 limits:
   gemini/gemini-4-hydrogen: {rpm: 5, rpd: 20}
   gemini/gemini-3.8-flash: {rpm: 10, rpd: 250}
   # Groq: probed 15 Dec 2026, 100 requests/day and 8K tokens/min per model, refilling continuously
-  groq/openai/gpt-oss-120b: {rpm: 10, rpd: 100, rolling: true}
-  groq/qwen/qwen3.8-27b: {rpm: 10, rpd: 100, rolling: true}
-  groq/openai/gpt-oss-20b: {rpm: 10, rpd: 100, rolling: true}
+  groq/openai/gpt-oss-120b: {rpm: 10, rpd: 100, tpm: 8000, rolling: true}
+  groq/qwen/qwen3.8-27b: {rpm: 10, rpd: 100, tpm: 8000, rolling: true}
+  groq/openai/gpt-oss-20b: {rpm: 10, rpd: 100, tpm: 8000, rolling: true}
   openrouter/nvidia/nemotron-3-ultra-550b-a55b:free: {rpm: 20, rpd: 50}
 # seconds a role will wait for a better model before moving on; building can wait, customers cannot
-patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60}
-prices: {}
-cap_usd: 0.0
+patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60, referee: 60}
+# seconds one call may take; long files need more, a waiting customer less
+timeout_s: {implement: 180, examine: 90, examine_change: 60, referee: 90, read: 20}
+# US dollars per million tokens (OpenRouter list price, 16 Dec 2026)
+prices:
+  openrouter/anthropic/claude-haiku-5.5: {input: 0.10, output: 0.50}
+# hard cap for the whole project; a call that could pass it is refused (D50)
+cap_usd: 3.0
