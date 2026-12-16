@@ -1,6 +1,6 @@
 """Has several models build from the same mold and scores each product on the stand-in's cases.
 
-uv run --env-file .env python scripts/compare_builders.py <mold.yaml> <output folder> provider/model[@effort] ...
+uv run --env-file .env python scripts/compare_builders.py <mold.yaml> <folder> provider/model[@effort] ...
 """
 
 import asyncio
