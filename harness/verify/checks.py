@@ -3,6 +3,7 @@
 import copy
 import json
 import tempfile
+import types
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -167,13 +168,39 @@ class Bench:
 
 
 async def run_checks(module, checks: CheckSet) -> list[Failure]:
-    found = []
+    found = await _reads_the_message(module, checks)
     for check in checks.checks:
         try:
             found += await _run(module, checks, check)
         except Exception as e:  # noqa: BLE001 - a module that breaks a check fails it
             found.append(_failure(check, "crash", f"{type(e).__name__}: {e}", "the module raised an error"))
     return found
+
+
+async def _reads_the_message(module, checks: CheckSet) -> list[Failure]:
+    """A module that never passes the customer's words on can only hand every ticket to a person."""
+    event = checks.situation["event"]
+    if not event["kind"].startswith("ticket."):
+        return []
+    texts = []
+
+    def spy(evt, read):
+        texts.append(module.customer_text(evt, read))
+        return texts[-1]
+
+    proxy = types.SimpleNamespace(
+        customer_text=spy, fetch=module.fetch, decide=module.decide, on_error=module.on_error
+    )
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            await Bench(proxy, checks, checks.situation, Path(folder)).deliver()
+    except Exception:  # noqa: BLE001 - a crash shows up in the checks themselves
+        return []
+    if any(texts):
+        return []
+    hint = (f"customer_text returned no text for a {event['kind']} event; it must return the customer's "
+            "words, read from the ticket, for every ticket event")  # fmt: skip
+    return [Failure(check_id="-", rule_ids=[], kind="unread", detail=str(event), hint=hint)]
 
 
 async def outcome(module, checks: CheckSet, check: Check) -> dict:

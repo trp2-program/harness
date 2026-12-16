@@ -158,3 +158,11 @@ async def test_no_checks_means_no_release():
 
     with pytest.raises(RuntimeError, match="no usable checks"):
         await write_checks(Broken(), mold, fixture().tools, sleep=no_sleep)
+
+
+async def test_a_module_that_never_reads_the_message_is_caught():
+    found = await failures_with(
+        "def customer_text(event, read):\n", "def customer_text(event, read):\n    return None\n"
+    )
+
+    assert "unread" in {f.kind for f in found}
