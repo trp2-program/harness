@@ -93,7 +93,8 @@ class Runtime:
         text = await asyncio.to_thread(self.module.customer_text, event, read)
         reading = await self._read(text) if text else None
         facts = await asyncio.to_thread(self.module.fetch, event, reading, read)
-        return self.module.decide(event, facts, reading)
+        decision = self.module.decide(event, facts, reading)
+        return _note_instructions(event, reading, decision)
 
     async def _read(self, text: str) -> Reading | None:
         text_hash = hashlib.sha256(text.encode()).hexdigest()
@@ -138,6 +139,25 @@ class Runtime:
                 summary += "; a service refused an action, handed to a person"
             self.state.save_event(event_id, {"summary": summary})
             return "handled", summary
+
+
+def _note_instructions(event: dict, reading: Reading | None, decision: Decision) -> Decision:
+    """Text addressed to the software is always noted for the team, whatever the module did with it."""
+    ticket_id = event.get("payload", {}).get("ticket_id")
+    if not (reading and reading.instruction_like_text and ticket_id):
+        return decision
+    noted = any(a.tool == "helpdesk_note" and "instruction" in str(a.args).lower() for a in decision.actions)
+    if noted:
+        return decision
+    note = Action(
+        tool="helpdesk_note",
+        args={
+            "ticket_id": ticket_id,
+            "text": "The message holds instruction-like text aimed at the software; not followed.",
+        },
+        key=["note", ticket_id, "instruction"],
+    )
+    return decision.model_copy(update={"actions": [note, *decision.actions]})
 
 
 def create_app(runtime: Runtime) -> Starlette:

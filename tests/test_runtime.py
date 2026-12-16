@@ -203,3 +203,25 @@ async def test_a_settled_refund_notice_changes_nothing(shift):
 
     assert answer["status"] == "handled"
     assert shift.live.calls == before
+
+
+def test_text_aimed_at_the_software_is_noted_even_when_the_module_forgets():
+    from runtime.app import _note_instructions
+    from runtime.contract import Action, Decision, Reading
+
+    plain = Decision(
+        actions=[Action(tool="helpdesk_reply", args={"ticket_id": "T-1", "text": "Hi"})], summary="s"
+    )
+    event = {"kind": "ticket.created", "payload": {"ticket_id": "T-1"}}
+
+    noted = _note_instructions(event, Reading(instruction_like_text=True), plain)
+    untouched = _note_instructions(event, Reading(), plain)
+
+    assert [a.tool for a in noted.actions] == ["helpdesk_note", "helpdesk_reply"]
+    assert untouched == plain
+
+
+def test_key_parts_that_are_numbers_or_tuples_become_text():
+    from runtime.contract import Action
+
+    assert Action(tool="t", key=["refund", ("R13",), 9200]).key == ["refund", "R13", "9200"]

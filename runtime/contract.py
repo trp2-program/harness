@@ -8,7 +8,7 @@ A module provides three plain functions:
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Intent = Literal["refund", "exchange", "store_credit", "replacement", "question", "other"]
 
@@ -48,6 +48,17 @@ class Action(BaseModel):
     key: list[str] | None = None
     else_on: list[str] = Field(default_factory=lambda: ["out_of_stock"])
     else_actions: list["Action"] = Field(default_factory=list)
+
+    @field_validator("key", mode="before")
+    @classmethod
+    def _key_as_text(cls, key):
+        """Key parts are text; nested parts and numbers are flattened into it rather than refused."""
+        if key is None or isinstance(key, str):
+            return key if key is None else [key]
+        parts = []
+        for part in key:
+            parts += [str(p) for p in part] if isinstance(part, list | tuple) else [str(part)]
+        return parts
 
 
 class Approval(BaseModel):
