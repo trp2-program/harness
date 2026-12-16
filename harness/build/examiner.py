@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from harness.build.builder import mold_as_text
 from harness.build.services import as_text, starting_situation
 from harness.discovery.mold import Mold
-from harness.models.pool import NoCapacity
+from harness.models import patient
 from harness.verify.checks import Call, Change, Check, CheckSet, kind_of, situation_for
 
 log = logging.getLogger("harness.examiner")
@@ -163,12 +163,10 @@ def _compact(value) -> str:
 
 async def ask(models, role: str, messages: list[dict], schema: dict, sleep) -> dict:
     last: Exception | None = None
-    for _ in range(6):
+    for _ in range(3):
         try:
-            return json.loads((await models.complete(role, messages, schema, max_tokens=5000)).text)
-        except NoCapacity as e:
-            last = e
-            await sleep(15)
+            out = await patient.complete(models, role, messages, schema, max_tokens=5000, sleep=sleep)
+            return json.loads(out.text)
         except ValueError as e:
             last = e
     raise RuntimeError(f"no usable answer for {role}: {last}")
