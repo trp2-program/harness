@@ -87,6 +87,7 @@ class FakeWorld:
         self._kinds = {t["name"]: kind_of(t) for t in tools}
         self._schemas = {t["name"]: t["inputSchema"] for t in tools}
         self._done: dict[str, dict] = {}
+        self._outages: set[str] = set()
 
     async def list_tools(self) -> list[dict]:
         return self.tools
@@ -95,6 +96,14 @@ class FakeWorld:
         if tool not in self._kinds:
             raise WorldError(f"unknown tool {tool}")
         self._validate(tool, args)
+        refusal = self.situation.get("refuse", {}).get(tool)
+        code = str(refusal.get("code", "") if isinstance(refusal, dict) else refusal or "")
+        if code.startswith("5"):
+            # an outage passes: it fails once, and the runtime's retry gets through
+            if tool not in self._outages:
+                self._outages.add(tool)
+                raise WorldError(f"{code}: {tool} unavailable")
+            refusal = None
         if self._kinds[tool] == "read":
             if tool not in self.situation["reads"]:
                 raise WorldError(f"not_found: {tool}")
@@ -102,7 +111,6 @@ class FakeWorld:
             if isinstance(answer, dict) and "refused" in answer:
                 raise WorldError(f"{answer['refused']}: {tool}")
             return copy.deepcopy(answer)
-        refusal = self.situation.get("refuse", {}).get(tool)
         if refusal:
             raise WorldError(f"{refusal}: {tool}")
         key = args.pop("idempotency_key")
@@ -140,7 +148,7 @@ class Bench:
 
         self.runtime = Runtime(
             module,
-            Services(self.world, "check", retries=0),
+            Services(self.world, "check", retries=1, backoff_s=0),
             reader,
             RuntimeState(folder / "check.db"),
             version="check",

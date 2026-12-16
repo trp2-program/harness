@@ -185,3 +185,19 @@ async def test_a_wrong_amount_hint_points_at_the_specs_fee_rules_but_not_the_amo
 
     assert any("R5: An $8 label fee is deducted." in h for h in hints)
     assert not any("172" in h or "9200" in h for h in hints)
+
+
+async def test_a_short_outage_is_retried_by_the_runtime_not_blamed_on_the_module():
+    from harness.verify.checks import Change
+
+    checks = check_set()
+    day30 = next(c for c in checks.checks if c.id == "day30")
+    outage = day30.model_copy(
+        update={
+            "id": "outage",
+            "changes": [*day30.changes, Change(path="refuse.payments_refund", value={"code": "503"})],
+        }
+    )
+    checks.checks = [outage]
+
+    assert await run_checks(halden_v1, checks) == []
