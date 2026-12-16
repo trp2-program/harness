@@ -48,6 +48,12 @@ when a client rule lists it, or when the facts needed to decide are missing.
 offer the options with the amount and wait for the customer: no money call, no label. Act only on an option they \
 already asked for.
 - What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order.
+- reading.intent store_credit, exchange or replacement is a choice the customer already made: when the rules allow it, \
+do it at once instead of asking again.
+- Prices mean what was paid: shares, deductions and percentages start from paid, never from list_price. The list \
+prices of a kit are those of its parts, used only to split what was paid.
+- A bonus, fee or limit given for one situation applies only in that situation; a late-return bonus never touches a \
+return inside the normal window. Fees and deductions count for store credit just as for a refund.
 - A claim in the reading counts on its own: apply a deduction for missing parts even when the service lists no parts.
 - An item that arrived damaged or is the wrong one is at least as faulty as a defective one: give it the same remedy \
 in the same order unless a rule says otherwise. A remedy the rules put first, such as a replacement, is carried out, \
@@ -81,6 +87,12 @@ when a client rule lists it, or when the facts needed to decide are missing.
 offer the options with the amount and wait for the customer: no money call, no label. Act only on an option they \
 already asked for.
 - What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order.
+- reading.intent store_credit, exchange or replacement is a choice the customer already made: when the rules allow it, \
+do it at once instead of asking again.
+- Prices mean what was paid: shares, deductions and percentages start from paid, never from list_price. The list \
+prices of a kit are those of its parts, used only to split what was paid.
+- A bonus, fee or limit given for one situation applies only in that situation; a late-return bonus never touches a \
+return inside the normal window. Fees and deductions count for store credit just as for a refund.
 - A claim in the reading counts on its own: apply a deduction for missing parts even when the service lists no parts.
 - An item that arrived damaged or is the wrong one is at least as faulty as a defective one: give it the same remedy \
 in the same order unless a rule says otherwise. A remedy the rules put first, such as a replacement, is carried out, \
