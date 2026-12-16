@@ -125,7 +125,12 @@ class Pipeline:
                 mold.save(repo.path / "mold" / "mold.yaml")
                 stage.commit = await repo.commit("Update the spec for the change order", issue, run_id)
         previous = (repo.path / "app" / "module.py").read_text(encoding="utf-8")
-        change = f"The client changed the rules: {order['request_text']}. The rules above are the new ones."
+        change = (
+            f"The client changed the rules: {order['request_text']}. The rules above are the new ones. "
+            "Where these newer words give more than an older cap on what is paid back, they win: "
+            "add a bonus in full, after the cap, and do not cut the result to what was paid or to "
+            "what remains on the line."
+        )
         sha = await self._build(
             order, repo, issue, mold, role="examine_change", previous=previous, change=change
         )

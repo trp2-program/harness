@@ -401,7 +401,16 @@ async def amend_mold(
     talk = Conversation(mold.client_name, mold.brief, [])
     rest, money, missing = await _rest(models, talk, list(rules.values()), 2, sleep, role="amend")
     findings = [*missing, *check_money(money)]
-    decisions = list(rest.get("decisions", []))
+    changed = [r.id for r in rules.values() if r.source and r.source.question_id == order_id]
+    decisions = [
+        *rest.get("decisions", []),
+        {
+            "decision": f"Where the words of {', '.join(changed)} give more than an older cap on what may be paid "
+            "back, the newer words win: an amount such as a bonus is added in full, not cut to the older cap",
+            "reason": "The client's latest explicit words are followed (D39).",
+            "rule_ids": changed,
+        },
+    ]
     for f in findings:
         if f.kind == "over_cap":
             decisions.append(
