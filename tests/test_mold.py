@@ -186,6 +186,28 @@ async def test_a_person_is_cited_over_the_policy_page_when_both_said_it():
     assert (mold.rules[0].source.person, mold.rules[0].source.question_id) == ("ivy", "q1")
 
 
+async def test_a_numbered_clause_the_model_lost_is_sent_back_then_put_back_in_the_clients_words():
+    kits = "Kits. A returned kit part is refunded at its share of the kit price."
+    page = {
+        "id": "p1",
+        "kind": "policy",
+        "page_id": "returns",
+        "title": "Returns",
+        "answer": f"With tax.\n\nR1 Window. Unused items get a full refund within 30 days.\nR2 {kits}",
+    }
+    talk = Conversation(TALK.client_name, TALK.brief, TALK.people, [page, *TALK.entries])
+    took_its_number = rule(id="R2", text="Day 30 counts as inside.", quote="Day 30 is inside")
+    writer = Writer(*[[rule(), took_its_number]] * 3)
+
+    mold = await write_mold(writer, talk, "p-1", sleep=no_wait)
+
+    assert kits in writer.prompts[1][-1]["content"]
+    texts = {r.id: r.text for r in mold.rules}
+    assert texts["R2"] == kits
+    assert texts["R3"] == "Day 30 counts as inside."
+    assert next(r for r in mold.rules if r.id == "R2").source.question_id == "p1"
+
+
 async def test_a_time_window_missing_from_the_money_rules_is_reported():
     windowed = rule(
         text="Store credit from day 31 to day 60; more than 3 returns in 90 days goes to a person."

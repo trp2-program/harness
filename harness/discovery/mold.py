@@ -18,6 +18,7 @@ log = logging.getLogger("harness.discovery")
 
 DOLLARS = re.compile(r"\$(\d[\d,]*(?:\.\d+)?)")
 PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s?%")
+NUMBERED_CLAUSE = re.compile(r"^\s*([A-Z]{1,3}\d{1,3})[.:)]?\s+(\S.{15,})$", re.M)
 WINDOW_DAY = re.compile(r"within (\d+) days|\bday (\d+)", re.I)
 
 
@@ -153,6 +154,10 @@ async def write_mold(
         goals, unstated = _stated(raw.get("success", []), talk)
         success = goals or success
         traced |= {r.id: r for r in rules if r.source}
+        problems += [
+            f"{c}: the client's own {c} reads {words!r}. List it under that id; another rule needs another id."
+            for c, (words, _) in _lost_clauses(rules, talk).items()
+        ]
         if rules and not problems and not unstated:
             break
         complaint = "\n".join([*problems, *unstated]) or "You listed no rules."
@@ -167,6 +172,7 @@ async def write_mold(
     rules = [traced.get(r.id, r) if r.default else r for r in rules] or list(traced.values())
     if not rules:
         raise MoldError("no rules could be written from the conversation")
+    rules = _with_lost_clauses(rules, talk)
 
     rest, money, missing = await _rest(models, talk, rules, attempts, sleep)
     return Mold(
@@ -270,6 +276,47 @@ def _trace(raw: list[dict], talk: Conversation) -> tuple[list[Rule], list[str]]:
         except (KeyError, TypeError, ValidationError) as e:
             problems.append(f"a rule was malformed: {e}")
     return rules, problems
+
+
+def _lost_clauses(rules: list[Rule], talk: Conversation) -> dict[str, tuple[str, dict]]:
+    """Clauses the client numbered on a policy page that no rule of that number covers."""
+    clauses = {
+        number: (words.strip(), e)
+        for e in talk.entries
+        if e["kind"] == "policy"
+        for number, words in NUMBERED_CLAUSE.findall(e["answer"])
+    }
+    listed = {r.id: r.text for r in rules}
+    return {n: c for n, c in clauses.items() if n not in listed or not _same_subject(listed[n], c[0])}
+
+
+def _same_subject(a: str, b: str) -> bool:
+    first, second = (set(re.findall(r"[a-z]{4,}", text.lower())) for text in (a, b))
+    return len(first & second) >= 0.3 * max(1, min(len(first), len(second)))
+
+
+def _with_lost_clauses(rules: list[Rule], talk: Conversation) -> list[Rule]:
+    """Put a lost clause back in the client's own words; a rule that took its number gets a free one."""
+    lost = _lost_clauses(rules, talk)
+    if not lost:
+        return rules
+    log.warning("clauses the spec had lost were put back: %s", ", ".join(lost))
+    numbers = [int(n) for r in [*(r.id for r in rules), *lost] for n in re.findall(r"\d+$", r)]
+    following = max(numbers, default=0)
+    kept = []
+    for rule in rules:
+        if rule.id in lost:
+            following += 1
+            rule = rule.model_copy(update={"id": f"R{following}"})
+        kept.append(rule)
+    return kept + [
+        Rule(
+            id=number,
+            text=words,
+            source=Source(person=e.get("title", ""), question_id=e["id"], quote=" ".join(words.split()[:15])),
+        )
+        for number, (words, e) in lost.items()
+    ]
 
 
 def _stated(raw: list[dict], talk: Conversation) -> tuple[list[dict], list[str]]:

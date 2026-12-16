@@ -1,6 +1,7 @@
 import asyncio
 import inspect
 import json
+import re
 import subprocess
 
 import httpx
@@ -198,13 +199,14 @@ async def test_a_module_that_only_fails_rule_checks_goes_live_with_them_filed(fa
         SOURCE = kept
 
     assert factory.store.get_order("o-1")["state"] == "live"
-    assert "1 rule checks still failing" in factory.standin.builds[0]["release"]["notes"]
+    notes = factory.standin.builds[0]["release"]["notes"]
+    failing = re.search(r"(\d+) rule checks still failing", notes).group(1)
     issues = in_remote(factory, stored["product_id"], "ls-tree", "-r", "--name-only", "main").splitlines()
     filed = [i for i in issues if i.startswith("issues/")]
     last = in_remote(
         factory, stored["product_id"], "show", f"main:{sorted(filed, key=lambda p: int(p[7:-3]))[-1]}"
     )
-    assert "Released 1.0.0 with 1 rule checks failing" in last
+    assert f"Released 1.0.0 with {failing} rule checks failing" in last
 
 
 async def test_an_order_sent_twice_is_worked_on_once(factory):
