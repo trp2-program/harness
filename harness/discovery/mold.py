@@ -377,7 +377,7 @@ async def amend_mold(
         {"role": "system", "content": AMEND_PROMPT},
         {"role": "user", "content": f"CURRENT RULES:\n{current}\n\nTHE CLIENT'S CHANGE:\n{change}"},
     ]
-    raw = await _ask(models, messages, AMEND_SCHEMA, 6000, sleep)
+    raw = await _ask(models, messages, AMEND_SCHEMA, 6000, sleep, role="amend")
     rules = {r.id: r for r in mold.rules}
     for r in raw.get("rules", []):
         if _plain(r["quote"]) and _plain(r["quote"]) in _plain(change):
@@ -387,7 +387,7 @@ async def amend_mold(
             reason = f"taken from change order {order_id}; the quote could not be found in it"
             rules[r["id"]] = Rule(id=r["id"], text=r["text"], default=True, reason=reason)
     talk = Conversation(mold.client_name, mold.brief, [])
-    rest, money, missing = await _rest(models, talk, list(rules.values()), 2, sleep)
+    rest, money, missing = await _rest(models, talk, list(rules.values()), 2, sleep, role="amend")
     findings = [*missing, *check_money(money)]
     decisions = list(rest.get("decisions", []))
     for f in findings:
