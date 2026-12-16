@@ -55,12 +55,12 @@ class World:
 
     def _ticket(self, ticket_id):
         if ticket_id not in self.tickets:
-            raise ServiceError(f"not_found: ticket {ticket_id}")
+            raise ServiceError(f"ticket_unknown: {ticket_id}")
         return self.tickets[ticket_id]
 
     def _order(self, order_id):
         if order_id not in self.orders:
-            raise ServiceError(f"not_found: order {order_id}")
+            raise ServiceError(f"order_unknown: {order_id}")
         return self.orders[order_id]
 
     def _line(self, order_id, line_id):
@@ -81,15 +81,22 @@ class World:
     def helpdesk_get_ticket(self, ticket_id: str) -> dict:
         self._helpdesk("helpdesk_get_ticket")
         t = self._ticket(ticket_id)
-        inner = {
-            k: t[k] for k in ("order_id", "customer_id", "customer_email", "created_at", "subject", "status")
-        }
         return {
             "ticket_id": ticket_id,
-            "ticket": {**inner, "text": ""},
+            "ticket": {
+                "id": ticket_id,
+                "customer": t["customer_id"],
+                "email": t["customer_email"],
+                "order_id": t["order_id"] or "",
+                "channel": "email",
+                "text": t["body"],
+                "status": t["status"],
+                "created_at": t["created_at"],
+            },
             "text": t["body"],
-            "replies": list(t["replies"]),
-            "merged_into": None,
+            "replies": len(t["replies"]),
+            "notes": len(t["notes"]),
+            "merged_into": "",
         }
 
     def helpdesk_reply(self, ticket_id: str, text: str, idempotency_key: str) -> dict:
@@ -114,12 +121,14 @@ class World:
 
     def helpdesk_customer_returns(self, customer: str, days: int) -> dict:
         self._helpdesk("helpdesk_customer_returns")
-        return {"customer": customer, "days": days, "count": self.returns_90.get(customer, 0)}
+        count = self.returns_90.get(customer, 0)
+        past = [{"order_id": f"H-{n}", "date": "2026-11-02"} for n in range(count)]
+        return {"customer": customer, "days": days, "count": count, "returns": past}
 
     # payments
     def payments_get_order(self, order_id: str) -> dict:
         self.calls.append("payments_get_order")
-        return copy.deepcopy(self._order(order_id))
+        return {"order": real_order(self._order(order_id))}
 
     def payments_find_orders(self, query: str) -> dict:
         self.calls.append("payments_find_orders")
@@ -195,8 +204,8 @@ class World:
     def teamchat_get_approval(self, approval_id: str) -> dict:
         self.calls.append("teamchat_get_approval")
         if approval_id not in self.approvals:
-            raise ServiceError(f"not_found: approval {approval_id}")
-        return {"approval_id": approval_id, "status": "pending", **self.approvals[approval_id]}
+            raise ServiceError(f"approval_unknown: {approval_id}")
+        return {"approval": {"status": "pending", "minute": 0, **self.approvals[approval_id]}}
 
     def teamchat_post(self, channel: str, text: str, idempotency_key: str) -> dict:
         self.calls.append("teamchat_post")
@@ -208,13 +217,46 @@ class World:
     # policy pages
     def policy_list(self) -> dict:
         page = halden.policy_page()
-        return {"pages": [{k: page[k] for k in ("page_id", "title", "updated_at")}]}
+        return {"pages": [{"id": page["id"], "title": page["title"], "updated": page["updated"]}]}
 
     def policy_read(self, page_id: str) -> dict:
         page = halden.policy_page()
-        if page_id != page["page_id"]:
+        if page_id != page["id"]:
             raise ServiceError(f"not_found: page {page_id}")
-        return page
+        return {"page": {k: page[k] for k in ("title", "updated", "text")}}
+
+
+def real_order(order: dict) -> dict:
+    """The order as the real payments service answers it."""
+
+    def line(entry, sku, name):
+        return {
+            "line_id": entry["line_id"],
+            "sku": sku,
+            "name": name,
+            "qty": 1,
+            "paid": entry["paid"],
+            "list_price": entry.get("list_price", entry["paid"]),
+            "final_sale": entry.get("final_sale", False),
+            "parts": [
+                {"part_id": p["title"], "name": p["title"], "list_price": p["list_price"]}
+                for p in entry.get("kit_parts", [])
+            ],
+            "refunded": entry["refunded"],
+            "credited": entry["credited"],
+            "remaining": entry["remaining"],
+        }
+
+    lines = {e["line_id"]: line(e, e["sku"], e["title"]) for e in order["lines"]}
+    return {
+        "id": order["order_id"],
+        "customer": order["customer_id"],
+        "email": order["customer_email"],
+        "delivered_on": order["delivered_at"],
+        "gift": order["gift"],
+        "dispute_open": order["dispute_open"],
+        "lines": {**lines, "SHIP": line(order["shipping"], "shipping", "Shipping")},
+    }
 
 
 SERVICE_TOOLS = [

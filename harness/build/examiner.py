@@ -56,7 +56,7 @@ rule you are given write 1 to 3 checks, choosing cases where a careless programm
 window and the first day outside it, exactly at a limit and one cent above, a fee, a rounding, an exception that \
 beats another rule. Change as little as possible, and keep facts consistent: when you change what a line cost, \
 change paid, remaining and list_price together. Each change is a path into the starting situation, such as \
-reads.payments_get_order.delivered_at or reading.claims.defective, and the new value as JSON. To make a service \
+reads.payments_get_order.order.delivered_on or reading.claims.defective, and the new value as JSON. To make a service \
 refuse, use the path refuse.<tool> with a code such as "out_of_stock". All the rules apply to every case, not only \
 the rule you are testing, so work out each case against the full list.
 {CALLS_GUIDE}

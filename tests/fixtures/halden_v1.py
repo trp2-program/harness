@@ -22,16 +22,16 @@ def fetch(event, reading, read):
     order = None
     if reading and reading.order_number:
         try:
-            order = read("payments_get_order", order_id=reading.order_number)
+            order = read("payments_get_order", order_id=reading.order_number)["order"]
         except WorldError:
             order = None
     if order is None:
-        for email in filter(None, [reading.email if reading else None, ticket["customer_email"]]):
+        for email in filter(None, [reading.email if reading else None, ticket["email"]]):
             found = read("payments_find_orders", query=email)["order_ids"]
             if len(found) == 1:
-                order = read("payments_get_order", order_id=found[0])
+                order = read("payments_get_order", order_id=found[0])["order"]
                 break
-    customer = order["customer_id"] if order else ticket["customer_id"]
+    customer = order["customer"] if order else ticket["customer"]
     returns = read("helpdesk_customer_returns", customer=customer, days=90)["count"]
     return {"ticket": ticket, "order": order, "returns_90": returns}
 
@@ -101,13 +101,13 @@ def decide(event, facts, reading) -> Decision:
         return d
 
     opened = date.fromisoformat(t["created_at"][:10])
-    day = (opened - date.fromisoformat(order["delivered_at"][:10])).days
-    oid, lid, ship = order["order_id"], line["line_id"], order["shipping"]
+    day = (opened - date.fromisoformat(order["delivered_on"][:10])).days
+    oid, lid, ship = order["id"], line["line_id"], order["lines"]["SHIP"]
     remaining = line["remaining"]
     value = remaining
     clauses = []
     if part:
-        total = sum(p["list_price"] for p in line["kit_parts"])
+        total = sum(p["list_price"] for p in line["parts"])
         value = (line["paid"] * part["list_price"] + total // 2) // total
         clauses.append("R12")
     company_error = c.defective or c.damaged_on_arrival or c.wrong_item
@@ -176,7 +176,7 @@ def decide(event, facts, reading) -> Decision:
     if order["gift"] or c.is_gift_recipient:
         money = Action(
             tool="payments_credit",
-            args={"order_id": oid, "line_id": lid, "customer": t["customer_id"], "amount": amount},
+            args={"order_id": oid, "line_id": lid, "customer": t["customer"], "amount": amount},
             key=["credit", tid, lid],
         )
         words, clauses = f"As a gift return, we have issued {usd(amount)} in store credit", ["R8"] + clauses
@@ -243,16 +243,17 @@ def decide(event, facts, reading) -> Decision:
 
 def _match(order, items):
     words = [w.lower() for w in items]
-    for line in order["lines"]:
-        for part in line["kit_parts"] or []:
-            if any(part["title"] in w or w in part["title"] for w in words):
+    lines = [line for line in order["lines"].values() if line["line_id"] != "SHIP"]
+    for line in lines:
+        for part in line["parts"]:
+            if any(part["name"] in w or w in part["name"] for w in words):
                 return line, part
-    for line in order["lines"]:
-        name = line["title"].lower()
+    for line in lines:
+        name = line["name"].lower()
         if any(w in name or name in w for w in words):
             return line, None
-    if len(order["lines"]) == 1 and not words:
-        return order["lines"][0], None
+    if len(lines) == 1 and not words:
+        return lines[0], None
     return None, None
 
 

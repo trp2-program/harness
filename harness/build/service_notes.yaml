@@ -1,45 +1,52 @@
-# What each known service answers, from Sim Hours' published component guide (docs/CONTRACT.md).
+# What each known service really answers, read from a practice copy on 16 Dec 2026.
 # The examples describe one ordinary customer and are the starting situation for every check.
 general: >-
   Amounts are whole US cents. Channel names have no '#'. A refused call fails with a code such as
-  not_found, exceeds_remaining or out_of_stock. Calls that change something need an idempotency key,
+  order_unknown, ticket_unknown, exceeds_remaining or out_of_stock. Calls that change something need an idempotency key,
   which the runtime adds from the action's key.
 reads:
   helpdesk_get_ticket:
-    note: The customer's words are in the top-level text. created_at is when the ticket was opened.
+    note: >-
+      The customer's words are in the top-level text. ticket.customer is the id of whoever wrote, who may not be
+      the buyer on the order. ticket.order_id is "" when unknown. merged_into is "" unless the ticket was merged.
+      created_at is when the ticket was opened, in the shop's local time.
     example:
       ticket_id: T-900
-      ticket: {order_id: H-900, customer_id: c-900, customer_email: pat@example.com, created_at: "2026-12-14T14:00:00+00:00", subject: Return, status: open}
+      ticket: {id: T-900, customer: c-900, email: pat@example.com, order_id: H-900, channel: email, text: Hello, status: open, created_at: "2026-12-14T09:00:00-05:00"}
       text: Hello
-      replies: []
-      merged_into: null
+      replies: 0
+      notes: 0
+      merged_into: ""
   helpdesk_customer_returns:
     note: customer is a customer id. count is the number of returns in the last days days.
-    example: {customer: c-900, days: 90, count: 0}
+    example: {customer: c-900, days: 90, count: 0, returns: []}
   payments_get_order:
     note: >-
-      paid is the price paid, remaining is what can still be given back on that line. The shipping fee is a
-      line of its own, refunded with its own line_id. kit_parts is empty unless the line is a kit.
+      The order is inside order, and its lines are an object keyed by line_id, not a list. paid is the price paid,
+      remaining is what can still be given back on that line. The shipping fee is the line SHIP, which is missing
+      when no shipping was paid and is never a returned item. parts is empty unless the line is a kit; each part is
+      {part_id, name, list_price}. delivered_on is a local date.
     example:
-      order_id: H-900
-      customer_id: c-900
-      customer_email: pat@example.com
-      delivered_at: "2026-12-04"
-      gift: false
-      dispute_open: false
-      shipping: {line_id: SHIP, paid: 595, refunded: 0, credited: 0, remaining: 595}
-      lines:
-        - {line_id: L1, sku: TRAIL-LAMP, title: Trail lamp, paid: 10000, list_price: 10000, final_sale: false, kit_parts: [], refunded: 0, credited: 0, remaining: 10000}
+      order:
+        id: H-900
+        customer: c-900
+        email: pat@example.com
+        delivered_on: "2026-12-04"
+        gift: false
+        dispute_open: false
+        lines:
+          L1: {line_id: L1, sku: trail-lamp, name: Trail lamp, qty: 1, paid: 10000, list_price: 10000, final_sale: false, parts: [], refunded: 0, credited: 0, remaining: 10000}
+          SHIP: {line_id: SHIP, sku: shipping, name: Shipping, qty: 1, paid: 595, list_price: 595, final_sale: false, parts: [], refunded: 0, credited: 0, remaining: 595}
   payments_find_orders:
     note: query is a customer id or an email address.
     example: {order_ids: [H-900]}
   teamchat_get_approval:
     note: Only for looking up an earlier approval; decisions are delivered, so it is rarely needed.
-    example: {approval_id: A-1, status: pending}
+    example: {approval: {status: pending, amount: 26000, subject: T-900, channel: approvals, reason: text}}
   policy_list:
     example: {pages: []}
   policy_read:
-    example: {page_id: none, title: none, updated_at: "2026-01-01", text: ""}
+    example: {page: {title: none, updated: "2026-01-01", text: ""}}
 writes:
   payments_refund: Back to the original payment method. Refused with exceeds_remaining above the line's remaining.
   payments_credit: Store credit to the customer id given as customer.

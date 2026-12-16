@@ -116,12 +116,14 @@ class Interview:
         try:
             pages = (await self.world.call("policy_list")).get("pages", [])
             for page in pages:
-                if page["page_id"] in read:
+                page_id = page.get("page_id") or page.get("id")
+                if not page_id or page_id in read:
                     continue
-                full = await self.world.call("policy_read", page_id=page["page_id"])
+                full = await self.world.call("policy_read", page_id=page_id)
+                full = full.get("page", full)
                 self._keep(
                     kind="policy",
-                    page_id=page["page_id"],
+                    page_id=page_id,
                     title=full.get("title", ""),
                     answer=_text(full.get("text")),
                 )

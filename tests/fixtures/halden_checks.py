@@ -4,9 +4,9 @@ import copy
 
 from harness.verify.checks import Call, Change, Check, CheckSet
 from standin import halden
-from standin.world import SERVICE_TOOLS, World
+from standin.world import SERVICE_TOOLS, World, real_order
 
-ORDER = copy.deepcopy(halden.ORDERS[0])
+ORDER = {"order": copy.deepcopy(real_order(halden.ORDERS[0]))}
 SITUATION = {
     "virtual_now": "2026-12-14T15:00:00Z",
     "event": {"kind": "ticket.created", "payload": {"ticket_id": "T-1", "order_id": "H-1001"}},
@@ -50,14 +50,14 @@ def status(value):
     return Call(tool="helpdesk_set_status", args={"status": value})
 
 
-PAID = "reads.payments_get_order.lines.0.{}"
+PAID = "reads.payments_get_order.order.lines.L1.{}"
 
 
 def priced(cents):
     return [Change(path=PAID.format(f), value=cents) for f in ("paid", "list_price", "remaining")]
 
 
-DELIVERED = "reads.payments_get_order.delivered_at"
+DELIVERED = "reads.payments_get_order.order.delivered_on"
 CHECKS = [
     Check(id="day30", rule_ids=["R1", "R5"], title="day 30", changes=[Change(path=DELIVERED, value="2026-11-14")],
           first=[refund(17200, line_id="L1"), status("solved")]),

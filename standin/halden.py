@@ -339,7 +339,7 @@ def answer(person_id: str, question: str) -> str:
 
 def policy_page() -> dict:
     text = "\n".join(f"{rule}. {words}" for rule, words in RULES.items())
-    return {"page_id": "returns-policy", "title": POLICY_TITLE, "updated_at": "2026-09-01", "text": text}
+    return {"id": "returns-policy", "title": POLICY_TITLE, "updated": "2026-09-01", "text": text}
 
 
 CHANGE = (
