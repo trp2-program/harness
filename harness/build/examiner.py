@@ -99,6 +99,21 @@ async def _ask_for(models, mold: Mold, checks: CheckSet, rule_ids: list[str], ro
         return []
 
 
+def _value(text: str):
+    """A changed value as the model wrote it: JSON, JSON with trailing words, a Python literal, or bare text."""
+    text = (text or "").strip()
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    try:
+        return json.JSONDecoder().raw_decode(text)[0]
+    except ValueError:
+        pass
+    words = {"None": None, "True": True, "False": False, "": None}
+    return words.get(text, text.strip("'\""))
+
+
 def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) -> None:
     for raw in answer:
         try:
@@ -106,7 +121,7 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
                 id=f"C{len(checks.checks) + 1}",
                 rule_ids=[r for r in raw["rule_ids"] if any(r == m.id for m in mold.rules)] or rule_ids[:1],
                 title=raw["title"],
-                changes=[Change(path=c["path"], value=json.loads(c["value_json"])) for c in raw["changes"]],
+                changes=[Change(path=c["path"], value=_value(c["value_json"])) for c in raw["changes"]],
                 first=_calls(raw["first"]),
                 after_approval=_calls(raw["after_approval"]),
                 never=raw["never"],
