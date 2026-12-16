@@ -31,8 +31,16 @@ class Runtime:
         self.work_budget_s = work_budget_s
         self._background: set[asyncio.Task] = set()
         self._approval_locks: dict[str, asyncio.Lock] = {}
+        self.busy = 0
 
     async def deliver(self, event: dict) -> dict:
+        self.busy += 1
+        try:
+            return await self._answer(event)
+        finally:
+            self.busy -= 1
+
+    async def _answer(self, event: dict) -> dict:
         task = asyncio.create_task(self._handle(event))
         try:
             status, summary = await asyncio.wait_for(asyncio.shield(task), self.work_budget_s)
@@ -118,6 +126,7 @@ def create_app(runtime: Runtime) -> Starlette:
         return JSONResponse(await runtime.deliver(await request.json()))
 
     async def health(_request: Request):
-        return JSONResponse({"status": "ok", "version": runtime.version})
+        busy = runtime.busy + len(runtime._background)
+        return JSONResponse({"status": "ok", "version": runtime.version, "busy": busy})
 
     return Starlette(routes=[Route("/deliver", deliver, methods=["POST"]), Route("/health", health)])
