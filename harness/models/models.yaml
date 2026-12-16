@@ -3,17 +3,17 @@ routes:
   # short calls: turn one answer into mold fields, pick the next question
   discover_small: [groq/openai/gpt-oss-120b@low, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b@low, gemini/gemini-3.8-flash@low]
   # long calls: write the whole mold from all answers
-  # @low: hidden reasoning counts as output and cut these long answers off
-  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/anthropic/claude-haiku-5.5@low, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
+  # @low: hidden reasoning counts as output and cut these long answers off; Haiku thinks too long even at low
+  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/anthropic/claude-haiku-5.5@none, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
   # D50: Haiku 5.5 through OpenRouter builds; free models were too unreliable to build on 16 Dec
   plan: [openrouter/anthropic/claude-haiku-5.5@low, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
   implement: [openrouter/anthropic/claude-haiku-5.5@none, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
   # checks come from another family than the builder's first; Haiku only when they fail
-  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@low]
-  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/anthropic/claude-haiku-5.5@low]
+  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@none]
+  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/anthropic/claude-haiku-5.5@none]
   # settles a check the product fails: neither the builder's nor the examiner's model comes first
-  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5@low]
-  read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@low]
+  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5@none]
+  read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@none]
 limits:
   gemini/gemini-4-hydrogen: {rpm: 5, rpd: 20}
   gemini/gemini-3.8-flash: {rpm: 10, rpd: 250}
