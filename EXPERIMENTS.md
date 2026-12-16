@@ -22,3 +22,17 @@ Six runs of `scripts/try_discovery.py` against the local Halden stand-in, changi
 Kept: low effort for spec writing, and code checks (quote, number, amount) on every answer. The stand-in's people quote the rules word for word, so real interviews will be harder.
 
 Two more runs on the morning of 16 Dec, now committing to a product repo: 179 s and 123 s for the spec stage. Both times Gemini failed first (timeout, 503), Groq asked us to wait 3 s and 28 s, and the slow OpenRouter fallback returned nothing usable. Change: building stages now wait up to 60 s for a limited model before using a weaker one; message reading still moves on at once. Not yet measured.
+
+## E3: Who builds the decision module (16 Dec 2026)
+
+`scripts/compare_builders.py` and `scripts/probe` runs on one Halden spec; each module scored on the stand-in's 11 cases with perfect readings, before any gate round.
+
+| Builder | Result |
+|---|---|
+| gpt-oss-120b (Groq) | 4/11; forgot the $8 fee, paid credit where it should be offered |
+| Gemini Flash, Hydrogen, GLM | no answer: 503s, timeouts, rate limits on every call |
+| Haiku 5.5, thinking medium, 32K tokens | cut off: all 32K spent thinking |
+| Haiku 5.5, thinking low | 6/11, 4 min, $0.015; once also spent all 32K thinking |
+| Haiku 5.5, thinking off | 6/11, 34 s, $0.003 |
+
+Kept: Haiku with thinking off writes code; Haiku at low thinking writes the plan (76-88 s, under $0.01, needs a 24K budget). Thinking off on every Haiku fallback too: at low it cut off spec writing at 4K and spec updates at 3K. A whole build (spec, plan, checks, one gate round) cost about $0.03 in Haiku. The checks still take 10 minutes because Groq allows 8K tokens a minute, and waiting out limits made the referee take 9 minutes a round, so the referee no longer waits.
