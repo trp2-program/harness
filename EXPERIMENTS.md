@@ -46,7 +46,7 @@ Full rehearsals (`make rehearse`), scored on the stand-in's 11 cases for policy 
 | r13 | DeepSeek builds, one candidate a round | 2/11 | 2/3 |
 | r14 | three candidates a round, the fewest failing checks kept; reader prompt defines each claim | 2/11 | change failed the gate |
 | r15 | an error the runtime caught is a failure with its message; loose check values read | 6/11 | 2/3 |
-| r16 | fact paths with list brackets; key parts taken as text; instruction-like text always noted | 6/11 | see STATUS |
+| r16 | fact paths with list brackets; key parts taken as text; instruction-like text always noted | 6/11 | 2/3 |
 
 Findings:
 - The reader misread 6 of 14 Halden messages (missed order numbers, missed "unused"); with each claim defined and a plain order number or email taken from the text, 3 of 14.
