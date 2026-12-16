@@ -4,16 +4,16 @@ routes:
   discover_small: [groq/openai/gpt-oss-120b@low, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b@low, gemini/gemini-3.8-flash@low]
   # long calls: write the whole mold from all answers
   # @low: hidden reasoning counts as output and cut these long answers off; Haiku thinks too long even at low
-  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/anthropic/claude-haiku-5.5@none, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
-  # D50: Haiku 5.5 through OpenRouter builds; free models were too unreliable to build on 16 Dec
-  plan: [openrouter/anthropic/claude-haiku-5.5@low, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
-  implement: [openrouter/anthropic/claude-haiku-5.5@none, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/deepseek/deepseek-v4.1-flash@none, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
+  # D52: DeepSeek V4.1 Flash builds, thinking off; OpenRouter blocked this key for Anthropic and OpenAI on 16 Dec
+  plan: [openrouter/deepseek/deepseek-v4.1-flash@none, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  implement: [openrouter/deepseek/deepseek-v4.1-flash@none, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
   # checks come from another family than the builder's first; Haiku only when they fail
-  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@none]
-  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/anthropic/claude-haiku-5.5@none]
+  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
+  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/deepseek/deepseek-v4.1-flash@none]
   # settles a check the product fails: neither the builder's nor the examiner's model comes first
-  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@none]
-  read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@none]
+  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
+  read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
 limits:
   gemini/gemini-4-hydrogen: {rpm: 5, rpd: 20}
   gemini/gemini-3.8-flash: {rpm: 10, rpd: 250}
@@ -28,6 +28,6 @@ patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine:
 timeout_s: {plan: 300, implement: 420, examine: 120, examine_change: 60, referee: 90, read: 20}
 # US dollars per million tokens (OpenRouter list price, 16 Dec 2026)
 prices:
-  openrouter/anthropic/claude-haiku-5.5: {input: 0.10, output: 0.50}
+  openrouter/deepseek/deepseek-v4.1-flash: {input: 0.05, output: 0.48}
 # hard cap for the whole project; a call that could pass it is refused (D50)
 cap_usd: 3.0

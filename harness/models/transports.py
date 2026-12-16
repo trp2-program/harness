@@ -44,10 +44,12 @@ class OpenAICompatible:
     async def complete(
         self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
     ) -> Completion:
+        extra = {"provider": {"sort": "throughput"}} if "openrouter" in self.base_url else {}
         if effort == "none":
-            kwargs = {"extra_body": {"reasoning": {"enabled": False}}}
-        else:
-            kwargs = {"reasoning_effort": effort} if effort else {}
+            extra["reasoning"] = {"enabled": False}
+        kwargs = {"reasoning_effort": effort} if effort and effort != "none" else {}
+        if extra:
+            kwargs["extra_body"] = extra
         if schema:
             kwargs["response_format"] = {
                 "type": "json_schema",

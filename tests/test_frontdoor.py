@@ -148,5 +148,5 @@ async def test_describe_names_only_models_the_harness_routes_to(frontdoor):
     models = (await frontdoor.call("describe"))["models"]
 
     assert "openai/gpt-oss-120b" in models
-    assert "anthropic/claude-haiku-5.5" in models
+    assert "deepseek/deepseek-v4.1-flash" in models
     assert not any("sonnet" in m or "opus" in m for m in models)
