@@ -256,3 +256,36 @@ async def test_a_route_can_ask_a_model_for_less_reasoning():
     out = await p.complete("discover", MSG)
 
     assert (out.model, groq.effort) == ("openai/gpt-oss-120b", "low")
+
+
+async def test_a_patient_role_waits_out_a_short_limit_instead_of_using_a_weaker_model():
+    class LimitedOnce(FakeTransport):
+        async def complete(self, key, model, messages, schema, max_tokens):
+            if not self.calls:
+                self.calls.append((key, model))
+                raise RateLimited(retry_after=3)
+            return await super().complete(key, model, messages, schema, max_tokens)
+
+    clock, waits = FakeClock(), []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        clock.t += seconds
+
+    def routed(role, retry_after_model):
+        return pool(
+            {"groq": retry_after_model, "openrouter": FakeTransport({})},
+            [Scope("groq", "q"), Scope("openrouter", "o")],
+            {role: [Target("groq", "oss"), Target("openrouter", "free")]},
+            clock=clock,
+            patience_s={"discover": 20},
+            sleep=sleep,
+        )
+
+    assert (await routed("discover", LimitedOnce({})).complete("discover", MSG)).provider == "groq"
+    assert waits and waits[0] >= 3
+
+    # a customer is waiting on a reading, so it moves on at once
+    waits.clear()
+    assert (await routed("read", LimitedOnce({})).complete("read", MSG)).provider == "openrouter"
+    assert waits == []

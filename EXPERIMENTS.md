@@ -20,3 +20,5 @@ Six runs of `scripts/try_discovery.py` against the local Halden stand-in, changi
 | 6 | none | 40 s | 19 rules, all traced; Gemini answered every call |
 
 Kept: low effort for spec writing, and code checks (quote, number, amount) on every answer. The stand-in's people quote the rules word for word, so real interviews will be harder.
+
+Two more runs on the morning of 16 Dec, now committing to a product repo: 179 s and 123 s for the spec stage. Both times Gemini failed first (timeout, 503), Groq asked us to wait 3 s and 28 s, and the slow OpenRouter fallback returned nothing usable. Change: building stages now wait up to 60 s for a limited model before using a weaker one; message reading still moves on at once. Not yet measured.

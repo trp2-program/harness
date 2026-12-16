@@ -1,3 +1,4 @@
+import asyncio
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -69,7 +70,11 @@ class ModelPool:
         prices: dict[tuple[str, str], dict] | None = None,
         spent_usd: float = 0.0,
         cap_usd: float = 5.50,
+        patience_s: dict[str, float] | None = None,
+        sleep=asyncio.sleep,
     ):
+        self.patience_s = patience_s or {}
+        self._sleep = sleep
         self.prices = prices or {}
         self.spent_usd = spent_usd
         self.cap_usd = cap_usd
@@ -91,43 +96,47 @@ class ModelPool:
     async def complete(
         self, role: str, messages: list[dict], schema: dict | None = None, max_tokens: int = 1024
     ):
-        last = None
-        for target in self.routes[role]:
-            for scope in self.scopes.get(target.provider, []):
-                now = self.clock()
-                cooling = self._cool_until.get((scope.name, target.model), 0.0)
-                if cooling > now or not self._has_room(scope, target, now):
-                    continue
-                if self._worst_case(target, messages, max_tokens) + self.spent_usd > self.cap_usd:
-                    self.switches.append(
-                        {"at": now, "role": role, "from": scope.name, "reason": "budget cap"}
-                    )
-                    continue
-                self._count(scope, target, now)
-                try:
-                    out = await self.transports[target.provider].complete(
-                        scope.key,
-                        target.model,
-                        messages,
-                        schema,
-                        max_tokens,
-                        **({"effort": target.effort} if target.effort else {}),
-                    )
-                except RateLimited as e:
-                    self._cool_until[(scope.name, target.model)] = now + e.retry_after
-                    last = scope.name
-                    self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
-                    continue
-                except ModelUnavailable as e:
-                    if e.rest:
-                        self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
-                    last = scope.name
-                    self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
-                    continue
-                out.provider, out.scope = target.provider, scope.name
-                out.cost_usd = self._cost(target, out.input_tokens, out.output_tokens)
-                self.spent_usd += out.cost_usd
-                return out
+        last, waited = None, set()
+        choices = [(t, s) for t in self.routes[role] for s in self.scopes.get(t.provider, [])]
+        while choices:
+            target, scope = choices.pop(0)
+            now = self.clock()
+            cooling = self._cool_until.get((scope.name, target.model), 0.0)
+            if cooling > now or not self._has_room(scope, target, now):
+                continue
+            if self._worst_case(target, messages, max_tokens) + self.spent_usd > self.cap_usd:
+                self.switches.append({"at": now, "role": role, "from": scope.name, "reason": "budget cap"})
+                continue
+            self._count(scope, target, now)
+            try:
+                out = await self.transports[target.provider].complete(
+                    scope.key,
+                    target.model,
+                    messages,
+                    schema,
+                    max_tokens,
+                    **({"effort": target.effort} if target.effort else {}),
+                )
+            except RateLimited as e:
+                self._cool_until[(scope.name, target.model)] = now + e.retry_after
+                last = scope.name
+                self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
+                choice = (target, scope.name)
+                if e.retry_after <= self.patience_s.get(role, 0) and choice not in waited:
+                    waited.add(choice)
+                    await self._sleep(e.retry_after + 0.5)
+                    choices.insert(0, (target, scope))
+                continue
+            except ModelUnavailable as e:
+                if e.rest:
+                    self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
+                last = scope.name
+                self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
+                continue
+            out.provider, out.scope = target.provider, scope.name
+            out.cost_usd = self._cost(target, out.input_tokens, out.output_tokens)
+            self.spent_usd += out.cost_usd
+            return out
         raise NoCapacity(f"no model available for role {role} (last tried {last})")
 
     def _cost(self, target: Target, input_tokens: int, output_tokens: int) -> float:

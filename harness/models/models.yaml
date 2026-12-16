@@ -18,5 +18,7 @@ limits:
   groq/qwen/qwen3.8-27b: {rpm: 10, rpd: 100, rolling: true}
   groq/openai/gpt-oss-20b: {rpm: 10, rpd: 100, rolling: true}
   openrouter/nvidia/nemotron-3-ultra-550b-a55b:free: {rpm: 20, rpd: 50}
+# seconds a role will wait for a better model before moving on; building can wait, customers cannot
+patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60}
 prices: {}
 cap_usd: 0.0

@@ -48,6 +48,7 @@ def build_pool(env=os.environ, path: Path = DEFAULT_CONFIG, spent_usd: float = 0
         prices=by_target("prices"),
         spent_usd=spent_usd,
         cap_usd=cfg.get("cap_usd", 5.50),
+        patience_s=cfg.get("patience_s"),
     )
 
 
