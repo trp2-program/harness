@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 
 from pydantic import ValidationError
 
@@ -99,6 +100,14 @@ async def _ask_for(models, mold: Mold, checks: CheckSet, rule_ids: list[str], ro
         return []
 
 
+def _path(path: str, situation: dict) -> str:
+    """A fact path in the bench's dotted form: lines[0] becomes lines.0, a bare read gets its reads. prefix."""
+    path = re.sub(r"\[(\d+)\]", r".\1", path.strip()).strip(".")
+    if path.split(".")[0] in situation.get("reads", {}):
+        path = f"reads.{path}"
+    return path
+
+
 def _value(text: str):
     """A changed value as the model wrote it: JSON, JSON with trailing words, a Python literal, or bare text."""
     text = (text or "").strip()
@@ -121,7 +130,10 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
                 id=f"C{len(checks.checks) + 1}",
                 rule_ids=[r for r in raw["rule_ids"] if any(r == m.id for m in mold.rules)] or rule_ids[:1],
                 title=raw["title"],
-                changes=[Change(path=c["path"], value=_value(c["value_json"])) for c in raw["changes"]],
+                changes=[
+                    Change(path=_path(c["path"], checks.situation), value=_value(c["value_json"]))
+                    for c in raw["changes"]
+                ],
                 first=_calls(raw["first"]),
                 after_approval=_calls(raw["after_approval"]),
                 never=raw["never"],

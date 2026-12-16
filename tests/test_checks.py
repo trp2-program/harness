@@ -249,3 +249,15 @@ def test_a_changed_value_written_loosely_is_still_read():
         "out_of_stock",
         {"a": 1},
     ]
+
+
+def test_a_fact_path_written_with_list_brackets_or_no_reads_prefix_is_understood():
+    from harness.build.examiner import _path
+
+    situation = {"reads": {"payments_get_order": {"lines": [{"paid": 1}]}}}
+
+    assert (
+        _path("reads.payments_get_order.lines[0].paid", situation) == "reads.payments_get_order.lines.0.paid"
+    )
+    assert _path("payments_get_order.gift", situation) == "reads.payments_get_order.gift"
+    assert _path("reading.claims.unused", situation) == "reading.claims.unused"
