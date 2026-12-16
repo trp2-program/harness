@@ -219,3 +219,16 @@ async def test_a_time_window_missing_from_the_money_rules_is_reported():
 
     assert [f.kind for f in without.findings] == ["amount_missing"] * 2
     assert complete.findings == []
+
+
+def test_a_new_limit_is_recognised_as_the_rule_it_changes():
+    from harness.discovery.mold import _same_rule
+
+    limit = "Any single refund or credit above $250 waits for approval in #approvals; $250 exactly does not."
+    late = (
+        "Late returns on day 31 to day 60 get store credit or exchange, not refund; after day 60, no return."
+    )
+    bonus = "Store credit for late returns gets a 10% bonus on the credit amount, after the label fee."
+    assert _same_rule(limit, limit.replace("250", "150"))
+    assert not _same_rule(late, bonus)
+    assert not _same_rule(limit, bonus)
