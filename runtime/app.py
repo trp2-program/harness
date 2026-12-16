@@ -58,6 +58,14 @@ class Runtime:
         }
 
     async def _handle(self, event: dict) -> tuple[str, str]:
+        """Every delivery gets an answer; an error nobody handled is reported, never a server error."""
+        try:
+            return await self._work(event)
+        except Exception as e:  # noqa: BLE001
+            self.caught.append(f"{type(e).__name__}: {e}")
+            return "rejected", f"could not handle {event.get('kind')}: {type(e).__name__}: {e}"[:400]
+
+    async def _work(self, event: dict) -> tuple[str, str]:
         if event["kind"] == "approval.decided":
             return await self._approval(event["payload"])
         if event.get("source") == "webhook":
@@ -66,6 +74,8 @@ class Runtime:
             decision = await self._decide(event)
         except Exception as e:  # noqa: BLE001 - any failure becomes a hand-off, never a guess (D20)
             self.caught.append(f"{type(e).__name__}: {e}")
+            if not (event.get("payload") or {}).get("ticket_id"):
+                return "handled", f"no work for a {event['kind']} event: {type(e).__name__}"
             on_error = getattr(self.module, "on_error", None)
             if on_error is None:
                 return "rejected", f"could not handle: {e}"

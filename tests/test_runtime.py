@@ -258,3 +258,23 @@ def test_sim_hours_envelopes_are_unwrapped_and_their_errors_raised():
         unwrap("payments_replacement", refused)
     with pytest.raises(WorldError, match="invalid_args"):
         unwrap("helpdesk_search", bad)
+
+
+async def test_a_scheduled_job_the_module_cannot_handle_gets_an_answer(tmp_path):
+    import types
+
+    def broken(*_args):
+        raise KeyError("ticket_id")
+
+    module = types.SimpleNamespace(customer_text=broken, fetch=broken, decide=broken, on_error=broken)
+    runtime = Runtime(module, Services(None, "p"), None, RuntimeState(tmp_path / "s.db"), version="1.0.0")
+
+    answer = await runtime.deliver(
+        {"request_id": "r-1", "kind": "schedule.daily", "payload": {}, "virtual_now": "2026-01-05T09:00:00Z"}
+    )
+    ticket = await runtime.deliver(
+        {"request_id": "r-2", "kind": "ticket.created", "payload": {"ticket_id": "T-1"}, "virtual_now": "x"}
+    )
+
+    assert answer["status"] == "handled"
+    assert ticket["status"] == "rejected"

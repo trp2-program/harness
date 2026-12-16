@@ -146,6 +146,7 @@ class Supervisor:
             STATE_DB=str((self.state_dir / "products" / product_id / "runtime.db").resolve()),
             WORLD_URL=world["mcp_url"], WORLD_TOKEN=world["app_token"],
             READ_URL=self.desk.url, READ_TOKEN=token, PYTHONPATH=str(folder.resolve()),
+            WORK_BUDGET_S="20",  # answer inside the relay's deadline; slow work finishes in the background
         )  # fmt: skip
         logs = (self.state_dir / "products" / product_id / f"{version}.log").resolve()
         logs.parent.mkdir(parents=True, exist_ok=True)
