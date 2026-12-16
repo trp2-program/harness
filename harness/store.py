@@ -80,6 +80,10 @@ class Store:
             cur = self._db.execute(f"INSERT OR IGNORE INTO orders ({cols}) VALUES ({marks})", _encode(row))
         return self.get_order(order["order_id"]), cur.rowcount == 1
 
+    def forget_order(self, order_id: str) -> None:
+        with self._lock:
+            self._db.execute("DELETE FROM orders WHERE order_id = ?", (order_id,))
+
     def get_order(self, order_id: str) -> dict | None:
         row = self._db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
         return _decode(row)

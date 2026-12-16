@@ -215,6 +215,17 @@ async def test_an_order_sent_twice_is_worked_on_once(factory):
     assert [r["stage"] for r in factory.ledger.rows()].count("discover") == 1
 
 
+async def test_the_same_order_id_in_a_new_run_is_new_work(factory):
+    first, _ = factory.orders.submit(halden())
+    await factory.settled()
+    second, created = factory.orders.submit({**halden(), "run_id": "run-2"})
+    await factory.settled()
+
+    assert created
+    assert second["product_id"] != first["product_id"]
+    assert [r["stage"] for r in factory.ledger.rows()].count("discover") == 2
+
+
 async def test_the_contract_checks_made_up_world_is_never_called(factory):
     factory.orders.submit(halden(mcp_url="check-mcp_url"))
     await factory.settled()
