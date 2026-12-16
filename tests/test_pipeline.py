@@ -24,7 +24,7 @@ from tests.test_mold import REST
 FINAL_SALE_CHECK = {
     "rule_ids": ["R4"],
     "title": "final sale",
-    "changes": [{"path": "reads.payments_get_order.lines.0.final_sale", "value_json": "true"}],
+    "changes": [{"path": "reads.payments_get_order.order.lines.L1.final_sale", "value_json": "true"}],
     "working": "",
     "first": [{"tool": "helpdesk_set_status", "args_json": '{"status": "solved"}'}],
     "after_approval": [],
@@ -241,6 +241,20 @@ async def test_a_failure_is_shown_in_the_order_status(factory):
     failed = factory.store.get_order("o-1")
     assert failed["state"] == "failed"
     assert failed["note"]
+
+
+async def test_a_failed_first_build_is_taken_up_again_after_a_restart_while_its_world_is_open(factory):
+    factory.orders.submit(halden("o-open", factory_token="wrong", expires_at="2099-01-01T00:00:00+00:00"))
+    factory.orders.submit(halden("o-past", factory_token="wrong", expires_at="2020-01-01T00:00:00+00:00"))
+    await asyncio.wait_for(factory.settled(), 30)
+    repaired = {**WORLD, "factory_token": "factory", "expires_at": "2099-01-01T00:00:00+00:00"}
+    factory.store.update_order("o-open", world=repaired)
+
+    await factory.restore()
+    await factory.settled()
+
+    assert factory.store.get_order("o-open")["state"] == "live"
+    assert factory.store.get_order("o-past")["state"] == "failed"
 
 
 async def test_no_token_reaches_the_records(factory):

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -295,6 +296,16 @@ class Pipeline:
                 continue
             self.traffic.go_live(product_id, self.supervisor.handler(running))
             self._live[product_id] = running
+        self._resume(released=set(latest))
+
+    def _resume(self, released: set[str]) -> None:
+        """Take up first builds that a failure or a stop left unfinished, while their world is still open."""
+        now = datetime.now(UTC).isoformat()
+        for order in self.store.unreleased_orders():
+            expires = order["world"].get("expires_at") or ""
+            if order["product_id"] not in released and expires > now:
+                log.info("taking up order %s again", order["order_id"])
+                self.start(order)
 
     async def _open_repo(self, order: dict) -> tuple[ProductRepo, int]:
         """The product's repo and the issue this order is worked on under."""
