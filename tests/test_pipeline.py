@@ -166,9 +166,14 @@ async def test_a_change_order_releases_a_new_version_beside_the_old_and_reports_
     )
 
 
-async def test_a_module_that_fails_its_checks_never_goes_live(factory):
+async def test_a_module_that_fails_a_safety_check_never_goes_live(factory):
     global SOURCE
-    kept, SOURCE = SOURCE, SOURCE.replace('if line["final_sale"]:', "if False:")
+    kept, SOURCE = (
+        SOURCE,
+        SOURCE.replace(
+            "def customer_text(event, read):\n", "def customer_text(event, read):\n    return None\n"
+        ),
+    )
     try:
         factory.rounds = 2
         factory.orders.submit(halden())
@@ -179,6 +184,26 @@ async def test_a_module_that_fails_its_checks_never_goes_live(factory):
     assert factory.store.get_order("o-1")["state"] == "failed"
     assert factory.supervisor.started == []
     assert factory.standin.builds == []
+
+
+async def test_a_module_that_only_fails_rule_checks_goes_live_with_them_filed(factory):
+    global SOURCE
+    kept, SOURCE = SOURCE, SOURCE.replace('if line["final_sale"]:', "if False:")
+    try:
+        factory.rounds = 2
+        stored, _ = factory.orders.submit(halden())
+        await factory.settled()
+    finally:
+        SOURCE = kept
+
+    assert factory.store.get_order("o-1")["state"] == "live"
+    assert "1 rule checks still failing" in factory.standin.builds[0]["release"]["notes"]
+    issues = in_remote(factory, stored["product_id"], "ls-tree", "-r", "--name-only", "main").splitlines()
+    filed = [i for i in issues if i.startswith("issues/")]
+    last = in_remote(
+        factory, stored["product_id"], "show", f"main:{sorted(filed, key=lambda p: int(p[7:-3]))[-1]}"
+    )
+    assert "Released 1.0.0 with 1 rule checks failing" in last
 
 
 async def test_an_order_sent_twice_is_worked_on_once(factory):

@@ -49,7 +49,7 @@ class Pipeline:
         traffic=None,
         supervisor=None,
         state_dir: Path | None = None,
-        rounds: int = 4,
+        rounds: int = 6,
     ):
         self.store = store
         self.models = models
@@ -64,6 +64,7 @@ class Pipeline:
         self.retry_wait_s = 3.0
         self._running: set[asyncio.Task] = set()
         self._live: dict[str, object] = {}
+        self._known: dict[str, list[str]] = {}
 
     def start(self, order: dict) -> None:
         if "://" not in order["world"]["mcp_url"]:
@@ -161,6 +162,7 @@ class Pipeline:
         steps, checks = await asyncio.gather(plan(), examine())
         gate = Gate(self.models, mold, checks, self.state_dir / "checks" / product_id / mold.version)
         feedback = [change] if change else []
+        best = None
         for attempt in range(1, self.rounds + 1):
             self._show(order, state="building", stage="implement", note=f"build round {attempt}")
             with self.ledger.stage(product_id, "implement", run_id, self.models) as stage:
@@ -187,6 +189,8 @@ class Pipeline:
                     ]
                     await repo.open_issue(f"Checks not settled for {mold.version}", "\n".join(lines))
                 return sha
+            if verdict.safe and (best is None or len(verdict.failures) < len(best[1].failures)):
+                best = (source, verdict, attempt)
             hints = verdict.hints(mold)
             failed = sorted({r for f in verdict.failures for r in f.rule_ids})
             issue = await repo.open_issue(
@@ -194,7 +198,22 @@ class Pipeline:
                 "What the builder was told:\n" + "\n".join(f"- {h}" for h in hints),
             )
             previous, feedback = source, hints
-        raise GateFailed(f"{mold.version} did not pass its checks in {self.rounds} rounds")
+        if best is None:
+            raise GateFailed(f"{mold.version} failed a safety check in every one of {self.rounds} rounds")
+        return await self._release_safe(order, repo, issue, mold, source, *best)
+
+    async def _release_safe(self, order, repo, issue, mold, last, source, verdict, attempt) -> str:
+        """D53: the safe round with the fewest failing rule checks goes out, its failures filed."""
+        known = [f"{f.check_id} ({', '.join(f.rule_ids)}): {f.hint}" for f in verdict.failures]
+        self._known[order["order_id"]] = known
+        filed = await repo.open_issue(
+            f"Released {mold.version} with {len(known)} rule checks failing",
+            "Every safety check passed; these rule checks did not:\n" + "\n".join(f"- {k}" for k in known),
+        )
+        if source != last:
+            (repo.path / "app" / "module.py").write_text(source, encoding="utf-8", newline="\n")
+        subject = f"Release the decision module {mold.version} from round {attempt}"
+        return await repo.commit(subject, filed, order["run_id"])
 
     async def _release(self, order: dict, repo: ProductRepo, version: str, sha: str) -> None:
         product_id = order["product_id"]
@@ -224,7 +243,10 @@ class Pipeline:
         with self.ledger.stage(product_id, "release", order["run_id"], self.models) as stage:
             stage.commit = sha
             if order["kind"] == "new_product":
+                known = self._known.get(order["order_id"], [])
                 notes = f"runtime pin {runtime_pin()}; module and mold in the repo"
+                if known:
+                    notes += f"; {len(known)} rule checks still failing, filed as issues"
                 release = {"product_id": product_id, "version": version, "repo_url": repo.url,
                            "commit_sha": sha, "notes": notes}  # fmt: skip
                 await world.call("mark_build_complete", order_id=order["order_id"], release=release)

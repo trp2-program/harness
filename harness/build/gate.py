@@ -28,6 +28,11 @@ class Verdict(BaseModel):
     failures: list[Failure] = Field(default_factory=list)
     disputed: list[dict] = Field(default_factory=list)
 
+    @property
+    def safe(self) -> bool:
+        """Only rule checks failed: no safety check, no approval check, no crash (D53)."""
+        return all(f.kind in ARGUABLE and f.kind != "approval" for f in self.failures)
+
     def hints(self, mold: Mold) -> list[str]:
         texts = {r.id: r.text for r in mold.rules}
         amounts = sorted({m["rule_id"] for m in mold.money if m.get("kind") != "window"})
