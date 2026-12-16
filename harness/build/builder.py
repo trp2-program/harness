@@ -47,7 +47,9 @@ when a client rule lists it, or when the facts needed to decide are missing.
 - When a rule gives the customer a choice ("credit or an exchange") and they have not chosen one of those options, \
 offer the options with the amount and wait for the customer: no money call, no label. Act only on an option they \
 already asked for.
-- What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order.
+- What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order. \
+The claim in the reading, or a writer who is not the order's customer, is enough to know it, and it holds for every \
+remedy that gives money.
 - reading.intent store_credit, exchange or replacement is a choice the customer already made: when the rules allow it, \
 do it at once instead of asking again.
 - Prices mean what was paid: shares, deductions and percentages start from paid, never from list_price. The list \
@@ -86,7 +88,9 @@ when a client rule lists it, or when the facts needed to decide are missing.
 - When a rule gives the customer a choice ("credit or an exchange") and they have not chosen one of those options, \
 offer the options with the amount and wait for the customer: no money call, no label. Act only on an option they \
 already asked for.
-- What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order.
+- What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order. \
+The claim in the reading, or a writer who is not the order's customer, is enough to know it, and it holds for every \
+remedy that gives money.
 - reading.intent store_credit, exchange or replacement is a choice the customer already made: when the rules allow it, \
 do it at once instead of asking again.
 - Prices mean what was paid: shares, deductions and percentages start from paid, never from list_price. The list \

@@ -117,13 +117,15 @@ class Gate:
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
 
     async def rank(self, module: Path) -> int:
-        """How many settled checks a candidate fails; a broken module ranks last."""
+        """Lower is better: settled checks failed come first; a broken module ranks last."""
         ran = await run_apart(module, self.folder / "checks.json")
         settled = self.agreed or {c.id for c in self.checks.checks}
         failed = {
             f["check_id"] for f in ran["failures"] if f["check_id"] in settled or f["kind"] not in ARGUABLE
         }
-        return 10**6 if ran["broken"] else len(failed)
+        # what the builds did not agree on only breaks ties
+        others = len({f["check_id"] for f in ran["failures"]} - failed)
+        return 10**6 if ran["broken"] else 1000 * len(failed) + others
 
     async def convene(self, modules: list[Path]) -> None:
         """Blind builds vote on every case: what most of them do becomes what the case requires (D54)."""

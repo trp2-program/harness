@@ -257,7 +257,7 @@ class Pipeline:
         if attempt == 1 and len(paths) >= 3:
             await gate.convene(paths)
         ranks = await asyncio.gather(*(gate.rank(p) for p in paths))
-        log.info("round %s candidates fail %s checks", attempt, ranks)
+        log.info("round %s candidates rank %s", attempt, ranks)
         chosen = min(range(len(sources)), key=ranks.__getitem__)
         return sources[chosen], ranks[chosen], used[chosen]
 
