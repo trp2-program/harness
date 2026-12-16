@@ -1,4 +1,5 @@
 import inspect
+import json
 
 import pytest
 
@@ -158,6 +159,44 @@ async def test_no_checks_means_no_release():
 
     with pytest.raises(RuntimeError, match="no usable checks"):
         await write_checks(Broken(), mold, fixture().tools, sleep=no_sleep)
+
+
+async def test_made_up_facts_are_sent_back_until_the_checks_are_usable():
+    from harness.build.examiner import write_checks
+    from harness.discovery.mold import Mold, Rule
+    from harness.models.pool import Completion
+    from tests.fixtures.halden_checks import check_set as fixture
+
+    refund = {"tool": "payments_refund", "args_json": '{"order_id": "H-900", "line_id": "L1", "amount": 1}'}
+
+    def check(path):
+        return {
+            "rule_ids": ["R1"],
+            "title": "t",
+            "changes": [{"path": path, "value_json": "1"}],
+            "first": [refund],
+            "after_approval": [],
+            "never": [],
+        }
+
+    class MakesFactsUp:
+        asked: list[tuple[str, str]] = []
+
+        async def complete(self, role, messages, schema=None, max_tokens=1024):
+            self.asked.append((role, messages[-1]["content"]))
+            path = "reading.claims.unused" if role == "examine_last" else "intent.refund_amount"
+            answer = {"checks": [check(path)]}
+            return Completion(json.dumps(answer), "fake", 10, 5, provider="test")
+
+    models = MakesFactsUp()
+    mold = Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=[Rule(id="R1", text="t")])
+
+    checks = await write_checks(models, mold, fixture().tools)
+
+    assert [role for role, _ in models.asked] == ["examine", "examine", "examine_last"]
+    assert "no such fact: intent.refund_amount" in models.asked[1][1]
+    assert "reading.claims.unused" in models.asked[1][1]
+    assert len(checks.checks) == 1
 
 
 async def test_a_module_that_never_reads_the_message_is_caught():

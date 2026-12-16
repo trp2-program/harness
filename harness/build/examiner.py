@@ -74,23 +74,39 @@ async def write_checks(
     wanted = [r.id for r in mold.rules]
     batches = [wanted[start : start + RULES_PER_CALL] for start in range(0, len(wanted), RULES_PER_CALL)]
     answers = await asyncio.gather(*(_ask_for(models, mold, checks, b, role, sleep) for b in batches))
+    problems = []
     for batch, raw in zip(batches, answers, strict=True):
-        _add(mold, checks, batch, raw)
-    missed = [r for r in wanted if not any(r in c.rule_ids for c in checks.checks)]
-    if missed:
-        _add(mold, checks, missed, await _ask_for(models, mold, checks, missed, role, sleep))
+        problems += _add(mold, checks, batch, raw)
+    # a model that made facts up is told which exist; the last try goes to the paid model
+    for retry_role in (role, "examine_last"):
+        missed = [r for r in wanted if not any(r in c.rule_ids for c in checks.checks)]
+        if not missed or (retry_role == "examine_last" and checks.checks):
+            break
+        raw = await _ask_for(models, mold, checks, missed, retry_role, sleep, problems)
+        problems = _add(mold, checks, missed, raw)
     if not checks.checks:
         raise RuntimeError("the examiner wrote no usable checks; nothing may be released unchecked")
     return checks
 
 
-async def _ask_for(models, mold: Mold, checks: CheckSet, rule_ids: list[str], role: str, sleep) -> list[dict]:
+async def _ask_for(
+    models, mold: Mold, checks: CheckSet, rule_ids: list[str], role: str, sleep, problems=()
+) -> list[dict]:
+    again = ""
+    if problems:
+        again = (
+            "\n\nYour earlier checks could not be used:\n- "
+            + "\n- ".join(dict.fromkeys(problems))
+            + "\nThe only facts a change may set are: "
+            + ", ".join(_fact_paths(checks.situation))
+            + ", and refuse.<tool>."
+        )
     messages = [
         {"role": "system", "content": EXAMINER},
         {
             "role": "user",
             "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools)}\n\nSTARTING SITUATION:\n"
-            f"{_compact(checks.situation)}\n\nWrite checks for: {', '.join(rule_ids)}",
+            f"{_compact(checks.situation)}\n\nWrite checks for: {', '.join(rule_ids)}{again}",
         },
     ]
     try:
@@ -123,7 +139,19 @@ def _value(text: str):
     return words.get(text, text.strip("'\""))
 
 
-def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) -> None:
+def _fact_paths(value, prefix: str = "") -> list[str]:
+    if isinstance(value, dict) and value:
+        items = value.items()
+    elif isinstance(value, list) and value:
+        items = enumerate(value)
+    else:
+        return [prefix]
+    return [p for key, v in items for p in _fact_paths(v, f"{prefix}.{key}" if prefix else str(key))]
+
+
+def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) -> list[str]:
+    """Keep the usable checks; returns why the others were dropped."""
+    problems = []
     for raw in answer:
         try:
             check = Check(
@@ -143,8 +171,10 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
             problem = f"{type(e).__name__}: {e}"
         if problem:
             log.warning("a check was dropped: %s", problem)
+            problems.append(problem)
             continue
         checks.checks.append(check)
+    return problems
 
 
 def wrong_with(check: Check, checks: CheckSet) -> str | None:
