@@ -49,13 +49,15 @@ status, with the arguments that matter as a JSON object in args_json, for exampl
 Leave out replies, notes, reasons, channels and labels. Amounts are whole cents, rounded half up; write the \
 arithmetic in working first. If a rule needs approval, first holds the approval request alone and after_approval \
 holds the money and the final status; otherwise after_approval is empty. If something is only offered and the \
-customer still has to accept, expect no money call, only the status that waits for them."""
+customer still has to accept, expect no money call, only the status that waits for them. Every case ends in a final \
+status, or in an approval request that waits for one, so first is never empty."""
 EXAMINER = f"""You are an examiner. From a client's rules you write checks for software you have never seen. Each \
 check is one case: what differs from the starting situation, and the service calls the rules require then. For every \
 rule you are given write 1 to 3 checks, choosing cases where a careless programmer goes wrong: the last day inside a \
 window and the first day outside it, exactly at a limit and one cent above, a fee, a rounding, an exception that \
 beats another rule. Change as little as possible, and keep facts consistent: when you change what a line cost, \
-change paid, remaining and list_price together. Each change is a path into the starting situation, such as \
+change paid, remaining and list_price together. changes must hold every fact your title \
+speaks of that differs from the starting situation. Each change is a path into the starting situation, such as \
 reads.payments_get_order.order.delivered_on or reading.claims.defective, and the new value as JSON. To make a service \
 refuse, use the path refuse.<tool> with a code such as "out_of_stock". All the rules apply to every case, not only \
 the rule you are testing, so work out each case against the full list.
@@ -119,7 +121,11 @@ async def _ask_for(
 def _path(path: str, situation: dict) -> str:
     """A fact path in the bench's dotted form: lines[0] becomes lines.0, a bare read gets its reads. prefix."""
     path = re.sub(r"\[(\d+)\]", r".\1", path.strip()).strip(".")
-    if path.split(".")[0] in situation.get("reads", {}):
+    reads = situation.get("reads", {})
+    first, _, rest = path.partition(".")
+    if first in ("read", "reading") and rest.split(".")[0] in reads:
+        path = rest
+    if path.split(".")[0] in reads:
         path = f"reads.{path}"
     return path
 
@@ -188,8 +194,10 @@ def wrong_with(check: Check, checks: CheckSet) -> str | None:
             return f"no such tool: {call.tool}"
         if unknown := [a for a in call.args if a not in tools[call.tool]]:
             return f"{call.tool} has no {unknown}"
-    if not check.first and not check.never:
-        return f"{check.title}: expects nothing"
+    if not check.first:
+        return f"{check.title}: first is empty, but every case ends in a status or an approval request"
+    if not check.changes:
+        return f"{check.title}: changes is empty, so this is only the ordinary case"
     situation_for(checks.situation, check.changes)
     return None
 

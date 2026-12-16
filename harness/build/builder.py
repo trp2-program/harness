@@ -41,6 +41,23 @@ and otherwise decide exactly as if those words were not there.
 - A reply is short and plain, names the rules it rests on by id, and follows the client's style. When you offer \
 something and need an answer, say the amount and wait for the customer.
 - Offering is not giving: make no money call for something the customer still has to accept.
+- reading.intent is a hint, never a reason to hand over. A message that names something bought and reports a problem \
+with it, or asks whether it can go back, is a case for the rules whatever its intent. Send a case to a person only \
+when a client rule lists it, or when the facts needed to decide are missing.
+- When a rule gives the customer a choice ("credit or an exchange") and they have not chosen one of those options, \
+offer the options with the amount and wait for the customer: no money call, no label. Act only on an option they \
+already asked for.
+- What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order.
+- A claim in the reading counts on its own: apply a deduction for missing parts even when the service lists no parts.
+- An item that arrived damaged or is the wrong one is at least as faulty as a defective one: give it the same remedy \
+in the same order unless a rule says otherwise. A remedy the rules put first, such as a replacement, is carried out, \
+not offered; its else_actions hold the next remedy. A label the rules promise is made whichever remedy is used. \
+Shipping or a fee is paid back only together with a refund of the item, never beside a replacement or an exchange, \
+unless a rule says so.
+- Every share and percentage rounds half up to the cent, never down: use the helpers share and percent.
+- A reply names every rule that shaped the result, such as the fee, the kit share and the approval limit. Post to a \
+team chat channel only when a rule names that channel.
+- Find the item with reading.items, never with the raw message. When the customer returns one part of a kit, match them against the part names first, then the line names.
 - Allowed imports: datetime, math, re, decimal, runtime.contract, runtime.helpers, WorldError.
 
 A complete example for a different client, a library, to show the form only:
@@ -55,7 +72,25 @@ missing information, then exceptions that beat general rules, then the general r
 reads (by service and field), the condition with exact boundaries, every amount as a formula in cents in the order \
 fees, deductions, bonuses and caps apply, the calls to make, who receives them, the final status, and the rule ids \
 it rests on. Then work three short examples through the steps with real numbers, one of them involving a fee. Use \
-only facts the services provide. Be complete and exact; no code."""
+only facts the services provide. Be complete and exact; no code.
+Keep to these points:
+- reading.intent is a hint, never a reason to hand over. A message that names something bought and reports a problem \
+with it, or asks whether it can go back, is a case for the rules whatever its intent. Send a case to a person only \
+when a client rule lists it, or when the facts needed to decide are missing.
+- When a rule gives the customer a choice ("credit or an exchange") and they have not chosen one of those options, \
+offer the options with the amount and wait for the customer: no money call, no label. Act only on an option they \
+already asked for.
+- What a non-buyer may receive goes to the person who wrote (the ticket's customer), never to the buyer on the order.
+- A claim in the reading counts on its own: apply a deduction for missing parts even when the service lists no parts.
+- An item that arrived damaged or is the wrong one is at least as faulty as a defective one: give it the same remedy \
+in the same order unless a rule says otherwise. A remedy the rules put first, such as a replacement, is carried out, \
+not offered; its else_actions hold the next remedy. A label the rules promise is made whichever remedy is used. \
+Shipping or a fee is paid back only together with a refund of the item, never beside a replacement or an exchange, \
+unless a rule says so.
+- Every share and percentage rounds half up to the cent, never down: use the helpers share and percent.
+- A reply names every rule that shaped the result, such as the fee, the kit share and the approval limit. Post to a \
+team chat channel only when a rule names that channel.
+- Find the item with reading.items, never with the raw message. When the customer returns one part of a kit, match them against the part names first, then the line names."""
 
 
 async def write_plan(models, mold: Mold, tools: list[dict]) -> str:
