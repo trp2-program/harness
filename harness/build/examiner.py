@@ -71,15 +71,19 @@ async def write_checks(
     """At least one valid check for every rule that can be checked by its calls."""
     checks = CheckSet(situation=starting_situation(tools), tools=tools, checks=[])
     wanted = [r.id for r in mold.rules]
-    for start in range(0, len(wanted), RULES_PER_CALL):
-        await _add(models, mold, checks, wanted[start : start + RULES_PER_CALL], role, sleep)
+    batches = [wanted[start : start + RULES_PER_CALL] for start in range(0, len(wanted), RULES_PER_CALL)]
+    answers = await asyncio.gather(*(_ask_for(models, mold, checks, b, role, sleep) for b in batches))
+    for batch, raw in zip(batches, answers, strict=True):
+        _add(mold, checks, batch, raw)
     missed = [r for r in wanted if not any(r in c.rule_ids for c in checks.checks)]
     if missed:
-        await _add(models, mold, checks, missed, role, sleep)
+        _add(mold, checks, missed, await _ask_for(models, mold, checks, missed, role, sleep))
+    if not checks.checks:
+        raise RuntimeError("the examiner wrote no usable checks; nothing may be released unchecked")
     return checks
 
 
-async def _add(models, mold: Mold, checks: CheckSet, rule_ids: list[str], role: str, sleep) -> None:
+async def _ask_for(models, mold: Mold, checks: CheckSet, rule_ids: list[str], role: str, sleep) -> list[dict]:
     messages = [
         {"role": "system", "content": EXAMINER},
         {
@@ -88,7 +92,15 @@ async def _add(models, mold: Mold, checks: CheckSet, rule_ids: list[str], role: 
             f"{_compact(checks.situation)}\n\nWrite checks for: {', '.join(rule_ids)}",
         },
     ]
-    for raw in (await ask(models, role, messages, CHECKS_SCHEMA, sleep)).get("checks", []):
+    try:
+        return (await ask(models, role, messages, CHECKS_SCHEMA, sleep)).get("checks", [])
+    except Exception as e:  # noqa: BLE001 - the rules left without checks are asked again
+        log.warning("no checks for %s: %s", rule_ids, e)
+        return []
+
+
+def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) -> None:
+    for raw in answer:
         try:
             check = Check(
                 id=f"C{len(checks.checks) + 1}",

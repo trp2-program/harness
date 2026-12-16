@@ -140,3 +140,21 @@ async def test_a_failing_check_stands_when_the_referee_cannot_answer(tmp_path):
 
     assert not verdict.passed
     assert {f.check_id for f in verdict.failures} >= {"day30"}
+
+
+async def test_no_checks_means_no_release():
+    from harness.build.examiner import write_checks
+    from harness.discovery.mold import Mold, Rule
+    from tests.fixtures.halden_checks import check_set as fixture
+
+    class Broken:
+        async def complete(self, *a, **k):
+            raise ValueError("unreadable")
+
+    mold = Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=[Rule(id="R1", text="t")])
+
+    async def no_sleep(s):
+        pass
+
+    with pytest.raises(RuntimeError, match="no usable checks"):
+        await write_checks(Broken(), mold, fixture().tools, sleep=no_sleep)
