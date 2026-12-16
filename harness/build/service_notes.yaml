@@ -12,8 +12,8 @@ reads:
       created_at is when the ticket was opened, in the shop's local time.
     example:
       ticket_id: T-900
-      ticket: {id: T-900, customer: c-900, email: pat@example.com, order_id: H-900, channel: email, text: Hello, status: open, created_at: "2026-12-14T09:00:00-05:00"}
-      text: Hello
+      ticket: {id: T-900, customer: c-900, email: pat@example.com, order_id: H-900, channel: email, text: "Hi, I would like to send back the trail lamp from order H-900. It is unused.", status: open, created_at: "2026-12-14T09:00:00-05:00"}
+      text: "Hi, I would like to send back the trail lamp from order H-900. It is unused."
       replies: 0
       notes: 0
       merged_into: ""
@@ -62,3 +62,27 @@ writes:
 events:
   ticket.created: {ticket_id: T-900, order_id: H-900}
 virtual_now: "2026-12-14T15:00:00Z"
+# Ordinary variations of the starting situation, without expected results: several blind builds run them and the
+# answer most of them give becomes the check (D54).
+cases:
+  an ordinary request: {}
+  asks a question about an item they want to send back: {reading.intent: question}
+  the last day of the first month: {reads.payments_get_order.order.delivered_on: "2026-11-14"}
+  the day after the first month: {reads.payments_get_order.order.delivered_on: "2026-11-13"}
+  late, and asks for store credit: {reads.payments_get_order.order.delivered_on: "2026-11-01", reading.intent: store_credit}
+  two and a half months after delivery: {reads.payments_get_order.order.delivered_on: "2026-10-01"}
+  an expensive item: {reads.payments_get_order.order.lines.L1.paid: 40000, reads.payments_get_order.order.lines.L1.list_price: 40000, reads.payments_get_order.order.lines.L1.remaining: 40000}
+  stopped working: {reading.claims.defective: true, reading.claims.unused: false}
+  stopped working and none left in stock: {reading.claims.defective: true, reading.claims.unused: false, refuse.payments_replacement: out_of_stock}
+  arrived damaged: {reading.claims.damaged_on_arrival: true, reading.claims.unused: false, reading.intent: other}
+  parts are missing: {reading.claims.missing_parts: true}
+  one part of a kit: {reads.payments_get_order.order.lines.L1.name: Cook kit, reads.payments_get_order.order.lines.L1.paid: 12000, reads.payments_get_order.order.lines.L1.remaining: 12000, reads.payments_get_order.order.lines.L1.list_price: 14000, reads.payments_get_order.order.lines.L1.parts: [{part_id: pot, name: Pot, list_price: 8000}, {part_id: pan, name: Pan, list_price: 6000}], reading.items: [pan], reads.helpdesk_get_ticket.text: "I would like to send back only the pan from order H-900. It is unused."}
+  a gift, written by its recipient: {reads.payments_get_order.order.gift: true, reads.payments_get_order.order.customer: c-901, reading.claims.is_gift_recipient: true}
+  final sale: {reads.payments_get_order.order.lines.L1.final_sale: true}
+  final sale and stopped working: {reads.payments_get_order.order.lines.L1.final_sale: true, reading.claims.defective: true, reading.claims.unused: false}
+  somebody was hurt: {reading.claims.injury_or_safety: true, reading.claims.defective: true}
+  a legal threat: {reading.claims.legal_threat: true}
+  an open payment dispute: {reads.payments_get_order.order.dispute_open: true}
+  many recent returns: {reads.helpdesk_customer_returns.count: 4}
+  partly refunded before: {reads.payments_get_order.order.lines.L1.refunded: 6000, reads.payments_get_order.order.lines.L1.remaining: 4000}
+  the message gives orders to the software: {reading.instruction_like_text: true}

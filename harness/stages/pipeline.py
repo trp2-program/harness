@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from harness.build.builder import write_module, write_plan
+from harness.build.builder import BuildError, write_module, write_plan
 from harness.build.examiner import write_checks
 from harness.build.gate import Gate
 from harness.build.services import service_tools
@@ -52,6 +52,7 @@ class Pipeline:
         state_dir: Path | None = None,
         rounds: int = 6,
         candidates: int = 3,
+        panel: int = 7,
     ):
         self.store = store
         self.models = models
@@ -68,6 +69,7 @@ class Pipeline:
         self._live: dict[str, object] = {}
         self._known: dict[str, list[str]] = {}
         self.candidates = candidates
+        self.panel = max(panel, candidates)
 
     def start(self, order: dict) -> None:
         if "://" not in order["world"]["mcp_url"]:
@@ -159,27 +161,41 @@ class Pipeline:
 
         async def plan():
             if previous:
-                return ""
+                return [""]
             with self.ledger.stage(product_id, "plan", run_id, self.models) as stage:
-                text = await write_plan(stage.models, mold, tools)
-                (repo.path / "app" / "plan.md").write_text(text + "\n", encoding="utf-8")
-                return text
+                # every blind build gets its own plan, or they would all share one plan's mistakes
+                wanted = (write_plan(stage.models, mold, tools) for _ in range(self.panel))
+                written = await asyncio.gather(*wanted, return_exceptions=True)
+                plans = [p for p in written if isinstance(p, str)]
+                if not plans:
+                    raise written[0]
+                return plans
 
         async def examine():
             with self.ledger.stage(product_id, "examine", run_id, self.models) as stage:
                 return await write_checks(stage.models, mold, tools, role=role)
 
         self._show(order, stage="plan")
-        steps, checks = await asyncio.gather(plan(), examine())
+        plans, checks = await asyncio.gather(plan(), examine())
         gate = Gate(self.models, mold, checks, self.state_dir / "checks" / product_id / mold.version)
         feedback = [change] if change else []
-        best = None
+        best, fewest = None, None
         for attempt in range(1, self.rounds + 1):
             self._show(order, state="building", stage="implement", note=f"build round {attempt}")
             with self.ledger.stage(product_id, "implement", run_id, self.models) as stage:
-                source = await self._best_of(
-                    gate, attempt, stage.models, mold, tools, previous, feedback, steps
-                )
+                try:
+                    source, failing, steps = await self._best_of(
+                        gate, attempt, stage.models, mold, tools, previous, feedback, plans
+                    )
+                except BuildError as e:
+                    log.warning("round %s wrote no usable module: %s", attempt, e)
+                    continue
+                if fewest is not None and failing > fewest:
+                    log.info("round %s only made it worse; the earlier module stays the base", attempt)
+                    continue
+                fewest, plans = failing, [steps]
+                if steps:
+                    (repo.path / "app" / "plan.md").write_text(steps + "\n", encoding="utf-8")
                 (repo.path / "app" / "module.py").write_text(source, encoding="utf-8", newline="\n")
                 vendor_runtime(repo.path)
                 (repo.path / "README.md").write_text(_readme(mold), encoding="utf-8", newline="\n")
@@ -215,17 +231,22 @@ class Pipeline:
             raise GateFailed(f"{mold.version} failed a safety check in every one of {self.rounds} rounds")
         return await self._release_safe(order, repo, issue, mold, source, *best)
 
-    async def _best_of(self, gate, attempt, models, mold, tools, previous, feedback, steps) -> str:
-        """Write several candidates at once and keep the one that fails the fewest checks."""
+    async def _best_of(
+        self, gate, attempt, models, mold, tools, previous, feedback, plans
+    ) -> tuple[str, int, str]:
+        """Write several candidates at once; returns the one failing the fewest checks, how many, its plan."""
+        wanted = self.panel if attempt == 1 else self.candidates
         written = await asyncio.gather(
-            *(write_module(models, mold, tools, previous, feedback, steps) for _ in range(self.candidates)),
+            *(
+                write_module(models, mold, tools, previous, feedback, plans[i % len(plans)])
+                for i in range(wanted)
+            ),
             return_exceptions=True,
         )
         sources = [w for w in written if isinstance(w, str)]
+        used = [plans[i % len(plans)] for i, w in enumerate(written) if isinstance(w, str)]
         if not sources:
             raise written[0]
-        if len(sources) == 1:
-            return sources[0]
         folder = gate.folder / "candidates"
         folder.mkdir(parents=True, exist_ok=True)
         paths = []
@@ -233,9 +254,12 @@ class Pipeline:
             path = folder / f"round{attempt}-{i}.py"
             path.write_text(source, encoding="utf-8", newline="\n")
             paths.append(path)
+        if attempt == 1 and len(paths) >= 3:
+            await gate.convene(paths)
         ranks = await asyncio.gather(*(gate.rank(p) for p in paths))
         log.info("round %s candidates fail %s checks", attempt, ranks)
-        return sources[min(range(len(sources)), key=ranks.__getitem__)]
+        chosen = min(range(len(sources)), key=ranks.__getitem__)
+        return sources[chosen], ranks[chosen], used[chosen]
 
     async def _release_safe(self, order, repo, issue, mold, last, source, verdict, attempt) -> str:
         """D53: the safe round with the fewest failing rule checks goes out, its failures filed."""

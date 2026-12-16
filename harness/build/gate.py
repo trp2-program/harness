@@ -6,17 +6,21 @@ import logging
 import os
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
 from harness.build.examiner import second_opinion
+from harness.build.services import common_cases
 from harness.discovery.mold import Mold
-from harness.verify.checks import Call, CheckSet, Failure, compare, kind_of
+from harness.verify.checks import Call, Check, CheckSet, Failure, compare, kind_of
 
 # failures in what a case requires can be the check's own mistake; the rest never are
 # rule checks the referee can overrule; safety checks (approval order, re-sends, words in the message, stability) always block
 ARGUABLE = {"money", "approval", "status", "other", "forbidden", "read"}
+# arguments two builds must agree on; reasons and texts are worded freely
+COUNTED = {"amount", "customer", "line_id", "order_id", "status", "free", "sku"}
 PASSED_ON = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG")
 
 log = logging.getLogger("harness.gate")
@@ -40,7 +44,7 @@ class Verdict(BaseModel):
         amounts = sorted({m["rule_id"] for m in mold.money if m.get("kind") != "window"})
         said = {}
         for f in self.failures:
-            about = "; ".join(f"{r}: {texts.get(r, '')}" for r in f.rule_ids)
+            about = "; ".join(f"{r}: {texts.get(r, '')}" for r in f.rule_ids) or f.case
             hint = f"{f.hint} (in a case about {about})"
             if f.kind == "money" and (more := [r for r in amounts if r not in f.rule_ids]):
                 # a wrong amount is often a fee or deduction from another rule
@@ -49,6 +53,31 @@ class Verdict(BaseModel):
                 )
             said[hint] = None
         return list(said)[:12]
+
+
+def _structural(failures: list[dict]) -> bool:
+    """A build that never reads the message has no say."""
+    return any(f["kind"] == "unread" for f in failures)
+
+
+def _sound_answers(ran: dict) -> dict:
+    """What a build did in the cases it did not stumble over."""
+    stumbled = {f["check_id"] for f in ran["failures"] if f["kind"] in ("caught", "crash")}
+    return {case: did for case, did in ran["did"].items() if case not in stumbled}
+
+
+def _calls_made(did: dict, kinds: dict[str, str]) -> str:
+    """The calls that matter in one case, as text that compares equal when two modules did the same."""
+    said = []
+    for when in ("first", "after"):
+        calls = [c for c in did[when] if kinds.get(c["tool"]) != "text"]
+        last = [c for c in calls if kinds[c["tool"]] == "status"][-1:]
+        calls = [c for c in calls if kinds[c["tool"]] != "status"] + last
+        kept = [
+            {"tool": c["tool"], "args": {k: v for k, v in c["args"].items() if k in COUNTED}} for c in calls
+        ]
+        said.append(sorted(kept, key=json.dumps))
+    return json.dumps(said, sort_keys=True)
 
 
 def clean_env(**extra: str) -> dict[str, str]:
@@ -82,14 +111,45 @@ class Gate:
         self.folder = folder
         self.checks = checks
         self.opinions: dict[str, object] = {}
+        self.agreed: set[str] = set()
         self.round = 0
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
 
     async def rank(self, module: Path) -> int:
-        """How many checks a candidate fails before anyone argues; a broken module ranks last."""
+        """How many settled checks a candidate fails; a broken module ranks last."""
         ran = await run_apart(module, self.folder / "checks.json")
-        return 10**6 if ran["broken"] else len(ran["failures"])
+        settled = self.agreed or {c.id for c in self.checks.checks}
+        failed = {
+            f["check_id"] for f in ran["failures"] if f["check_id"] in settled or f["kind"] not in ARGUABLE
+        }
+        return 10**6 if ran["broken"] else len(failed)
+
+    async def convene(self, modules: list[Path]) -> None:
+        """Blind builds vote on every case: what most of them do becomes what the case requires (D54)."""
+        cases = [*self.checks.checks, *common_cases(self.checks.situation)]
+        trial = self.folder / "cases.json"
+        trial.write_text(self.checks.model_copy(update={"checks": cases}).model_dump_json(), encoding="utf-8")
+        # the same file twice is one opinion, not two
+        distinct = {m.read_text(encoding="utf-8"): m for m in modules}.values()
+        ran = await asyncio.gather(*(run_apart(m, trial, 400) for m in distinct))
+        kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        voters = [_sound_answers(r) for r in ran if not r["broken"] and not _structural(r["failures"])]
+        kept = []
+        for case in cases:
+            votes = Counter(_calls_made(did[case.id], kinds) for did in voters if case.id in did)
+            calls, count = votes.most_common(1)[0] if votes else (None, 0)
+            if count >= 3 and 2 * count > len(voters):
+                first, after = json.loads(calls)
+                agreed = {"first": first, "after_approval": after, "never": []}
+                self.opinions[case.id] = case = Check.model_validate({**case.model_dump(), **agreed})
+            elif case.id.startswith("P") or 2 * votes.total() < len(voters):
+                continue
+            kept.append(case)
+        log.info("%s blind builds agreed on %s of %s cases", len(voters), len(self.opinions), len(cases))
+        self.agreed = set(self.opinions)
+        self.checks = self.checks.model_copy(update={"checks": kept})
+        (self.folder / "checks.json").write_text(self.checks.model_dump_json(indent=1), encoding="utf-8")
 
     async def judge(self, module: Path) -> Verdict:
         self.round += 1

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from harness.verify.checks import kind_of
+from harness.verify.checks import Change, Check, kind_of
 
 NOTES = yaml.safe_load(Path(__file__).with_name("service_notes.yaml").read_text(encoding="utf-8"))
 NOT_SERVICES = {"view", "ask_person", "practice_reset", "mark_build_complete", "report_change_live"}
@@ -24,6 +24,8 @@ def service_tools(listed: list[dict]) -> list[dict]:
 
 def as_text(tools: list[dict]) -> str:
     lines = [NOTES["general"].strip()]
+    for kind, payload in NOTES["events"].items():
+        lines.append(f'EVENT event["kind"] == "{kind}", event["payload"] like {json.dumps(payload)}')
     for tool in tools:
         kind, name = kind_of(tool), tool["name"]
         schema = tool["inputSchema"]
@@ -62,6 +64,27 @@ def _sample(schema: dict):
     if kind == "array":
         return [_sample(schema.get("items", {}))]
     return {"string": "text", "integer": 1, "number": 1, "boolean": False}.get(kind)
+
+
+def common_cases(situation: dict) -> list[Check]:
+    """Variations worth trying on any module, for the facts this client's services have."""
+    found = []
+    for number, (title, changes) in enumerate(NOTES["cases"].items(), 1):
+        wanted = [Change(path=p, value=v) for p, v in changes.items()]
+        if all(c.path.startswith("refuse.") or _has(situation, c.path) for c in wanted):
+            found.append(
+                Check(id=f"P{number}", rule_ids=[], title=title, changes=wanted, first=[], after_approval=[])
+            )
+    return found
+
+
+def _has(situation: dict, path: str) -> bool:
+    spot = situation
+    for name in path.split("."):
+        if not isinstance(spot, dict) or name not in spot:
+            return False
+        spot = spot[name]
+    return True
 
 
 def starting_situation(tools: list[dict]) -> dict:

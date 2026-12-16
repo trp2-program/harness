@@ -49,6 +49,7 @@ class Failure(BaseModel):
     kind: str
     detail: str
     hint: str = ""
+    case: str = ""
 
 
 def kind_of(tool: dict) -> str:
@@ -333,4 +334,11 @@ def _hint(want: Call, kind: str, left: list[Call]) -> str:
 
 
 def _failure(check: Check, kind: str, detail: str, hint: str) -> Failure:
-    return Failure(check_id=check.id, rule_ids=check.rule_ids, kind=kind, detail=detail[:600], hint=hint)
+    return Failure(
+        check_id=check.id,
+        rule_ids=check.rule_ids,
+        kind=kind,
+        detail=detail[:600],
+        hint=hint,
+        case=check.title,
+    )

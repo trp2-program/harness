@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from harness.build.gate import Gate
 from harness.build.guard import problems_in
 from harness.verify.checks import run_checks
 from runtime.helpers import best_match, days_between, percent, share, usd
@@ -300,3 +301,35 @@ def test_a_fact_path_written_with_list_brackets_or_no_reads_prefix_is_understood
     )
     assert _path("payments_get_order.gift", situation) == "reads.payments_get_order.gift"
     assert _path("reading.claims.unused", situation) == "reading.claims.unused"
+
+
+async def test_what_most_blind_builds_do_becomes_the_check(tmp_path):
+    """The examiner's amount is wrong here; three separate builds that agree put it right."""
+    checks = check_set()
+    day30 = next(c for c in checks.checks if c.id == "day30")
+    right = [c.args["amount"] for c in day30.first if c.tool == "payments_refund"]
+    day30.first = [
+        c.model_copy(update={"args": {**c.args, "amount": 1}}) if c.tool == "payments_refund" else c
+        for c in day30.first
+    ]
+    builds = [tmp_path / f"{i}.py" for i in range(4)]
+    for i, build in enumerate(builds):
+        source = SOURCE if i else SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0")
+        build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
+    gate = Gate(None, None, checks, tmp_path / "gate")
+    await gate.convene(builds)
+
+    settled = next(c for c in gate.checks.checks if c.id == "day30")
+    assert [c.args["amount"] for c in settled.first if c.tool == "payments_refund"] == right
+    assert await gate.rank(builds[1]) < await gate.rank(builds[0])
+
+
+async def test_the_same_file_three_times_is_one_vote(tmp_path):
+    checks = check_set()
+    builds = [tmp_path / f"{i}.py" for i in range(3)]
+    for build in builds:
+        build.write_text(SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0"), encoding="utf-8")
+    gate = Gate(None, None, checks, tmp_path / "gate")
+    await gate.convene(builds)
+
+    assert not gate.agreed

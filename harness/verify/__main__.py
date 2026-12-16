@@ -25,12 +25,11 @@ async def main(module_path: str, checks_path: str) -> dict:
     failures = await run_checks(module, checks)
     did = {}
     for check in checks.checks:
-        if any(f.check_id == check.id for f in failures):
-            try:
-                seen = await outcome(module, checks, check)
-                did[check.id] = {k: [c.model_dump() for c in seen[k]] for k in ("first", "after")}
-            except Exception:  # noqa: BLE001 - already reported as a crash
-                continue
+        try:
+            seen = await outcome(module, checks, check)
+            did[check.id] = {k: [c.model_dump() for c in seen[k]] for k in ("first", "after")}
+        except Exception:  # noqa: BLE001 - already reported as a crash
+            continue
     return {"broken": None, "failures": [f.model_dump() for f in failures], "did": did}
 
 
