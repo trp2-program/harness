@@ -15,6 +15,10 @@ class Settings:
     models: list[str] = field(default_factory=routed_models)
     relay_key: str = ""
     work_on_orders: bool = False
+    git_remote: str = ""
+    github_org: str = ""
+    github_app_id: str = ""
+    github_key_path: str = ""
     simhours_url: str = "https://simhours.10academy.org"
 
     @classmethod
@@ -24,6 +28,10 @@ class Settings:
             state_dir=Path(os.environ.get("HARNESS_STATE_DIR", "./state")),
             workdir=Path(os.environ.get("HARNESS_WORKDIR", "./work")),
             work_on_orders=True,
+            git_remote=os.environ.get("SIMHOURS_GIT_REMOTE", ""),
+            github_org=os.environ.get("GITHUB_ORG", ""),
+            github_app_id=os.environ.get("GITHUB_APP_ID", ""),
+            github_key_path=os.environ.get("GITHUB_APP_PRIVATE_KEY_PATH", ""),
             relay_key=os.environ.get("SIMHOURS_RELAY_KEY", ""),
             simhours_url=os.environ.get("SIMHOURS_URL", cls.simhours_url),
             repo_url=os.environ.get("HARNESS_REPO_URL", cls.repo_url),

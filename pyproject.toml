@@ -10,6 +10,7 @@ dependencies = [
     "httpx",
     "mcp",
     "openai",
+    "pyjwt[crypto]>=2.15.1",
     "pyyaml",
     "starlette",
     "tzdata>=2026.6",
