@@ -201,3 +201,18 @@ async def test_a_short_outage_is_retried_by_the_runtime_not_blamed_on_the_module
     checks.checks = [outage]
 
     assert await run_checks(halden_v1, checks) == []
+
+
+async def test_an_action_the_service_refuses_is_handed_to_a_person_not_crashed(tmp_path):
+    from harness.verify.checks import Bench, Change, situation_for
+
+    checks = check_set()
+    day30 = next(c for c in checks.checks if c.id == "day30")
+    refused = [*day30.changes, Change(path="refuse.payments_refund", value="already_refunded")]
+    bench = Bench(halden_v1, checks, situation_for(checks.situation, refused), tmp_path)
+
+    answer = await bench.deliver()
+
+    assert answer["status"] == "handled"
+    statuses = [c.args["status"] for c in bench.world.effects if c.tool == "helpdesk_set_status"]
+    assert statuses[-1] == "with_person"

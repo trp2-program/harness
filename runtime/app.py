@@ -9,6 +9,7 @@ from starlette.routing import Route
 from runtime.contract import Action, Decision, Reading
 from runtime.executor import Services
 from runtime.state import RuntimeState
+from runtime.world import WorldError
 
 
 class Runtime:
@@ -67,7 +68,8 @@ class Runtime:
             if on_error is None:
                 return "rejected", f"could not handle: {e}"
             decision = on_error(event, str(e))
-        await self.services.run(decision.actions)
+        if not await self._run_or_hand_off(event, decision.actions):
+            return "handled", "a service refused an action; handed to a person"
         if decision.approval:
             result = await self.services.act(decision.approval.request)
             self.state.save_pending(
@@ -101,6 +103,18 @@ class Runtime:
             self.state.save_reading(text_hash, reading.model_dump())
         return reading
 
+    async def _run_or_hand_off(self, event: dict, actions: list[Action]) -> bool:
+        """Run the actions; a refusal nobody planned for goes to the module's hand-off, never a crash."""
+        try:
+            await self.services.run(actions)
+            return True
+        except WorldError as e:
+            on_error = getattr(self.module, "on_error", None)
+            if on_error is None:
+                raise
+            await self.services.run(on_error(event, f"a service refused an action: {e}").actions)
+            return False
+
     async def _approval(self, payload: dict) -> tuple[str, str]:
         approval_id = payload["approval_id"]
         event_id = f"approval.decided:{approval_id}"  # one decision per approval, however often it is sent
@@ -115,8 +129,11 @@ class Runtime:
                 payload.get("decision", "approved" if payload.get("approved") else "rejected") == "approved"
             )
             actions = [Action.model_validate(a) for a in pending[0 if approved else 1]]
-            await self.services.run(actions)
+            ticket = {"kind": "approval.decided", "payload": {**payload, "ticket_id": payload.get("subject")}}
+            done_all = await self._run_or_hand_off(ticket, actions)
             summary = f"approval {approval_id} {'approved' if approved else 'rejected'}; done"
+            if not done_all:
+                summary += "; a service refused an action, handed to a person"
             self.state.save_event(event_id, {"summary": summary})
             return "handled", summary
 
