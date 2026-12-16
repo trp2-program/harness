@@ -33,11 +33,12 @@ from tests.fixtures.halden_checks import tools
 
 def pool_of(spec: str, timeout_s: float = 240) -> ModelPool:
     target = parse_target(spec)
+    planner = parse_target(os.environ.get("PLANNER", spec))
     key = os.environ[ENV_KEYS[target.provider]].split(",")[0].strip()
     return ModelPool(
         {target.provider: OpenAICompatible(target.provider)},
         [Scope(target.provider, key)],
-        {"plan": [target], "implement": [target]},
+        {"plan": [planner], "implement": [target]},
         patience_s={"plan": 60, "implement": 60},
         timeout_s={"plan": timeout_s, "implement": timeout_s},
     )
@@ -79,7 +80,7 @@ async def score_module(path: Path) -> tuple[int, list[str]]:
 
 async def try_one(spec: str, mold: Mold, out: Path) -> None:
     started, models = time.time(), pool_of(spec)
-    path = out / (spec.split("/")[-1].replace(":", "_").replace("@", "_") + ".py")
+    path = out / (spec.split("/")[-1].replace(":", "_").replace("@", "_") + f"_{os.getpid()}_{id(models)}.py")
     try:
         plan = await write_plan(models, mold, service_tools(tools())) if PLAN else ""
         path.with_suffix(".plan.md").write_text(plan, encoding="utf-8")
