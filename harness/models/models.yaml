@@ -30,4 +30,4 @@ timeout_s: {plan: 300, implement: 420, examine: 120, examine_change: 60, referee
 prices:
   openrouter/deepseek/deepseek-v4.1-flash: {input: 0.05, output: 0.48}
 # hard cap for the whole project; a call that could pass it is refused (D50)
-cap_usd: 3.0
+cap_usd: 4.0
