@@ -41,14 +41,23 @@ TOPICS = [
     ),
     Topic(
         "incomplete or damaged",
-        "When something comes back incomplete, with missing parts, or as one part of a kit or bundle, how is "
-        "the amount worked out?",
+        "When something comes back incomplete, with missing parts, how is the amount worked out?",
+        ("support", "service", "operations", "lead"),
+    ),
+    Topic(
+        "kits",
+        "When only one part of a kit or bundle comes back, how is that part's refund worked out?",
         ("support", "service", "operations", "lead"),
     ),
     Topic(
         "faults",
         "When an item is defective, damaged, wrong or our own error, what do we offer first, for how long, "
         "and what if that is not available?",
+        ("support", "service", "operations", "lead"),
+    ),
+    Topic(
+        "replacements",
+        "When we send a replacement or an exchange, is any money, such as the original shipping, also paid back?",
         ("support", "service", "operations", "lead"),
     ),
     Topic(
@@ -75,6 +84,11 @@ TOPICS = [
         ("finance", "account", "billing", "payment"),
     ),
     Topic(
+        "payment method",
+        "To which payment method does a refund go back?",
+        ("finance", "account", "billing", "payment"),
+    ),
+    Topic(
         "repeats",
         "What must happen when something was already refunded, credited or done before, or is asked for twice?",
         ("finance", "account", "billing", "support"),
@@ -92,8 +106,22 @@ TOPICS = [
     ),
     Topic(
         "systems",
-        "Which systems and services does it use, which errors do they return, when should we retry, and how do "
-        "approval decisions arrive?",
+        "Which systems and services does it use, which errors do they return, and when should we retry?",
+        ("it", "engineer", "technical", "systems", "developer"),
+    ),
+    Topic(
+        "approval requests",
+        "Where do approval requests go?",
+        ("it", "engineer", "technical", "systems", "developer"),
+    ),
+    Topic(
+        "approval decisions",
+        "How do approval decisions arrive, and can the same one arrive twice?",
+        ("it", "engineer", "technical", "systems", "developer"),
+    ),
+    Topic(
+        "safe repeats",
+        "Do money calls need an idempotency key so that a retry never pays twice?",
         ("it", "engineer", "technical", "systems", "developer"),
     ),
     Topic(

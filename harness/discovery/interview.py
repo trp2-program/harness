@@ -69,7 +69,7 @@ class Interview:
         world: WorldClient,
         models,
         log_path: Path,
-        limit: int = 45,
+        limit: int = 55,
         parallel: int = 4,
         brief: str = "",
         client_name: str = "",
