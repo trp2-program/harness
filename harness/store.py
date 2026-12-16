@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS releases (
     PRIMARY KEY (product_id, version)
 );
 CREATE TABLE IF NOT EXISTS deliveries (
-    request_id TEXT PRIMARY KEY,
+    request_id TEXT NOT NULL,
     product_id TEXT NOT NULL,
     kind TEXT NOT NULL,
     virtual_now TEXT,
@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
     served_by_version TEXT,
     summary TEXT,
     received_at REAL NOT NULL,
-    answered_at REAL NOT NULL
+    answered_at REAL NOT NULL,
+    PRIMARY KEY (product_id, request_id)
 );
 """
 
@@ -68,8 +69,20 @@ class Store:
         self._db = sqlite3.connect(state_dir / "harness.db", check_same_thread=False, isolation_level=None)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.executescript(SCHEMA)
+        self._rekey_deliveries()
         self._lock = threading.Lock()
+
+    def _rekey_deliveries(self) -> None:
+        """Older databases knew a delivery by its request_id alone, which every Sim Hours run uses again."""
+        keys = [r["name"] for r in self._db.execute("PRAGMA table_info(deliveries)") if r["pk"]]
+        old = keys == ["request_id"]
+        if old:
+            self._db.execute("ALTER TABLE deliveries RENAME TO deliveries_old")
+        self._db.executescript(SCHEMA)
+        if old:
+            cols = ", ".join(_DELIVERY_COLUMNS)
+            self._db.execute(f"INSERT INTO deliveries ({cols}) SELECT {cols} FROM deliveries_old")
+            self._db.execute("DROP TABLE deliveries_old")
 
     def add_order(self, order: dict) -> tuple[dict, bool]:
         """Insert the order unless its id exists; returns (stored order, created)."""
@@ -122,7 +135,7 @@ class Store:
         return [_decode(r) for r in rows]
 
     def add_delivery(self, delivery: dict) -> dict:
-        """Store the first answer for a request_id; a repeat returns that first answer."""
+        """Store the first answer for a product's request_id; a repeat returns that first answer."""
         with self._lock:
             cols = ", ".join(_DELIVERY_COLUMNS)
             marks = ", ".join(f":{c}" for c in _DELIVERY_COLUMNS)
@@ -130,10 +143,12 @@ class Store:
                 f"INSERT OR IGNORE INTO deliveries ({cols}) VALUES ({marks})",
                 _encode(delivery),
             )
-        return self.get_delivery(delivery["request_id"])
+        return self.get_delivery(delivery["product_id"], delivery["request_id"])
 
-    def get_delivery(self, request_id: str) -> dict | None:
-        row = self._db.execute("SELECT * FROM deliveries WHERE request_id = ?", (request_id,)).fetchone()
+    def get_delivery(self, product_id: str, request_id: str) -> dict | None:
+        row = self._db.execute(
+            "SELECT * FROM deliveries WHERE product_id = ? AND request_id = ?", (product_id, request_id)
+        ).fetchone()
         return _decode(row)
 
 

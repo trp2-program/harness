@@ -128,3 +128,43 @@ async def test_a_switch_under_load_drops_nothing_and_moves_money_once(tmp_path, 
     for t in ("T-1", "T-9", "T-11"):
         assert score_ticket(live, t, halden.EXPECTED[t]) == []
     assert old.process.poll() is not None
+
+
+async def test_the_same_request_id_in_another_run_is_new_work(tmp_path):
+    """Sim Hours uses the same ticket ids in every run; a repeat inside one run still changes nothing."""
+    traffic = Traffic(Store(tmp_path))
+    served = []
+
+    def handler(version):
+        async def serve(event):
+            served.append((event["product_id"], event["request_id"]))
+            return {"status": "handled", "served_by_version": version, "summary": version}
+
+        return serve
+
+    traffic.go_live("run-1-product", handler("1.0.0"))
+    traffic.go_live("run-2-product", handler("2.0.0"))
+    for product in ("run-1-product", "run-2-product", "run-2-product"):
+        answer = await traffic.deliver(product, "TK-101", "ticket.created", "", {"ticket_id": "TK-101"})
+
+    assert answer["served_by_version"] == "2.0.0"
+    assert answer["request_id"] == "TK-101"
+    assert served == [("run-1-product", "TK-101"), ("run-2-product", "TK-101")]
+
+
+async def test_deliveries_stored_before_the_key_change_are_kept(tmp_path):
+    import sqlite3
+
+    columns = "kind, virtual_now, payload, status, served_by_version, summary, received_at, answered_at"
+    with sqlite3.connect(tmp_path / "harness.db") as db:
+        db.execute(
+            f"CREATE TABLE deliveries (request_id TEXT PRIMARY KEY, product_id TEXT NOT NULL, {columns})"
+        )
+        db.execute(
+            "INSERT INTO deliveries VALUES ('TK-1', 'p', 'k', '', '{}', 'handled', '1.0.0', 's', 1, 2)"
+        )
+    db.close()
+    store = Store(tmp_path)
+
+    assert store.get_delivery("p", "TK-1")["status"] == "handled"
+    assert store.get_delivery("q", "TK-1") is None
