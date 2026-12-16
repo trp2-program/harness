@@ -4,7 +4,7 @@ routes:
   discover_small: [groq/openai/gpt-oss-120b@low, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b@low, gemini/gemini-3.8-flash@low]
   # long calls: write the whole mold from all answers
   # @low: hidden reasoning counts as output and cut these long answers off
-  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5@low]
+  discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/anthropic/claude-haiku-5.5@low, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
   # D50: Haiku 5.5 through OpenRouter builds; free models were too unreliable to build on 16 Dec
   plan: [openrouter/anthropic/claude-haiku-5.5@low, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
   implement: [openrouter/anthropic/claude-haiku-5.5@none, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
