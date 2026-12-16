@@ -7,6 +7,9 @@ from pathlib import Path
 from harness.discovery.interview import Interview
 from harness.discovery.mold import write_mold
 from harness.records.ledger import Ledger
+from harness.repos.git import GitError
+from harness.repos.homes import HomeError
+from harness.repos.product import ProductRepo
 from harness.store import Store
 from runtime.world import WorldClient
 
@@ -18,12 +21,14 @@ def connect_factory(world: dict) -> WorldClient:
 
 
 class Pipeline:
-    def __init__(self, store: Store, models, ledger: Ledger, workdir: Path, connect=connect_factory):
+    def __init__(self, store: Store, models, ledger: Ledger, workdir: Path, home, connect=connect_factory):
         self.store = store
         self.models = models
         self.ledger = ledger
         self.workdir = workdir
+        self.home = home
         self.connect = connect
+        self.retry_wait_s = 3.0
         self._running: set[asyncio.Task] = set()
 
     def start(self, order: dict) -> None:
@@ -57,12 +62,12 @@ class Pipeline:
 
     async def _specify(self, order: dict):
         product_id, run_id = order["product_id"], order["run_id"]
-        product = self.workdir / product_id
+        self._show(order, state="discovering", stage="discover")
+        repo, issue = await self._open_repo(order)
         world = self.connect(order["world"])
 
-        self._show(order, state="discovering", stage="discover")
         with self.ledger.stage(product_id, "discover", run_id, self.models) as stage:
-            record = product / "conversations" / f"{order['order_id']}.jsonl"
+            record = repo.path / "conversations" / f"{order['order_id']}.jsonl"
             talk = await Interview(world, stage.models, record).run()
         talk.client_name = talk.client_name or order["client_name"] or ""
         talk.brief = talk.brief or order["request_text"] or ""
@@ -70,8 +75,24 @@ class Pipeline:
         self._show(order, stage="mold")
         with self.ledger.stage(product_id, "mold", run_id, self.models) as stage:
             mold = await write_mold(stage.models, talk, product_id)
-            mold.save(product / "mold" / "mold.yaml")
+            mold.save(repo.path / "mold" / "mold.yaml")
+            stage.commit = await repo.commit("Add the spec from the client interviews", issue, run_id)
         return mold
+
+    async def _open_repo(self, order: dict) -> tuple[ProductRepo, int]:
+        """The product's repo and the issue this order is worked on under."""
+        client, request = order["client_name"] or "the client", order["request_text"] or ""
+        for attempt in range(4):
+            try:
+                path = self.workdir / order["product_id"]
+                repo = await ProductRepo.open(self.home, order["product_id"], path, f"Built for {client}")
+                body = f"Order `{order['order_id']}`, run `{order['run_id']}`.\n\n{request}"
+                return repo, await repo.open_issue(f"Build the first version for {client}", body)
+            except (HomeError, GitError) as e:
+                if attempt == 3:
+                    raise
+                log.warning("product repo not ready (attempt %d): %s", attempt + 1, e)
+                await asyncio.sleep(self.retry_wait_s * 2**attempt)
 
     def _show(self, order: dict, **fields) -> None:
         self.store.update_order(order["order_id"], **fields)

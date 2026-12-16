@@ -1,6 +1,8 @@
 import asyncio
 import contextlib
+import logging
 from dataclasses import dataclass
+from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from starlette.requests import Request
@@ -15,10 +17,13 @@ from harness.models.config import build_pool
 from harness.orders import Orders
 from harness.records.ledger import Ledger
 from harness.relay import RelayLoop
+from harness.repos.homes import GitHubHome, GitRemoteHome
 from harness.settings import Settings
 from harness.stages.pipeline import Pipeline
 from harness.store import Store
 from runtime.world import WorldClient
+
+log = logging.getLogger("harness")
 
 
 @dataclass
@@ -29,12 +34,22 @@ class HarnessServices:
     store: Store
 
 
+def choose_home(settings: Settings):
+    """The sandbox's git remote if given, else GitHub, else local repos for rehearsals."""
+    if settings.git_remote:
+        return GitRemoteHome(settings.git_remote)
+    if settings.github_org and settings.github_app_id and settings.github_key_path:
+        return GitHubHome(settings.github_org, settings.github_app_id, Path(settings.github_key_path))
+    log.warning("no GitHub App set: product repos stay on this machine")
+    return GitRemoteHome(str(settings.state_dir.resolve() / "remotes"))
+
+
 def build_services(settings: Settings) -> HarnessServices:
     store = Store(settings.state_dir)
     pipeline = None
     if settings.work_on_orders:
         ledger = Ledger(settings.state_dir / "ledger.jsonl")
-        pipeline = Pipeline(store, build_pool(), ledger, settings.workdir)
+        pipeline = Pipeline(store, build_pool(), ledger, settings.workdir, choose_home(settings))
     orders, traffic = Orders(store, start_pipeline=pipeline and pipeline.start), Traffic(store)
     return HarnessServices(build_server(settings, orders, traffic), orders, traffic, store)
 

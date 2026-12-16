@@ -1,5 +1,6 @@
 import asyncio
 import json
+import subprocess
 
 import httpx
 import pytest
@@ -8,6 +9,7 @@ import yaml
 from harness.models.pool import Completion
 from harness.orders import Orders
 from harness.records.ledger import Ledger
+from harness.repos.homes import GitRemoteHome, HomeError
 from harness.stages.pipeline import Pipeline
 from harness.store import Store
 from runtime.world import WorldClient
@@ -54,6 +56,7 @@ async def factory(tmp_path):
             Models(),
             Ledger(tmp_path / "ledger.jsonl"),
             tmp_path / "work",
+            GitRemoteHome(str(tmp_path / "remotes")),
             connect=lambda world: WorldClient(world["mcp_url"], world["factory_token"], client=http),
         )
         pipeline.orders = Orders(store, start_pipeline=pipeline.start)
@@ -112,3 +115,56 @@ async def test_no_token_reaches_the_records(factory):
     ]
     assert len(written) == 3
     assert not any("app-token-9f2" in text or "whsec_" in text for text in written)
+
+
+def in_remote(factory, product_id, *args):
+    remote = factory.tmp / "remotes" / f"{product_id}.git"
+    done = subprocess.run(
+        ["git", "-C", str(remote), *args], capture_output=True, encoding="utf-8", check=True
+    )
+    return done.stdout.strip()
+
+
+async def test_the_spec_is_committed_to_the_products_own_repo_under_the_orders_issue(factory):
+    stored, _ = factory.orders.submit(halden())
+    await factory.settled()
+
+    product_id, mold_row = stored["product_id"], factory.ledger.rows()[-1]
+    assert in_remote(factory, product_id, "log", "--format=%s", "main") == (
+        "Add the spec from the client interviews (#1, run r-1)"
+    )
+    assert mold_row["commit"] == in_remote(factory, product_id, "rev-parse", "main")
+    files = in_remote(factory, product_id, "ls-tree", "-r", "--name-only", "main").splitlines()
+    assert files == ["conversations/o-1.jsonl", "issues/1.md", "mold/mold.yaml"]
+
+
+async def test_a_repo_that_cannot_be_made_fails_the_order_before_any_question_is_spent(factory):
+    class NoRepos(GitRemoteHome):
+        async def create(self, name, description):
+            raise HomeError("GitHub POST /orgs/acme/repos: 403 Resource not accessible")
+
+    factory.home = NoRepos("unused")
+    factory.retry_wait_s = 0
+    factory.orders.submit(halden())
+    await factory.settled()
+
+    assert "403" in factory.store.get_order("o-1")["note"]
+    assert factory.standin.questions == []
+
+
+async def test_a_short_github_outage_does_not_fail_the_order(factory):
+    class Flaky(GitRemoteHome):
+        failures = 2
+
+        async def create(self, name, description):
+            if self.failures:
+                self.failures -= 1
+                raise HomeError("GitHub POST: 502")
+            return await super().create(name, description)
+
+    factory.home = Flaky(str(factory.tmp / "remotes"))
+    factory.retry_wait_s = 0
+    factory.orders.submit(halden())
+    await factory.settled()
+
+    assert factory.store.get_order("o-1")["state"] == "building"

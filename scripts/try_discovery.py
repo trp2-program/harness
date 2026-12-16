@@ -13,6 +13,7 @@ import httpx
 
 from harness.models.config import build_pool
 from harness.records.ledger import Ledger
+from harness.repos.homes import GitRemoteHome
 from harness.stages.pipeline import Pipeline
 from harness.store import Store
 from runtime.world import WorldClient
@@ -32,6 +33,7 @@ async def main(out: Path) -> None:
             pool,
             ledger,
             out,
+            GitRemoteHome(str(out / "remotes")),
             connect=lambda w: WorldClient(w["mcp_url"], w["factory_token"], client=http),
         )
         order, _ = store.add_order(
