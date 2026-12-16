@@ -130,7 +130,9 @@ class Pipeline:
 
         with self.ledger.stage(product_id, "discover", run_id, self.models) as stage:
             record = repo.path / "conversations" / f"{order['order_id']}.jsonl"
-            talk = await Interview(world, stage.models, record).run()
+            talk = await Interview(
+                world, stage.models, record, brief=order["request_text"], client_name=order["client_name"]
+            ).run()
         talk.client_name = talk.client_name or order["client_name"] or ""
         talk.brief = talk.brief or order["request_text"] or ""
 

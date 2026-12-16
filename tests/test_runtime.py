@@ -225,3 +225,36 @@ def test_key_parts_that_are_numbers_or_tuples_become_text():
     from runtime.contract import Action
 
     assert Action(tool="t", key=["refund", ("R13",), 9200]).key == ["refund", "R13", "9200"]
+
+
+def test_sim_hours_envelopes_are_unwrapped_and_their_errors_raised():
+    from runtime.world import WorldError, unwrap
+
+    asked = {
+        "ok": True,
+        "data": {"persona_id": "sam", "reply": "Ask me anything."},
+        "error": None,
+        "grade": None,
+    }
+    found = {
+        "ok": True,
+        "data": {"status": "ok", "replayed": False, "response": {"paid": 100}, "tool": "payments_get"},
+    }
+    refused = {
+        "ok": True,
+        "data": {"status": "error", "replayed": False, "response": {"error": "out_of_stock"}, "tool": "t"},
+    }
+    bad = {
+        "ok": False,
+        "data": None,
+        "error": {"code": "invalid_args", "message": "check arguments"},
+        "grade": None,
+    }
+
+    assert unwrap("ask_person", asked) == {"persona_id": "sam", "reply": "Ask me anything."}
+    assert unwrap("payments_get", found) == {"paid": 100}
+    assert unwrap("plain", {"paid": 1}) == {"paid": 1}
+    with pytest.raises(WorldError, match="out_of_stock"):
+        unwrap("payments_replacement", refused)
+    with pytest.raises(WorldError, match="invalid_args"):
+        unwrap("helpdesk_search", bad)

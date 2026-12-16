@@ -35,10 +35,10 @@ class WorldClient:
         if result.get("isError"):
             raise WorldError(f"{tool}: {_text(result)}")
         if "structuredContent" in result:
-            return result["structuredContent"]
+            return unwrap(tool, result["structuredContent"])
         text = _text(result)
         try:
-            return json.loads(text)
+            return unwrap(tool, json.loads(text))
         except json.JSONDecodeError:
             return {"text": text}
 
@@ -102,3 +102,18 @@ def _parse(response: httpx.Response) -> dict:
 
 def _text(result: dict) -> str:
     return "".join(c.get("text", "") for c in result.get("content", []) if c.get("type") == "text")
+
+
+def unwrap(tool: str, body):
+    """Sim Hours answers {ok, data, error, grade}; a service's data is {status, response}. Returns the response."""
+    if isinstance(body, dict) and {"ok", "data"} <= body.keys():
+        if not body["ok"]:
+            error = body.get("error") or {}
+            raise WorldError(f"{error.get('code', 'error')}: {tool}: {error.get('message', '')}")
+        body = body["data"]
+    if isinstance(body, dict) and {"status", "response", "tool"} <= body.keys():
+        if body["status"] == "error":
+            response = body.get("response") or {}
+            raise WorldError(f"{response.get('error', 'error')}: {tool}")
+        body = body["response"]
+    return body

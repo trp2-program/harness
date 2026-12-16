@@ -64,8 +64,19 @@ class Conversation:
 
 
 class Interview:
-    def __init__(self, world: WorldClient, models, log_path: Path, limit: int = 45, parallel: int = 4):
+    def __init__(
+        self,
+        world: WorldClient,
+        models,
+        log_path: Path,
+        limit: int = 45,
+        parallel: int = 4,
+        brief: str = "",
+        client_name: str = "",
+    ):
         self.world = world
+        self.brief = brief
+        self.client_name = client_name
         self.models = models
         self.log_path = log_path
         self.limit = limit
@@ -75,10 +86,12 @@ class Interview:
 
     async def run(self) -> Conversation:
         view = await self.world.call("view")
-        people = [
-            {**p, "role": p.get("role", ""), "name": p.get("display_name", p["id"])} for p in view["people"]
-        ]
-        self.talk = Conversation(view.get("client_name", ""), _text(view.get("brief")), people)
+        found = view.get("people") or view.get("personas") or []
+        people = [{**p, "role": p.get("role", ""), "name": p.get("display_name", p["id"])} for p in found]
+        scenario = view.get("scenario") or {}
+        brief = _text(view.get("brief")) or self.brief or _text(scenario.get("instruction_md"))
+        name = view.get("client_name") or self.client_name or scenario.get("title", "")
+        self.talk = Conversation(name, brief, people)
         self._resume()
         await self._read_policies()
         await asyncio.gather(*(self._ask(p, BROAD, "broad") for p in people))
@@ -163,7 +176,7 @@ class Interview:
             else:
                 del self._answers[key]
                 return ""
-        answer = _text(reply.get("answer"))
+        answer = _text(reply.get("answer") or reply.get("reply"))
         self._answers[key] = answer
         self._keep(
             kind="person",
