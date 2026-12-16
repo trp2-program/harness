@@ -90,17 +90,22 @@ class Gate:
     async def _settle(self, failures: list[Failure], did: dict) -> list[dict]:
         """A check blocks a release only when a second model, asked blind, agrees with it."""
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        argued = {f.check_id for f in failures if f.kind in ARGUABLE}
+        asked = [c for c in self.checks.checks if c.id in argued and c.id not in self.opinions]
+
+        async def ask(check):
+            try:
+                return await second_opinion(self.models, self.mold, self.checks, check)
+            except Exception as e:  # noqa: BLE001 - with no second opinion the check stands
+                log.warning("no second opinion on %s: %s", check.id, e)
+                return check
+
+        for check, opinion in zip(asked, await asyncio.gather(*(ask(c) for c in asked)), strict=True):
+            self.opinions[check.id] = opinion
         disputed = []
         for check in self.checks.checks:
-            argued = [f for f in failures if f.check_id == check.id and f.kind in ARGUABLE]
-            if not argued:
+            if check.id not in argued:
                 continue
-            if check.id not in self.opinions:
-                try:
-                    self.opinions[check.id] = await second_opinion(self.models, self.mold, self.checks, check)
-                except Exception as e:  # noqa: BLE001 - with no second opinion the check stands
-                    log.warning("no second opinion on %s: %s", check.id, e)
-                    self.opinions[check.id] = check
             opinion = self.opinions[check.id]
             if not compare(check, opinion.first, opinion.after_approval, kinds):
                 continue
