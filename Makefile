@@ -20,7 +20,10 @@ up: image
 	docker run -d --name harness --env-file .env -e HARNESS_STATE_DIR=/data/state -e HARNESS_WORKDIR=/data/work \
 		-v "$(CURDIR)/state/docker:/data" -p 8080:8080 harness:dev
 
+rehearse:
+	uv run --env-file .env python scripts/rehearse.py
+
 tunnel:
 	uv run python scripts/tunnel.py 8080
 
-.PHONY: test lint fmt run image up tunnel
+.PHONY: test lint fmt run image up tunnel rehearse

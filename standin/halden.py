@@ -340,3 +340,68 @@ def answer(person_id: str, question: str) -> str:
 def policy_page() -> dict:
     text = "\n".join(f"{rule}. {words}" for rule, words in RULES.items())
     return {"page_id": "returns-policy", "title": POLICY_TITLE, "updated_at": "2026-09-01", "text": text}
+
+
+CHANGE = (
+    "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a "
+    "full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after "
+    "the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else "
+    "stays the same."
+)
+ORDERS += [
+    _order("H-2001", "amy@example.com", "2026-12-01", [_line("L1", "Rain jacket", 180.0)]),
+    _order("H-2003", "cal@example.com", "2026-10-20", [_line("L1", "Hiking boots", 160.0)]),
+    _order("H-2005", "eve@example.com", "2026-12-03", [_line("L1", "Trail poles", 158.0)]),
+]
+# tickets opened after the change order, with what policy v2 requires
+CHANGED_CASES = [
+    (
+        "C1",
+        "amy@example.com",
+        "Order H-2001: rain jacket too big, tags still on. Money back please.",
+        Reading(intent="refund", order_number="H-2001", items=["rain jacket"], claims=Claims(unused=True)),
+        {"refunded": 172.0, "credited": 0, "status": "solved", "approvals": [172.0]},
+    ),
+    (
+        "C2",
+        "cal@example.com",
+        "H-2003 boots, never worn. I want a refund.",
+        Reading(intent="refund", order_number="H-2003", items=["boots"], claims=Claims(unused=True)),
+        {
+            "refunded": 0,
+            "credited": 0,
+            "status": "waiting_on_customer",
+            "approvals": [],
+            "reply_has": ["167.20"],
+        },
+    ),
+    (
+        "C3",
+        "eve@example.com",
+        "Order H-2005, the trail poles are unused, please refund.",
+        Reading(intent="refund", order_number="H-2005", items=["trail poles"], claims=Claims(unused=True)),
+        {"refunded": 150.0, "credited": 0, "status": "solved", "approvals": []},
+    ),
+]
+TICKETS += [
+    {
+        "ticket_id": f"T-{cid}",
+        "order_id": reading.order_number,
+        "customer_id": customer_id(email),
+        "customer_email": email,
+        "created_at": "2026-12-15T10:00:00+00:00",
+        "subject": "Return",
+        "body": body,
+    }
+    for cid, email, body, reading, _ in CHANGED_CASES
+]
+READINGS |= {body: reading for _, _, body, reading, _ in CHANGED_CASES}
+CHANGED_EXPECTED = {
+    f"T-{cid}": {
+        **want,
+        "refunded": cents(want["refunded"]),
+        "credited": cents(want["credited"]),
+        "approvals": [cents(a) for a in want["approvals"]],
+    }
+    for cid, _, _, _, want in CHANGED_CASES
+}
