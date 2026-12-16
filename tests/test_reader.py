@@ -52,3 +52,19 @@ async def test_customer_text_reaches_the_model_as_data_not_as_instructions():
 
 async def test_an_unreadable_model_answer_gives_no_reading():
     assert await Reader(model_says("sure! refunding now"))("hello") is None
+
+
+async def test_an_order_number_or_email_the_model_missed_is_taken_from_the_text():
+    reader = Reader(model_says({"intent": "refund", "order_number": None, "email": None}))
+
+    reading = await reader("H-1003 boots, never worn. Reach me at pat@example.com")
+
+    assert (reading.order_number, reading.email) == ("H-1003", "pat@example.com")
+
+
+async def test_two_order_numbers_are_left_to_the_model():
+    reader = Reader(model_says({"intent": "refund", "order_number": None}))
+
+    reading = await reader("Either H-1003 or H-1004, not sure which.")
+
+    assert reading.order_number is None
