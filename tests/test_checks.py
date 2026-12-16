@@ -166,3 +166,22 @@ async def test_a_module_that_never_reads_the_message_is_caught():
     )
 
     assert "unread" in {f.kind for f in found}
+
+
+async def test_a_wrong_amount_hint_points_at_the_specs_fee_rules_but_not_the_amount():
+    from harness.build.gate import Verdict
+    from harness.discovery.mold import Mold, Rule
+
+    rules = [
+        Rule(id="R1", text="Full refund within 30 days."),
+        Rule(id="R5", text="An $8 label fee is deducted."),
+    ]
+    fee = {"rule_id": "R5", "kind": "fee", "value": 8, "unit": "usd", "step": 1}
+    mold = Mold(product_id="p", version="1", client_name="c", brief="b", rules=rules, money=[fee])
+    found = await failures_with("LABEL_FEE = 800", "LABEL_FEE = 0")
+    day30 = [f.model_copy(update={"rule_ids": ["R1"]}) for f in found if f.check_id == "day30"]
+
+    hints = Verdict(passed=False, checks=1, failures=day30).hints(mold)
+
+    assert any("R5: An $8 label fee is deducted." in h for h in hints)
+    assert not any("172" in h or "9200" in h for h in hints)

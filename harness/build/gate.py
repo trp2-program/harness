@@ -30,10 +30,17 @@ class Verdict(BaseModel):
 
     def hints(self, mold: Mold) -> list[str]:
         texts = {r.id: r.text for r in mold.rules}
+        amounts = sorted({m["rule_id"] for m in mold.money if m.get("kind") != "window"})
         said = {}
         for f in self.failures:
             about = "; ".join(f"{r}: {texts.get(r, '')}" for r in f.rule_ids)
-            said[f"{f.hint} (in a case about {about})"] = None
+            hint = f"{f.hint} (in a case about {about})"
+            if f.kind == "money" and (more := [r for r in amounts if r not in f.rule_ids]):
+                # a wrong amount is often a fee or deduction from another rule
+                hint += "; check every amount rule that applies: " + "; ".join(
+                    f"{r}: {texts[r]}" for r in more if r in texts
+                )
+            said[hint] = None
         return list(said)[:12]
 
 
