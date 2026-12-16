@@ -98,7 +98,7 @@ class FakeWorld:
         self._validate(tool, args)
         refusal = self.situation.get("refuse", {}).get(tool)
         code = str(refusal.get("code", "") if isinstance(refusal, dict) else refusal or "")
-        if code.startswith("5"):
+        if code.startswith("5") or "unavailable" in code:
             # an outage passes: it fails once, and the runtime's retry gets through
             if tool not in self._outages:
                 self._outages.add(tool)

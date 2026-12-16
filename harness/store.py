@@ -89,9 +89,7 @@ class Store:
         return _decode(row)
 
     def unreleased_orders(self) -> list[dict]:
-        rows = self._db.execute(
-            "SELECT * FROM orders WHERE kind = 'new_product' AND state != 'live' ORDER BY created_at"
-        ).fetchall()
+        rows = self._db.execute("SELECT * FROM orders WHERE state != 'live' ORDER BY created_at").fetchall()
         return [_decode(r) for r in rows]
 
     def product_of_run(self, run_id: str | None) -> str | None:

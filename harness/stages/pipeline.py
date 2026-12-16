@@ -110,12 +110,18 @@ class Pipeline:
             f"Change order {order['order_id']}", f"Run `{run_id}`.\n\n{order['request_text'] or ''}"
         )
         mold = Mold.model_validate(yaml.safe_load((repo.path / "mold" / "mold.yaml").read_text("utf-8")))
-        with self.ledger.stage(product_id, "mold", run_id, self.models) as stage:
-            mold = await amend_mold(
-                stage.models, mold, order["order_id"], order["request_text"] or "", next_version(live.version)
-            )
-            mold.save(repo.path / "mold" / "mold.yaml")
-            stage.commit = await repo.commit("Update the spec for the change order", issue, run_id)
+        # a change taken up again after a restart has its spec already; amending twice would stack the change
+        if mold.version != next_version(live.version):
+            with self.ledger.stage(product_id, "mold", run_id, self.models) as stage:
+                mold = await amend_mold(
+                    stage.models,
+                    mold,
+                    order["order_id"],
+                    order["request_text"] or "",
+                    next_version(live.version),
+                )
+                mold.save(repo.path / "mold" / "mold.yaml")
+                stage.commit = await repo.commit("Update the spec for the change order", issue, run_id)
         previous = (repo.path / "app" / "module.py").read_text(encoding="utf-8")
         change = f"The client changed the rules: {order['request_text']}. The rules above are the new ones."
         sha = await self._build(
@@ -299,11 +305,13 @@ class Pipeline:
         self._resume(released=set(latest))
 
     def _resume(self, released: set[str]) -> None:
-        """Take up first builds that a failure or a stop left unfinished, while their world is still open."""
+        """Take up orders that a failure or a stop left unfinished, while their world is still open."""
         now = datetime.now(UTC).isoformat()
         for order in self.store.unreleased_orders():
             expires = order["world"].get("expires_at") or ""
-            if order["product_id"] not in released and expires > now:
+            product = order["product_id"]
+            ready = product in self._live if order["kind"] == "change" else product not in released
+            if ready and expires > now:
                 log.info("taking up order %s again", order["order_id"])
                 self.start(order)
 
