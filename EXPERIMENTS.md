@@ -36,3 +36,21 @@ Two more runs on the morning of 16 Dec, now committing to a product repo: 179 s 
 | Haiku 5.5, thinking off | 6/11, 34 s, $0.003 |
 
 Kept: Haiku with thinking off writes code; Haiku at low thinking writes the plan (76-88 s, under $0.01, needs a 24K budget). Thinking off on every Haiku fallback too: at low it cut off spec writing at 4K and spec updates at 3K. A whole build (spec, plan, checks, one gate round) cost about $0.03 in Haiku. The checks still take 10 minutes because Groq allows 8K tokens a minute, and waiting out limits made the referee take 9 minutes a round, so the referee no longer waits.
+
+## E4: Raising DeepSeek's build quality (16 Dec 2026)
+
+Full rehearsals (`make rehearse`), scored on the stand-in's 11 cases for policy v1 and 3 cases after the change order, live readings.
+
+| Rehearsal | Change | Policy v1 | After change |
+|---|---|---|---|
+| r13 | DeepSeek builds, one candidate a round | 2/11 | 2/3 |
+| r14 | three candidates a round, the fewest failing checks kept; reader prompt defines each claim | 2/11 | change failed the gate |
+| r15 | an error the runtime caught is a failure with its message; loose check values read | 6/11 | 2/3 |
+| r16 | fact paths with list brackets; key parts taken as text; instruction-like text always noted | 6/11 | see STATUS |
+
+Findings:
+- The reader misread 6 of 14 Halden messages (missed order numbers, missed "unused"); with each claim defined and a plain order number or email taken from the text, 3 of 14.
+- Six DeepSeek builds from one spec scored 2 to 5 of 11 with perfect readings. Fewer failing checks went with a better score (35 failures: 6/11, 53: 2/11), so the gate's own checks pick among candidates.
+- The jump from 2 to 6 came from feedback: the runtime turned every module crash into a hand-off, so the checks saw only "wrong status" and the builder never saw the error. All three candidates repeated the same crash for six rounds.
+- Past that, rounds stall: candidates fail the same checks round after round. The rest (offer credit before giving it, replacement first, kit pro-rating) is builder reasoning; Haiku also reached 6/11 in E3.
+
