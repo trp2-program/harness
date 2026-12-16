@@ -181,7 +181,8 @@ async def run_checks(module, checks: CheckSet) -> list[Failure]:
         try:
             found += await _run(module, checks, check)
         except Exception as e:  # noqa: BLE001 - a module that breaks a check fails it
-            found.append(_failure(check, "crash", f"{type(e).__name__}: {e}", "the module raised an error"))
+            error = f"{type(e).__name__}: {e}"
+            found.append(_failure(check, "crash", error, f"the module raised an error: {error[:200]}"))
     return found
 
 
