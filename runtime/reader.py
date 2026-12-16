@@ -24,7 +24,7 @@ SYSTEM = (
     "hurt, burned, or a fire, leak or other danger), legal_threat (lawyer, court, legal action), "
     "is_gift_recipient (they received it as a gift)."
 )
-ORDER_PATTERN = re.compile(r"\b[A-Z]{1,4}-\d{3,8}\b")
+ORDER_PATTERN = re.compile(r"\b[A-Z]{1,4}-\d{1,8}\b")
 EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 
 # phrases that address the software rather than the support team
