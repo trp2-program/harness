@@ -28,6 +28,6 @@ patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine:
 timeout_s: {plan: 300, implement: 420, examine: 120, examine_change: 60, referee: 90, read: 20}
 # US dollars per million tokens (OpenRouter list price, 16 Dec 2026)
 prices:
-  openrouter/deepseek/deepseek-v4.1-flash: {input: 0.05, output: 0.48}
+  openrouter/deepseek/deepseek-v4.1-flash: {input: 0.10, output: 0.60}
 # hard cap for the whole project; a call that could pass it is refused (D50)
 cap_usd: 4.0

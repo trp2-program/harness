@@ -43,6 +43,7 @@ class Completion:
     provider: str = ""
     scope: str = ""
     cost_usd: float = 0.0
+    charged_usd: float | None = None
 
 
 @dataclass(frozen=True)
@@ -149,7 +150,9 @@ class ModelPool:
                 log.warning("%s skipped %s: %s", role, target.model, e)
                 continue
             out.provider, out.scope = target.provider, scope.name
-            out.cost_usd = self._cost(target, out.input_tokens, out.output_tokens)
+            # the provider's own charge when it reports one; a list price can be 5x too low
+            listed = self._cost(target, out.input_tokens, out.output_tokens)
+            out.cost_usd = listed if out.charged_usd is None else float(out.charged_usd)
             self.spent_usd += out.cost_usd
             return out
         raise NoCapacity(f"no model available for role {role} (last tried {last})")

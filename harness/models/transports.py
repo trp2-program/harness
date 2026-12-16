@@ -44,7 +44,11 @@ class OpenAICompatible:
     async def complete(
         self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
     ) -> Completion:
-        extra = {"provider": {"sort": "throughput"}} if "openrouter" in self.base_url else {}
+        extra = {}
+        if "openrouter" in self.base_url:
+            # the fastest provider under a price ceiling; without one, the fastest charged 5x the cheapest
+            extra["provider"] = {"sort": "throughput", "max_price": {"prompt": 0.1, "completion": 0.6}}
+            extra["usage"] = {"include": True}
         if effort == "none":
             extra["reasoning"] = {"enabled": False}
         kwargs = {"reasoning_effort": effort} if effort and effort != "none" else {}
@@ -79,6 +83,7 @@ class OpenAICompatible:
             model=model,
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,
+            charged_usd=(getattr(usage, "model_extra", None) or {}).get("cost") if usage else None,
         )
 
 

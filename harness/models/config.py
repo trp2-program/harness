@@ -1,12 +1,16 @@
+import logging
 import os
 from pathlib import Path
 
+import httpx
 import yaml
 
 from harness.models.pool import ModelPool, Scope, Target
 from harness.models.transports import Anthropic, OpenAICompatible
 
 DEFAULT_CONFIG = Path(__file__).with_name("models.yaml")
+log = logging.getLogger("harness.models")
+
 ENV_KEYS = {
     "gemini": "GEMINI_API_KEYS",
     "groq": "GROQ_API_KEY",
@@ -56,3 +60,21 @@ def build_pool(env=os.environ, path: Path = DEFAULT_CONFIG, spent_usd: float = 0
 def routed_models(path: Path = DEFAULT_CONFIG) -> list[str]:
     routes = yaml.safe_load(path.read_text())["routes"]
     return sorted({parse_target(spec).model for specs in routes.values() for spec in specs})
+
+
+def openrouter_spent(env=os.environ) -> float:
+    """What this OpenRouter key has really spent, so the cap counts earlier runs too."""
+    key = env.get(ENV_KEYS["openrouter"], "").split(",")[0].strip()
+    if not key:
+        return 0.0
+    try:
+        r = httpx.get(
+            "https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {key}"}, timeout=10
+        )
+        r.raise_for_status()
+        spent = float(r.json()["data"].get("usage") or 0)
+    except (httpx.HTTPError, KeyError, ValueError) as e:
+        log.warning("OpenRouter spend not read, the cap counts from zero: %s", type(e).__name__)
+        return 0.0
+    log.info("OpenRouter has charged $%.2f so far", spent)
+    return spent

@@ -353,3 +353,23 @@ async def test_a_model_that_refuses_is_not_asked_again_for_hours():
 
     assert strict.calls == [("k1", "m1")]
     assert len(other.calls) == 2
+
+
+async def test_the_providers_own_charge_counts_toward_the_cap_not_the_list_price():
+    class Charging(FakeTransport):
+        async def complete(self, *args, **kwargs):
+            out = await super().complete(*args, **kwargs)
+            out.charged_usd = 2.0
+            return out
+
+    p = pool(
+        {"anthropic": Charging({"a1": "ok"})},
+        [Scope("anthropic", "a1")],
+        {"examine": [Target("anthropic", "claude-haiku-5-5")]},
+        prices=HAIKU_PRICE,
+        cap_usd=3.0,
+    )
+
+    out = await p.complete("examine", MSG)
+
+    assert (out.cost_usd, p.spent_usd) == (2.0, 2.0)
