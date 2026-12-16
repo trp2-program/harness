@@ -165,7 +165,7 @@ async def ask(models, role: str, messages: list[dict], schema: dict, sleep) -> d
     last: Exception | None = None
     for _ in range(3):
         try:
-            out = await patient.complete(models, role, messages, schema, max_tokens=5000, sleep=sleep)
+            out = await patient.complete(models, role, messages, schema, max_tokens=12000, sleep=sleep)
             return json.loads(out.text)
         except ValueError as e:
             last = e

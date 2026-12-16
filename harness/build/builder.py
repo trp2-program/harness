@@ -63,7 +63,7 @@ async def write_plan(models, mold: Mold, tools: list[dict]) -> str:
         {"role": "system", "content": PLANNER},
         {"role": "user", "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools)}"},
     ]
-    return (await patient.complete(models, "plan", messages, max_tokens=8000)).text.strip()
+    return (await patient.complete(models, "plan", messages, max_tokens=24000)).text.strip()
 
 
 class BuildError(Exception):
@@ -100,7 +100,7 @@ async def write_module(
     messages = [{"role": "system", "content": PROMPT}, {"role": "user", "content": ask}]
     problems: list[str] = []
     for _ in range(3):
-        out = await patient.complete(models, "implement", messages, max_tokens=16000)
+        out = await patient.complete(models, "implement", messages, max_tokens=32000)
         source = _code_in(out.text)
         problems = problems_in(source)
         if not problems:
