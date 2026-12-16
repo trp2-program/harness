@@ -1,0 +1,82 @@
+"""Describes a client's services to the builder and the examiner, and sets up the starting situation."""
+
+import copy
+import json
+from pathlib import Path
+
+import yaml
+
+from harness.verify.checks import kind_of
+
+NOTES = yaml.safe_load(Path(__file__).with_name("service_notes.yaml").read_text(encoding="utf-8"))
+NOT_SERVICES = {"view", "ask_person", "practice_reset", "mark_build_complete", "report_change_live"}
+
+
+def service_tools(listed: list[dict]) -> list[dict]:
+    """The client's own services, without the tools only the harness uses."""
+    return [
+        {"name": t["name"], "description": t.get("description", ""), "inputSchema": t.get("inputSchema", {}),
+         "outputSchema": t.get("outputSchema")}
+        for t in listed
+        if t["name"] not in NOT_SERVICES
+    ]  # fmt: skip
+
+
+def as_text(tools: list[dict]) -> str:
+    lines = [NOTES["general"].strip()]
+    for tool in tools:
+        kind, name = kind_of(tool), tool["name"]
+        schema = tool["inputSchema"]
+        needed = schema.get("required", [])
+        args = ", ".join(
+            f"{a}: {spec.get('type', 'any')}{'' if a in needed else ' (optional)'}"
+            for a, spec in schema.get("properties", {}).items()
+            if a != "idempotency_key"
+        )
+        if kind == "read":
+            known = NOTES["reads"].get(name, {})
+            note = known.get("note") or _own_words(tool)
+            lines.append(f"READ {name}({args}) -> {json.dumps(read_example(tool))}  {note}".strip())
+        else:
+            lines.append(f"WRITE {name}({args})  {NOTES['writes'].get(name) or _own_words(tool)}".strip())
+    return "\n".join(lines)
+
+
+def _own_words(tool: dict) -> str:
+    said = tool.get("description", "").strip()
+    return "" if said == tool["name"].replace("_", " ") else said
+
+
+def read_example(tool: dict):
+    known = NOTES["reads"].get(tool["name"])
+    return copy.deepcopy(known["example"]) if known else _sample(tool.get("outputSchema") or {})
+
+
+def _sample(schema: dict):
+    kind = schema.get("type")
+    kind = next((k for k in kind if k != "null"), None) if isinstance(kind, list) else kind
+    if "enum" in schema:
+        return schema["enum"][0]
+    if kind == "object" or "properties" in schema:
+        return {k: _sample(v) for k, v in schema.get("properties", {}).items()}
+    if kind == "array":
+        return [_sample(schema.get("items", {}))]
+    return {"string": "text", "integer": 1, "number": 1, "boolean": False}.get(kind)
+
+
+def starting_situation(tools: list[dict]) -> dict:
+    """One ordinary case every check starts from and changes."""
+    kind, payload = next(iter(NOTES["events"].items()))
+    return {
+        "virtual_now": NOTES["virtual_now"],
+        "event": {"kind": kind, "payload": dict(payload)},
+        "reading": {
+            "intent": "refund", "order_number": "H-900", "email": None, "items": ["trail lamp"],
+            "claims": {"unused": True, "defective": False, "damaged_on_arrival": False, "wrong_item": False,
+                       "missing_parts": False, "injury_or_safety": False, "legal_threat": False,
+                       "is_gift_recipient": False},
+            "instruction_like_text": False,
+        },
+        "reads": {t["name"]: read_example(t) for t in tools if kind_of(t) == "read"},
+        "refuse": {},
+    }  # fmt: skip

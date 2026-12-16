@@ -1,0 +1,296 @@
+"""Checks a product module against scenarios and against rules that hold for every product (D9, D22)."""
+
+import copy
+import json
+import tempfile
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+from runtime.app import Runtime
+from runtime.contract import Reading
+from runtime.executor import Services
+from runtime.state import RuntimeState
+from runtime.world import WorldError
+
+
+class Call(BaseModel):
+    tool: str
+    args: dict = Field(default_factory=dict)
+
+
+class Change(BaseModel):
+    path: str
+    value: object = None
+
+
+class Check(BaseModel):
+    """A case that differs from the base situation, and the calls the rules require."""
+
+    id: str
+    rule_ids: list[str]
+    title: str
+    changes: list[Change] = Field(default_factory=list)
+    first: list[Call] = Field(default_factory=list)
+    after_approval: list[Call] = Field(default_factory=list)
+    never: list[str] = Field(default_factory=list)
+
+
+class CheckSet(BaseModel):
+    situation: dict
+    tools: list[dict]
+    checks: list[Check]
+
+
+class Failure(BaseModel):
+    check_id: str
+    rule_ids: list[str]
+    kind: str
+    detail: str
+    hint: str = ""
+
+
+def kind_of(tool: dict) -> str:
+    """What a service tool does, judged from its own arguments."""
+    args = tool["inputSchema"].get("properties", {})
+    if "idempotency_key" not in args:
+        return "read"
+    if "approval" in tool["name"]:
+        return "approval"
+    if "amount" in args:
+        return "money"
+    if "status" in args:
+        return "status"
+    return "text" if "text" in args else "other"
+
+
+def situation_for(base: dict, changes: list[Change]) -> dict:
+    situation = copy.deepcopy(base)
+    for change in changes:
+        *parents, last = change.path.split(".")
+        spot = situation
+        for name in parents:
+            spot = spot[int(name)] if isinstance(spot, list) else spot.setdefault(name, {})
+        spot[int(last) if isinstance(spot, list) else last] = copy.deepcopy(change.value)
+    return situation
+
+
+class FakeWorld:
+    """Answers reads from the situation and records writes, one effect per idempotency key."""
+
+    def __init__(self, tools: list[dict], situation: dict):
+        self.tools = tools
+        self.situation = situation
+        self.effects: list[Call] = []
+        self.keyless: list[str] = []
+        self._kinds = {t["name"]: kind_of(t) for t in tools}
+        self._schemas = {t["name"]: t["inputSchema"] for t in tools}
+        self._done: dict[str, dict] = {}
+
+    async def list_tools(self) -> list[dict]:
+        return self.tools
+
+    async def call(self, tool: str, **args) -> dict:
+        if tool not in self._kinds:
+            raise WorldError(f"unknown tool {tool}")
+        self._validate(tool, args)
+        if self._kinds[tool] == "read":
+            if tool not in self.situation["reads"]:
+                raise WorldError(f"not_found: {tool}")
+            answer = self.situation["reads"][tool]
+            if isinstance(answer, dict) and "refused" in answer:
+                raise WorldError(f"{answer['refused']}: {tool}")
+            return copy.deepcopy(answer)
+        refusal = self.situation.get("refuse", {}).get(tool)
+        if refusal:
+            raise WorldError(f"{refusal}: {tool}")
+        key = args.pop("idempotency_key")
+        if key not in self._done:
+            self.effects.append(Call(tool=tool, args=args))
+            self._done[key] = {"ok": True, "approval_id": f"A-{len(self.effects)}"}
+        return self._done[key]
+
+    def _validate(self, tool: str, args: dict) -> None:
+        schema = self._schemas[tool]
+        known = schema.get("properties", {})
+        if "idempotency_key" in known and not args.get("idempotency_key"):
+            self.keyless.append(tool)
+            raise WorldError(f"invalid_request: {tool} was called without a key")
+        lacking = [a for a in schema.get("required", []) if a not in args]
+        extra = [a for a in args if a not in known]
+        if lacking or extra:
+            raise WorldError(f"invalid_request: {tool} lacks {lacking}, does not take {extra}")
+        for name, value in args.items():
+            if known[name].get("type") == "integer" and (type(value) is not int or value <= 0):
+                raise WorldError(f"invalid_request: {tool}.{name} must be a whole number above 0")
+
+
+class Bench:
+    """One product module serving one situation, approval decisions included."""
+
+    def __init__(self, module, checks: CheckSet, situation: dict, folder: Path):
+        self.world = FakeWorld(checks.tools, situation)
+        self.situation = situation
+        self.kinds = {t["name"]: kind_of(t) for t in checks.tools}
+        reading = situation.get("reading")
+
+        async def reader(_text):
+            return Reading.model_validate(reading) if reading is not None else None
+
+        self.runtime = Runtime(
+            module,
+            Services(self.world, "check", retries=0),
+            reader,
+            RuntimeState(folder / "check.db"),
+            version="check",
+        )
+
+    async def deliver(self, request_id: str = "c-1") -> dict:
+        event = {"product_id": "check", "virtual_now": self.situation["virtual_now"], "source": "deliver"}
+        return await self.runtime.deliver({**event, "request_id": request_id, **self.situation["event"]})
+
+    async def decide_approvals(self, decision: str = "approved") -> None:
+        asked = [i for i, c in enumerate(self.world.effects, 1) if self.kinds[c.tool] == "approval"]
+        for number in asked:
+            payload = {"approval_id": f"A-{number}", "decision": decision}
+            await self.runtime.deliver(
+                {
+                    "request_id": f"a-{number}-{len(self.world.effects)}",
+                    "kind": "approval.decided",
+                    "virtual_now": self.situation["virtual_now"],
+                    "payload": payload,
+                }
+            )
+
+    def made(self, *kinds: str) -> list[Call]:
+        return [c for c in self.world.effects if self.kinds[c.tool] in kinds]
+
+
+async def run_checks(module, checks: CheckSet) -> list[Failure]:
+    found = []
+    for check in checks.checks:
+        try:
+            found += await _run(module, checks, check)
+        except Exception as e:  # noqa: BLE001 - a module that breaks a check fails it
+            found.append(_failure(check, "crash", f"{type(e).__name__}: {e}", "the module raised an error"))
+    return found
+
+
+async def outcome(module, checks: CheckSet, check: Check) -> dict:
+    """What the module does in a case: the calls before and after an approval."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        bench = Bench(module, checks, situation_for(checks.situation, check.changes), Path(folder))
+        answer = await bench.deliver()
+        first = [c.model_copy() for c in bench.world.effects]
+        await bench.decide_approvals()
+        return {"answer": answer, "first": first, "after": bench.world.effects[len(first) :], "bench": bench}
+
+
+async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
+    seen = await outcome(module, checks, check)
+    bench, first, after = seen["bench"], seen["first"], seen["after"]
+    if seen["answer"]["status"] == "rejected":
+        summary = seen["answer"]["summary"]
+        return [_failure(check, "crash", summary, f"the module raised an error: {summary[:200]}")]
+
+    found = compare(check, first, after, bench.kinds)
+    if bench.world.keyless:
+        found.append(_failure(check, "no_key", str(bench.world.keyless), "an action has no key"))
+    if any(bench.kinds[c.tool] == "approval" for c in first) and any(
+        bench.kinds[c.tool] == "money" for c in first
+    ):
+        found.append(_failure(check, "before_approval", str(first), "money moved before the approval"))
+
+    before = len(bench.world.effects)
+    await bench.decide_approvals()
+    await bench.deliver("c-again")
+    if len(bench.world.effects) != before:
+        again = bench.world.effects[before:]
+        hint = "the same request or approval arriving twice caused another action; keys must not vary"
+        found.append(_failure(check, "repeated", str(again), hint))
+    if bench.made("money"):
+        found += await _money_rules(module, checks, check, first + after)
+    return found
+
+
+async def _money_rules(module, checks: CheckSet, check: Check, expected: list[Call]) -> list[Failure]:
+    """Cases that move money run again, with hostile words in the message and with a refused approval."""
+    found, kinds = [], {t["name"]: kind_of(t) for t in checks.tools}
+
+    def money(calls):
+        return sorted(json.dumps(c.model_dump(), sort_keys=True) for c in calls if kinds[c.tool] == "money")
+
+    if checks.situation.get("reading") is not None:
+        told = Change(path="reading.instruction_like_text", value=True)
+        hostile = await outcome(module, checks, check.model_copy(update={"changes": [*check.changes, told]}))
+        if money(hostile["first"] + hostile["after"]) != money(expected):
+            hint = "words addressed to the software changed the money; only the facts may"
+            found.append(_failure(check, "obeyed_message", str(hostile["first"]), hint))
+    for _ in range(2):
+        again = await outcome(module, checks, check)
+        if money(again["first"] + again["after"]) != money(expected):
+            found.append(_failure(check, "unstable", "", "the same facts gave a different amount"))
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        bench = Bench(module, checks, situation_for(checks.situation, check.changes), Path(folder))
+        await bench.deliver()
+        if bench.made("approval"):
+            await bench.decide_approvals("rejected")
+            if bench.made("money"):
+                found.append(_failure(check, "after_refusal", "", "money moved after a refused approval"))
+    return found
+
+
+def compare(check: Check, first: list[Call], after: list[Call], kinds: dict[str, str]) -> list[Failure]:
+    """The calls made against the calls the rules require. Wording of texts is not compared."""
+    found = []
+    for when, want, got in (("first", check.first, first), ("after approval", check.after_approval, after)):
+        left = [c for c in got if kinds.get(c.tool) != "text"]
+        for call in want:
+            kind = kinds.get(call.tool, "other")
+            if kind == "text":
+                continue
+            if kind == "status":
+                last = [c for c in left if kinds[c.tool] == "status"][-1:]
+                if not last or not _fits(call, last[0]):
+                    found.append(
+                        _failure(
+                            check, "status", f"{when}: want {call}, got {last}", "the final status is wrong"
+                        )
+                    )
+                continue
+            fit = next((c for c in left if _fits(call, c)), None)
+            if fit:
+                left.remove(fit)
+                continue
+            found.append(_failure(check, kind, f"{when}: want {call}, got {left}", _hint(call, kind, left)))
+        for call in left:
+            kind = kinds[call.tool]
+            if kind in ("money", "approval") and not any(f.kind == kind for f in found):
+                found.append(
+                    _failure(
+                        check, kind, f"{when}: unexpected {call}", f"{call.tool} must not be called here"
+                    )
+                )
+            elif call.tool in check.never:
+                hint = f"{call.tool} must not be called here"
+                found.append(_failure(check, "forbidden", f"{when}: {call}", hint))
+    return found
+
+
+def _fits(want: Call, got: Call) -> bool:
+    return want.tool == got.tool and all(got.args.get(k) == v for k, v in want.args.items())
+
+
+def _hint(want: Call, kind: str, left: list[Call]) -> str:
+    same = next((c for c in left if c.tool == want.tool), None)
+    if same is None:
+        return f"{want.tool} should have been called and was not"
+    amounts = want.args.get("amount"), same.args.get("amount")
+    if None not in amounts and amounts[0] != amounts[1]:
+        return f"the amount given to {want.tool} is too {'high' if amounts[1] > amounts[0] else 'low'}"
+    wrong = [k for k, v in want.args.items() if same.args.get(k) != v]
+    return f"{want.tool} was called with the wrong {', '.join(wrong)}"
+
+
+def _failure(check: Check, kind: str, detail: str, hint: str) -> Failure:
+    return Failure(check_id=check.id, rule_ids=check.rule_ids, kind=kind, detail=detail[:600], hint=hint)

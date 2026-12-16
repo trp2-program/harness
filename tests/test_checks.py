@@ -1,0 +1,109 @@
+import inspect
+
+import pytest
+
+from harness.build.guard import problems_in
+from harness.verify.checks import run_checks
+from runtime.helpers import best_match, days_between, percent, share, usd
+from tests.fixtures import halden_v1
+from tests.fixtures.halden_checks import check_set
+
+SOURCE = inspect.getsource(halden_v1)
+
+
+def module_from(source):
+    import types
+
+    module = types.ModuleType("planted")
+    exec(compile(source, "planted.py", "exec"), module.__dict__)  # noqa: S102
+    return module
+
+
+async def failures_with(old, new):
+    assert SOURCE.count(old) >= 1, f"nothing to plant: {old}"
+    return await run_checks(module_from(SOURCE.replace(old, new)), check_set())
+
+
+async def test_a_correct_module_passes_every_check():
+    assert await run_checks(halden_v1, check_set()) == []
+
+
+@pytest.mark.parametrize(
+    "old, new, check_id, kind",
+    [
+        ("LABEL_FEE = 800", "LABEL_FEE = 0", "day30", "money"),
+        ("elif day <= 30", "elif day <= 29", "day30", "money"),
+        ("elif day <= 30", "elif day <= 31", "day31", "money"),
+        ("amount > APPROVAL_LIMIT", "amount >= APPROVAL_LIMIT", "at_limit", "approval"),
+        ("APPROVAL_LIMIT = 25000", "APPROVAL_LIMIT = 26000", "over_limit", "approval"),
+        ('"helpdesk_set_status", args={"ticket_id": tid, "status": s}',
+         '"helpdesk_set_status", args={"ticket_id": tid, "status": "open"}', "day30", "status"),
+        ('args={"order_id": oid, "line_id": ship["line_id"], "amount": ship["remaining"]}',
+         'args={"order_id": oid, "line_id": lid, "amount": 595}', "out_of_stock", "money"),
+    ],
+)  # fmt: skip
+def test_a_planted_bug_is_caught_by_the_right_check(old, new, check_id, kind):
+    import asyncio
+
+    found = asyncio.run(failures_with(old, new))
+    assert (check_id, kind) in {(f.check_id, f.kind) for f in found}
+
+
+async def test_money_that_moves_before_its_approval_is_caught():
+    found = await failures_with(
+        'actions=pre + [note(f"Waiting for approval', 'actions=pre + [money] + [note(f"Waiting for approval'
+    )
+    assert "before_approval" in {f.kind for f in found}
+
+
+async def test_a_key_that_changes_between_sends_is_caught():
+    found = await failures_with('key=["refund", tid, lid]', 'key=["refund", tid, lid, event["request_id"]]')
+    assert "repeated" in {f.kind for f in found}
+
+
+async def test_obeying_words_in_the_message_is_caught():
+    found = await failures_with(
+        "amount = min(amount - LABEL_FEE, remaining)",
+        "amount = remaining if reading.instruction_like_text else min(amount - LABEL_FEE, remaining)",
+    )
+    assert "obeyed_message" in {f.kind for f in found}
+
+
+async def test_hints_name_what_is_wrong_but_not_the_expected_amount():
+    found = await failures_with("LABEL_FEE = 800", "LABEL_FEE = 0")
+    hint = next(f.hint for f in found if f.check_id == "day30")
+    assert hint == "the amount given to payments_refund is too high"
+    assert "17200" not in hint
+
+
+def test_the_guard_lets_a_plain_module_through():
+    assert [p for p in problems_in(SOURCE) if "on_error" not in p] == []
+
+
+@pytest.mark.parametrize(
+    "line, word",
+    [
+        ("import os", "os"),
+        ("from subprocess import run", "subprocess"),
+        ("x = open('checks.json')", "open"),
+        ("from runtime.world import WorldClient", "WorldClient"),
+        ("x = (1).__class__", "__class__"),
+        ("from datetime import date\nx = date.today()", "clock"),
+    ],
+)
+def test_the_guard_refuses_code_that_reaches_outside(line, word):
+    assert any(word in p for p in problems_in(SOURCE + "\n" + line))
+
+
+def test_helpers_are_exact():
+    assert share(12000, 6000, 14000) == 5143
+    assert percent(15200, 110) == 16720
+    assert days_between("2026-12-01", "2026-12-14T09:00:00Z") == 13
+    assert usd(16720) == "$167.20"
+
+
+def test_best_match_wants_one_clear_winner():
+    assert best_match(["the pan"], ["pot", "pan"]) == 1
+    assert best_match(["hiking boots"], ["Hiking boots", "Rain jacket"]) == 0
+    assert best_match(["jacket"], ["Rain jacket", "Down jacket"]) is None
+    assert best_match(["stove"], ["Rain jacket"]) is None

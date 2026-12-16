@@ -1,0 +1,178 @@
+"""Has models that did not build the product turn its rules into checks, and settle disputed ones (D9)."""
+
+import asyncio
+import json
+import logging
+
+from pydantic import ValidationError
+
+from harness.build.builder import mold_as_text
+from harness.build.services import as_text, starting_situation
+from harness.discovery.mold import Mold
+from harness.models.pool import NoCapacity
+from harness.verify.checks import Call, Change, Check, CheckSet, kind_of, situation_for
+
+log = logging.getLogger("harness.examiner")
+RULES_PER_CALL = 3
+
+
+def _obj(**properties) -> dict:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+STR = {"type": "string"}
+CALLS = {"type": "array", "items": _obj(tool=STR, args_json=STR)}
+CHECKS_SCHEMA = _obj(
+    checks={
+        "type": "array",
+        "items": _obj(
+            rule_ids={"type": "array", "items": STR},
+            title=STR,
+            changes={"type": "array", "items": _obj(path=STR, value_json=STR)},
+            working=STR,
+            first=CALLS,
+            after_approval=CALLS,
+            never={"type": "array", "items": STR},
+        ),
+    }
+)
+VERDICT_SCHEMA = _obj(working=STR, first=CALLS, after_approval=CALLS)
+
+CALLS_GUIDE = """Expected calls: list only calls that move money, ask for approval, send goods or set the final \
+status, with the arguments that matter as a JSON object in args_json, for example {"amount": 9200, "line_id": "L1"}. \
+Leave out replies, notes, reasons, channels and labels. Amounts are whole cents, rounded half up; write the \
+arithmetic in working first. If a rule needs approval, first holds the approval request alone and after_approval \
+holds the money and the final status; otherwise after_approval is empty. If something is only offered and the \
+customer still has to accept, expect no money call, only the status that waits for them."""
+EXAMINER = f"""You are an examiner. From a client's rules you write checks for software you have never seen. Each \
+check is one case: what differs from the starting situation, and the service calls the rules require then. For every \
+rule you are given write 1 to 3 checks, choosing cases where a careless programmer goes wrong: the last day inside a \
+window and the first day outside it, exactly at a limit and one cent above, a fee, a rounding, an exception that \
+beats another rule. Change as little as possible, and keep facts consistent: when you change what a line cost, \
+change paid, remaining and list_price together. Each change is a path into the starting situation, such as \
+reads.payments_get_order.delivered_at or reading.claims.defective, and the new value as JSON. To make a service \
+refuse, use the path refuse.<tool> with a code such as "out_of_stock". All the rules apply to every case, not only \
+the rule you are testing, so work out each case against the full list.
+{CALLS_GUIDE}
+never: tools that must not be called in this case."""
+REFEREE = f"""You settle what a client's rules require in one case. You are given all the rules and the facts. \
+Work through the rules one by one, then give the service calls they require.
+{CALLS_GUIDE}"""
+
+
+async def write_checks(
+    models, mold: Mold, tools: list[dict], role: str = "examine", sleep=asyncio.sleep
+) -> CheckSet:
+    """At least one valid check for every rule that can be checked by its calls."""
+    checks = CheckSet(situation=starting_situation(tools), tools=tools, checks=[])
+    wanted = [r.id for r in mold.rules]
+    for start in range(0, len(wanted), RULES_PER_CALL):
+        await _add(models, mold, checks, wanted[start : start + RULES_PER_CALL], role, sleep)
+    missed = [r for r in wanted if not any(r in c.rule_ids for c in checks.checks)]
+    if missed:
+        await _add(models, mold, checks, missed, role, sleep)
+    return checks
+
+
+async def _add(models, mold: Mold, checks: CheckSet, rule_ids: list[str], role: str, sleep) -> None:
+    messages = [
+        {"role": "system", "content": EXAMINER},
+        {
+            "role": "user",
+            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools)}\n\nSTARTING SITUATION:\n"
+            f"{_compact(checks.situation)}\n\nWrite checks for: {', '.join(rule_ids)}",
+        },
+    ]
+    for raw in (await ask(models, role, messages, CHECKS_SCHEMA, sleep)).get("checks", []):
+        try:
+            check = Check(
+                id=f"C{len(checks.checks) + 1}",
+                rule_ids=[r for r in raw["rule_ids"] if any(r == m.id for m in mold.rules)] or rule_ids[:1],
+                title=raw["title"],
+                changes=[Change(path=c["path"], value=json.loads(c["value_json"])) for c in raw["changes"]],
+                first=_calls(raw["first"]),
+                after_approval=_calls(raw["after_approval"]),
+                never=raw["never"],
+            )
+            problem = wrong_with(check, checks)
+        except (ValueError, KeyError, TypeError, IndexError, ValidationError) as e:
+            problem = f"{type(e).__name__}: {e}"
+        if problem:
+            log.warning("a check was dropped: %s", problem)
+            continue
+        checks.checks.append(check)
+
+
+def wrong_with(check: Check, checks: CheckSet) -> str | None:
+    """Why a check cannot be used: it names a fact, tool or argument that does not exist."""
+    tools = {t["name"]: t["inputSchema"].get("properties", {}) for t in checks.tools}
+    for change in check.changes:
+        if not change.path.startswith("refuse.") and not _exists(checks.situation, change.path):
+            return f"no such fact: {change.path}"
+    for call in [*check.first, *check.after_approval]:
+        if call.tool not in tools:
+            return f"no such tool: {call.tool}"
+        if unknown := [a for a in call.args if a not in tools[call.tool]]:
+            return f"{call.tool} has no {unknown}"
+    if not check.first and not check.never:
+        return f"{check.title}: expects nothing"
+    situation_for(checks.situation, check.changes)
+    return None
+
+
+def _exists(situation: dict, path: str) -> bool:
+    spot = situation
+    for name in path.split("."):
+        if isinstance(spot, list) and name.isdigit() and int(name) < len(spot):
+            spot = spot[int(name)]
+        elif isinstance(spot, dict) and name in spot:
+            spot = spot[name]
+        else:
+            return False
+    return True
+
+
+async def second_opinion(models, mold: Mold, checks: CheckSet, check: Check, sleep=asyncio.sleep) -> Check:
+    """The calls another model expects in the same case, without being told anyone's answer."""
+    situation = situation_for(checks.situation, check.changes)
+    messages = [
+        {"role": "system", "content": REFEREE},
+        {
+            "role": "user",
+            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools)}\n\nCASE:\n{_compact(situation)}",
+        },
+    ]
+    raw = await ask(models, "referee", messages, VERDICT_SCHEMA, sleep)
+    return check.model_copy(
+        update={"first": _calls(raw["first"]), "after_approval": _calls(raw["after_approval"])}
+    )
+
+
+def _calls(raw: list[dict]) -> list[Call]:
+    return [Call(tool=c["tool"], args=json.loads(c["args_json"] or "{}")) for c in raw]
+
+
+def _compact(value) -> str:
+    return json.dumps(value, separators=(",", ":"))
+
+
+async def ask(models, role: str, messages: list[dict], schema: dict, sleep) -> dict:
+    last: Exception | None = None
+    for _ in range(6):
+        try:
+            return json.loads((await models.complete(role, messages, schema, max_tokens=5000)).text)
+        except NoCapacity as e:
+            last = e
+            await sleep(15)
+        except ValueError as e:
+            last = e
+    raise RuntimeError(f"no usable answer for {role}: {last}")
+
+
+def scored(checks: CheckSet) -> set[str]:
+    return {t["name"] for t in checks.tools if kind_of(t) in ("money", "approval", "status", "other")}
