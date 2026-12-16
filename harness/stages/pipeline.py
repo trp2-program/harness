@@ -50,6 +50,7 @@ class Pipeline:
         supervisor=None,
         state_dir: Path | None = None,
         rounds: int = 6,
+        candidates: int = 3,
     ):
         self.store = store
         self.models = models
@@ -65,6 +66,7 @@ class Pipeline:
         self._running: set[asyncio.Task] = set()
         self._live: dict[str, object] = {}
         self._known: dict[str, list[str]] = {}
+        self.candidates = candidates
 
     def start(self, order: dict) -> None:
         if "://" not in order["world"]["mcp_url"]:
@@ -166,7 +168,9 @@ class Pipeline:
         for attempt in range(1, self.rounds + 1):
             self._show(order, state="building", stage="implement", note=f"build round {attempt}")
             with self.ledger.stage(product_id, "implement", run_id, self.models) as stage:
-                source = await write_module(stage.models, mold, tools, previous, feedback, steps)
+                source = await self._best_of(
+                    gate, attempt, stage.models, mold, tools, previous, feedback, steps
+                )
                 (repo.path / "app" / "module.py").write_text(source, encoding="utf-8", newline="\n")
                 vendor_runtime(repo.path)
                 (repo.path / "README.md").write_text(_readme(mold), encoding="utf-8", newline="\n")
@@ -201,6 +205,28 @@ class Pipeline:
         if best is None:
             raise GateFailed(f"{mold.version} failed a safety check in every one of {self.rounds} rounds")
         return await self._release_safe(order, repo, issue, mold, source, *best)
+
+    async def _best_of(self, gate, attempt, models, mold, tools, previous, feedback, steps) -> str:
+        """Write several candidates at once and keep the one that fails the fewest checks."""
+        written = await asyncio.gather(
+            *(write_module(models, mold, tools, previous, feedback, steps) for _ in range(self.candidates)),
+            return_exceptions=True,
+        )
+        sources = [w for w in written if isinstance(w, str)]
+        if not sources:
+            raise written[0]
+        if len(sources) == 1:
+            return sources[0]
+        folder = gate.folder / "candidates"
+        folder.mkdir(parents=True, exist_ok=True)
+        paths = []
+        for i, source in enumerate(sources, 1):
+            path = folder / f"round{attempt}-{i}.py"
+            path.write_text(source, encoding="utf-8", newline="\n")
+            paths.append(path)
+        ranks = await asyncio.gather(*(gate.rank(p) for p in paths))
+        log.info("round %s candidates fail %s checks", attempt, ranks)
+        return sources[min(range(len(sources)), key=ranks.__getitem__)]
 
     async def _release_safe(self, order, repo, issue, mold, last, source, verdict, attempt) -> str:
         """D53: the safe round with the fewest failing rule checks goes out, its failures filed."""

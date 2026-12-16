@@ -84,6 +84,11 @@ class Gate:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
 
+    async def rank(self, module: Path) -> int:
+        """How many checks a candidate fails before anyone argues; a broken module ranks last."""
+        ran = await run_apart(module, self.folder / "checks.json")
+        return 10**6 if ran["broken"] else len(ran["failures"])
+
     async def judge(self, module: Path) -> Verdict:
         self.round += 1
         ran = await run_apart(module, self.folder / "checks.json")

@@ -37,7 +37,7 @@ class Models:
 
     async def complete(self, role, messages, schema=None, max_tokens=1024):
         if schema is None:
-            text = "1. Final sale first." if role == "plan" else f"```python\n{SOURCE}```"
+            text = "1. Final sale first." if role == "plan" else f"```python\n{next(SOURCES, SOURCE)}```"
             return Completion(text, "fake", 10, 5, provider="test")
         if "checks" in schema["properties"]:
             answer = {"checks": [FINAL_SALE_CHECK]}
@@ -65,6 +65,7 @@ class Models:
 
 
 SOURCE = inspect.getsource(halden_v1)
+SOURCES = iter(())
 
 
 class Version:
@@ -301,3 +302,19 @@ async def test_a_short_github_outage_does_not_fail_the_order(factory):
     await factory.settled()
 
     assert factory.store.get_order("o-1")["state"] == "live"
+
+
+async def test_the_candidate_that_fails_fewest_checks_is_the_one_built(factory):
+    global SOURCES
+    bad = SOURCE.replace('if line["final_sale"]:', "if False:")
+    SOURCES = iter([bad, SOURCE, bad])
+    try:
+        stored, _ = factory.orders.submit(halden())
+        await factory.settled()
+    finally:
+        SOURCES = iter(())
+
+    assert factory.store.get_order("o-1")["state"] == "live"
+    module = in_remote(factory, stored["product_id"], "show", "main:app/module.py")
+    assert 'if line["final_sale"]:' in module
+    assert "Revise" not in in_remote(factory, stored["product_id"], "log", "--format=%s", "main")
