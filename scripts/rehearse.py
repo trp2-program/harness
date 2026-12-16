@@ -94,6 +94,7 @@ async def main(out: Path) -> None:
     passed, problems = score(live, halden.EXPECTED)
     report["policy_v1"] = f"{passed}/{len(halden.EXPECTED)}"
     report["policy_v1_problems"] = problems
+    log.info("policy v1: %s %s", report["policy_v1"], problems)
 
     change = {**order, "order_id": "o-change", "kind": "change", "product_id": product_id,
               "request_text": halden.CHANGE}  # fmt: skip

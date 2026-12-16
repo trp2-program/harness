@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -16,6 +17,8 @@ from harness.verify.checks import Call, CheckSet, Failure, compare, kind_of
 # failures in what a case requires can be the check's own mistake; the rest never are
 ARGUABLE = {"money", "approval", "status", "other", "forbidden"}
 PASSED_ON = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG")
+
+log = logging.getLogger("harness.gate")
 
 
 class Verdict(BaseModel):
@@ -93,7 +96,11 @@ class Gate:
             if not argued:
                 continue
             if check.id not in self.opinions:
-                self.opinions[check.id] = await second_opinion(self.models, self.mold, self.checks, check)
+                try:
+                    self.opinions[check.id] = await second_opinion(self.models, self.mold, self.checks, check)
+                except Exception as e:  # noqa: BLE001 - with no second opinion the check stands
+                    log.warning("no second opinion on %s: %s", check.id, e)
+                    self.opinions[check.id] = check
             opinion = self.opinions[check.id]
             if not compare(check, opinion.first, opinion.after_approval, kinds):
                 continue

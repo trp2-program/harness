@@ -107,3 +107,36 @@ def test_best_match_wants_one_clear_winner():
     assert best_match(["hiking boots"], ["Hiking boots", "Rain jacket"]) == 0
     assert best_match(["jacket"], ["Rain jacket", "Down jacket"]) is None
     assert best_match(["stove"], ["Rain jacket"]) is None
+
+
+def test_a_referee_call_without_arguments_is_read_as_empty():
+    from harness.build.examiner import _calls
+
+    calls = _calls(
+        [{"tool": "helpdesk_reply", "args_json": "null"}, {"tool": "payments_refund", "args_json": ""}]
+    )
+
+    assert [c.args for c in calls] == [{}, {}]
+
+
+async def test_a_failing_check_stands_when_the_referee_cannot_answer(tmp_path):
+    from harness.build.gate import Gate
+    from harness.discovery.mold import Mold, Rule
+
+    class Broken:
+        async def complete(self, *a, **k):
+            raise ValueError("unreadable")
+
+    planted = tmp_path / "module.py"
+    planted.write_text(SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0"), encoding="utf-8")
+    gate = Gate(
+        Broken(),
+        Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=[Rule(id="R1", text="t")]),
+        check_set(),
+        tmp_path / "gate",
+    )
+
+    verdict = await gate.judge(planted)
+
+    assert not verdict.passed
+    assert {f.check_id for f in verdict.failures} >= {"day30"}

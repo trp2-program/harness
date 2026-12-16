@@ -23,7 +23,7 @@ limits:
   groq/openai/gpt-oss-20b: {rpm: 10, rpd: 100, tpm: 8000, rolling: true}
   openrouter/nvidia/nemotron-3-ultra-550b-a55b:free: {rpm: 20, rpd: 50}
 # seconds a role will wait for a better model before moving on; building can wait, customers cannot
-patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60, referee: 60}
+patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60}
 # seconds one call may take; long files need more, a waiting customer less
 timeout_s: {plan: 300, implement: 420, examine: 120, examine_change: 60, referee: 90, read: 20}
 # US dollars per million tokens (OpenRouter list price, 16 Dec 2026)

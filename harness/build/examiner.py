@@ -154,7 +154,11 @@ async def second_opinion(models, mold: Mold, checks: CheckSet, check: Check, sle
 
 
 def _calls(raw: list[dict]) -> list[Call]:
-    return [Call(tool=c["tool"], args=json.loads(c["args_json"] or "{}")) for c in raw]
+    calls = []
+    for c in raw:
+        args = json.loads(c.get("args_json") or "{}")
+        calls.append(Call(tool=c["tool"], args=args if isinstance(args, dict) else {}))
+    return calls
 
 
 def _compact(value) -> str:
