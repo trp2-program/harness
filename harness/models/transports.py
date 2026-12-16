@@ -44,7 +44,10 @@ class OpenAICompatible:
     async def complete(
         self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
     ) -> Completion:
-        kwargs = {"reasoning_effort": effort} if effort else {}
+        if effort == "none":
+            kwargs = {"extra_body": {"reasoning": {"enabled": False}}}
+        else:
+            kwargs = {"reasoning_effort": effort} if effort else {}
         if schema:
             kwargs["response_format"] = {
                 "type": "json_schema",

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -8,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 UNAVAILABLE_REST_S = 300
 PACIFIC = ZoneInfo("America/Los_Angeles")
+
+log = logging.getLogger("harness.models")
 
 
 class RateLimited(Exception):
@@ -138,6 +141,7 @@ class ModelPool:
                     self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
                 last = scope.name
                 self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
+                log.warning("%s skipped %s: %s", role, target.model, e)
                 continue
             out.provider, out.scope = target.provider, scope.name
             out.cost_usd = self._cost(target, out.input_tokens, out.output_tokens)

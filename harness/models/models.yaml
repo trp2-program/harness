@@ -7,12 +7,12 @@ routes:
   discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5@low]
   # D50: Haiku 5.5 through OpenRouter builds; free models were too unreliable to build on 16 Dec
   plan: [openrouter/anthropic/claude-haiku-5.5@low, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
-  implement: [openrouter/anthropic/claude-haiku-5.5@medium, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  implement: [openrouter/anthropic/claude-haiku-5.5@none, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
   # checks come from another family than the builder's first; Haiku only when they fail
-  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5]
-  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/anthropic/claude-haiku-5.5]
+  examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@low]
+  examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/anthropic/claude-haiku-5.5@low]
   # settles a check the product fails: neither the builder's nor the examiner's model comes first
-  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5]
+  referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free, openrouter/anthropic/claude-haiku-5.5@low]
   read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/anthropic/claude-haiku-5.5@low]
 limits:
   gemini/gemini-4-hydrogen: {rpm: 5, rpd: 20}
