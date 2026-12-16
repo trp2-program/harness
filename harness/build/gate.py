@@ -30,8 +30,10 @@ class Verdict(BaseModel):
 
     @property
     def safe(self) -> bool:
-        """Only rule checks failed: no safety check, no approval check, no crash (D53)."""
-        return all(f.kind in ARGUABLE and f.kind != "approval" for f in self.failures)
+        """Only rule checks failed: no safety check, no approval check, no crash (D53).
+
+        A caught error is safe: the ticket went to a person and nothing else happened."""
+        return all((f.kind in ARGUABLE and f.kind != "approval") or f.kind == "caught" for f in self.failures)
 
     def hints(self, mold: Mold) -> list[str]:
         texts = {r.id: r.text for r in mold.rules}

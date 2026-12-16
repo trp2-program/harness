@@ -216,3 +216,36 @@ async def test_an_action_the_service_refuses_is_handed_to_a_person_not_crashed(t
     assert answer["status"] == "handled"
     statuses = [c.args["status"] for c in bench.world.effects if c.tool == "helpdesk_set_status"]
     assert statuses[-1] == "with_person"
+
+
+async def test_an_error_the_runtime_caught_is_reported_with_its_message():
+    import types
+
+    checks = check_set()
+    checks.checks = [c for c in checks.checks if c.id == "day30"]
+
+    def decide(event, facts, reading):
+        raise ValueError("key parts must be text")
+
+    broken = types.SimpleNamespace(
+        **{k: getattr(halden_v1, k) for k in dir(halden_v1) if not k.startswith("__")}
+    )
+    broken.decide = decide
+
+    failures = await run_checks(broken, checks)
+
+    assert failures[0].kind == "caught"
+    assert "key parts must be text" in failures[0].hint
+
+
+def test_a_changed_value_written_loosely_is_still_read():
+    from harness.build.examiner import _value
+
+    assert [_value(t) for t in ("503", "null }", "None", "", "'out_of_stock'", '{"a": 1} extra')] == [
+        503,
+        None,
+        None,
+        None,
+        "out_of_stock",
+        {"a": 1},
+    ]

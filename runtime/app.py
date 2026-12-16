@@ -33,6 +33,7 @@ class Runtime:
         self._background: set[asyncio.Task] = set()
         self._approval_locks: dict[str, asyncio.Lock] = {}
         self.busy = 0
+        self.caught: list[str] = []
 
     async def deliver(self, event: dict) -> dict:
         self.busy += 1
@@ -64,6 +65,7 @@ class Runtime:
         try:
             decision = await self._decide(event)
         except Exception as e:  # noqa: BLE001 - any failure becomes a hand-off, never a guess (D20)
+            self.caught.append(f"{type(e).__name__}: {e}")
             on_error = getattr(self.module, "on_error", None)
             if on_error is None:
                 return "rejected", f"could not handle: {e}"

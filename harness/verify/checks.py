@@ -230,6 +230,10 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
         return [_failure(check, "crash", summary, f"the module raised an error: {summary[:200]}")]
 
     found = compare(check, first, after, bench.kinds)
+    if bench.runtime.caught:
+        error = bench.runtime.caught[0]
+        hint = f"the module raised an error and the ticket went to a person: {error[:300]}"
+        found.insert(0, _failure(check, "caught", error, hint))
     if bench.world.keyless:
         found.append(_failure(check, "no_key", str(bench.world.keyless), "an action has no key"))
     if any(bench.kinds[c.tool] == "approval" for c in first) and any(
