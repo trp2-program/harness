@@ -119,7 +119,7 @@ def test_a_referee_call_without_arguments_is_read_as_empty():
     assert [c.args for c in calls] == [{}, {}]
 
 
-async def test_a_failing_check_stands_when_the_referee_cannot_answer(tmp_path):
+async def test_a_rule_check_the_referee_cannot_settle_does_not_block_but_safety_does(tmp_path):
     from harness.build.gate import Gate
     from harness.discovery.mold import Mold, Rule
 
@@ -127,19 +127,19 @@ async def test_a_failing_check_stands_when_the_referee_cannot_answer(tmp_path):
         async def complete(self, *a, **k):
             raise ValueError("unreadable")
 
-    planted = tmp_path / "module.py"
-    planted.write_text(SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0"), encoding="utf-8")
-    gate = Gate(
-        Broken(),
-        Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=[Rule(id="R1", text="t")]),
-        check_set(),
-        tmp_path / "gate",
-    )
+    mold = Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=[Rule(id="R1", text="t")])
+    wrong_fee = tmp_path / "fee.py"
+    wrong_fee.write_text(SOURCE.replace("elif day <= 30", "elif day <= 29"), encoding="utf-8")
+    early = tmp_path / "early.py"
+    early.write_text(SOURCE.replace("amount > APPROVAL_LIMIT", "False"), encoding="utf-8")
 
-    verdict = await gate.judge(planted)
+    fee = await Gate(Broken(), mold, check_set(), tmp_path / "a").judge(wrong_fee)
+    money_first = await Gate(Broken(), mold, check_set(), tmp_path / "b").judge(early)
 
-    assert not verdict.passed
-    assert {f.check_id for f in verdict.failures} >= {"day30"}
+    assert fee.passed
+    assert "day30" in {d["check_id"] for d in fee.disputed if d.get("unsettled")}
+    assert not money_first.passed
+    assert "approval" in {f.kind for f in money_first.failures}
 
 
 async def test_no_checks_means_no_release():

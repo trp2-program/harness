@@ -179,6 +179,13 @@ class Pipeline:
                 verdict = await gate.judge(repo.path / "app" / "module.py")
                 stage.commit = sha
             if verdict.passed:
+                if verdict.disputed:
+                    lines = [
+                        f"- {d['check_id']} {d['title']}: "
+                        + ("the referee could not answer" if d.get("unsettled") else "the referee disagreed")
+                        for d in verdict.disputed
+                    ]
+                    await repo.open_issue(f"Checks not settled for {mold.version}", "\n".join(lines))
                 return sha
             hints = verdict.hints(mold)
             failed = sorted({r for f in verdict.failures for r in f.rule_ids})

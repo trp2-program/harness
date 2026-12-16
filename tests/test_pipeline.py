@@ -41,6 +41,8 @@ class Models:
             return Completion(text, "fake", 10, 5, provider="test")
         if "checks" in schema["properties"]:
             answer = {"checks": [FINAL_SALE_CHECK]}
+        elif "after_approval" in schema["properties"]:
+            answer = {"working": "", "first": FINAL_SALE_CHECK["first"], "after_approval": []}
         elif "questions" in schema["properties"]:
             answer = {"questions": []}
         elif "rules" in schema["properties"]:
