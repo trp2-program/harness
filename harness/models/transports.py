@@ -65,9 +65,13 @@ class OpenAICompatible:
             )
         except openai.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
+        except openai.PermissionDeniedError as e:
+            raise ModelUnavailable(f"{model}: {str(e)[:300]}", refused=True) from e
         except openai.APIError as e:
             raise _unavailable(model, e) from e
         usage, choice = r.usage, r.choices[0]
+        if choice.finish_reason == "content_filter":
+            raise ModelUnavailable(f"{model}: refused by the provider's filter", refused=True)
         if choice.finish_reason == "length" or not choice.message.content:
             raise ModelUnavailable(f"{model}: answer cut off or empty", rest=False)
         return Completion(

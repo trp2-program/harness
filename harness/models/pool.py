@@ -8,6 +8,8 @@ from typing import Protocol
 from zoneinfo import ZoneInfo
 
 UNAVAILABLE_REST_S = 300
+# a provider that refuses a prompt may block the key if it keeps coming (F-OR1)
+REFUSED_REST_S = 6 * 3600
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 log = logging.getLogger("harness.models")
@@ -22,9 +24,10 @@ class RateLimited(Exception):
 class ModelUnavailable(Exception):
     """No usable answer: an outage (rest the model) or a request it cannot do (do not)."""
 
-    def __init__(self, reason: str, rest: bool = True):
+    def __init__(self, reason: str, rest: bool = True, refused: bool = False):
         super().__init__(reason)
         self.rest = rest
+        self.refused = refused
 
 
 class NoCapacity(Exception):
@@ -137,7 +140,9 @@ class ModelPool:
                     choices.insert(0, (target, scope))
                 continue
             except ModelUnavailable as e:
-                if e.rest:
+                if e.refused:
+                    self._cool_until[(scope.name, target.model)] = self.clock() + REFUSED_REST_S
+                elif e.rest:
                     self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
                 last = scope.name
                 self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})

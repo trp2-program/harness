@@ -1,6 +1,14 @@
 import pytest
 
-from harness.models.pool import Completion, ModelPool, NoCapacity, RateLimited, Scope, Target
+from harness.models.pool import (
+    Completion,
+    ModelPool,
+    ModelUnavailable,
+    NoCapacity,
+    RateLimited,
+    Scope,
+    Target,
+)
 
 
 class FakeClock:
@@ -22,6 +30,8 @@ class FakeTransport:
         self.calls.append((key, model))
         if self.behaviour.get(key) == "limited":
             raise RateLimited(retry_after=30)
+        if self.behaviour.get(key) == "refuses":
+            raise ModelUnavailable(f"{model}: refused by the provider's filter", refused=True)
         return Completion(text='{"ok": true}', model=model, input_tokens=100, output_tokens=20)
 
 
@@ -325,3 +335,21 @@ def test_a_timed_out_answer_does_not_rest_the_model():
 
     assert _unavailable("m", timeout).rest is False
     assert _unavailable("m", server).rest is True
+
+
+async def test_a_model_that_refuses_is_not_asked_again_for_hours():
+    clock = FakeClock()
+    strict, other = FakeTransport({"k1": "refuses"}), FakeTransport({"k2": "ok"})
+    models = pool(
+        {"strict": strict, "other": other},
+        [Scope("strict", "k1"), Scope("other", "k2")],
+        {"examine": [Target("strict", "m1"), Target("other", "m2")]},
+        clock=clock,
+    )
+
+    await models.complete("examine", MSG)
+    clock.t += 3600
+    await models.complete("examine", MSG)
+
+    assert strict.calls == [("k1", "m1")]
+    assert len(other.calls) == 2
