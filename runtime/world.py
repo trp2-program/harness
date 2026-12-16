@@ -105,7 +105,7 @@ def _text(result: dict) -> str:
 
 
 def unwrap(tool: str, body):
-    """Sim Hours answers {ok, data, error, grade}; a service's data is {status, response}. Returns the response."""
+    """Unwraps {ok, data, error, grade} and a service's {status, response}; returns the response."""
     if isinstance(body, dict) and {"ok", "data"} <= body.keys():
         if not body["ok"]:
             error = body.get("error") or {}
