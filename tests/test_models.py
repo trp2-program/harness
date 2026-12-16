@@ -310,3 +310,18 @@ async def test_a_token_per_minute_limit_shrinks_the_answer_room_or_skips_the_mod
     await models.complete("implement", [{"role": "user", "content": "x" * 21000}], max_tokens=16000)
 
     assert seen == [("oss", 6700), ("free", 16000)]
+
+
+def test_a_timed_out_answer_does_not_rest_the_model():
+    import httpx
+    import openai
+
+    from harness.models.transports import _unavailable
+
+    timeout = openai.APITimeoutError(request=httpx.Request("POST", "https://x.test"))
+    server = openai.InternalServerError(
+        "down", response=httpx.Response(503, request=timeout.request), body=None
+    )
+
+    assert _unavailable("m", timeout).rest is False
+    assert _unavailable("m", server).rest is True

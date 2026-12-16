@@ -21,10 +21,9 @@ def _retry_after(err) -> float:
 
 def _unavailable(model: str, err) -> ModelUnavailable:
     status = getattr(err, "status_code", None)
-    # 4xx is about this request; anything else is the service
-    return ModelUnavailable(
-        f"{model}: {type(err).__name__} {str(err)[:300]}", rest=not (status and status < 500)
-    )
+    # 4xx and a long answer running out of time are about this request; anything else is the service
+    about_request = (status and status < 500) or "Timeout" in type(err).__name__
+    return ModelUnavailable(f"{model}: {type(err).__name__} {str(err)[:300]}", rest=not about_request)
 
 
 class OpenAICompatible:
