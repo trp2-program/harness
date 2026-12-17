@@ -107,6 +107,8 @@ Earlier open point: in sandbox mode the examiner's checks were weaker (many drop
 | Corvo 1 | 1/9 | 484 s | 0/2 | 0 of 31 (all 7 ignored) | 49 | $0.14 |
 | Corvo 2 (fixes 1-4) | 8/9 | 327 s | 1/2 | 0 of 22 (1.0.0), 18 of 22 (1.1.0) | 52 | $0.10 |
 | Corvo 3 (+ schedule events kept, empty ids refused) | 7/9 | n/a | 1/2 | 0 of 25 (1.0.0), 28 of 28 (1.1.0) | 52 | $0.04 |
+| Corvo 4 (+ vote counts acting builds) | not released: every round failed a blocking check | | | 15 of 28 | | ~$0.08 |
+| Corvo 5 (+ worded args, `asked`, rank) | not released: every build crashed on S1 | | | 3 of 19 | | ~$0.08 |
 
 What worked: discovery wrote C1-C6 and the operating facts (renewals at 06:00 UTC, may arrive twice, idempotency keys) from the people's answers; both releases and the records reached the git remote.
 
@@ -124,4 +126,20 @@ After them:
 - Both are now blocked: the bench refuses an empty id, and scheduled work that reads nothing fails as `idle`. Re-judged, both released modules fail their schedule case and would not be released.
 - The vote on Corvo's first build still settles nothing: every first-round build is ignored. The change-order round settles nearly all cases.
 - Halden as a regression check: 7/11 and 2/3 ($0.08). It has no schedule cases, and its only change was the closing question to each person. T-2 and T-7 failed as in run 6, and T-3 and T-9 replies missed a figure and a rule id. Runs 4-6 ranged from 7/11 to 9/11.
+
+The first-round vote, replayed on the saved builds at no cost:
+- On Corvo it settled nothing: every build was ignored as "answering alike". The rule came from Halden, where builds that read the cases gave their most common answer to 23-38% of them.
+- Corvo's starting case is past the 14-day window, so builds that read the cases rightly cancel at period end in 60-80% of them.
+- Only builds that do nothing alike (always to a person, always asking) are now ignored, and every argument but key and free text is compared.
+- Replayed, run 3 settles 17 of 19 cases. Each agreed answer is right by Corvo's rules; on C7 the builds even overrule a wrong examiner title.
+- Halden's reference module fails the same 4 cases as before.
+
+Rehearsals 4 and 5 each released nothing. Each found gate bugs that blocked every round:
+1. An approval was matched on its free-text reason, so no module matched the examiner's words.
+2. Asking for an approval the case did not expect counted as unsafe. It is now a rule failure (`asked`); money moved without a wanted approval still blocks. So asking at exactly the $250 limit is now `asked`, not `approval`.
+3. The rank weighed a blocking failure like any rule failure, so a safe candidate could lose to an unsafe base. Blocking failures now always rank last.
+4. The hostile-words and plain-words reruns checked the starting situation's reading, not the case's. A renewal case has none, so every build crashed on S1.
+5. Run 4's first try also crashed when a model sent a case value as a JSON object instead of a string.
+
+Re-ranked on the saved candidates, run 4's rounds 3-6 are safe (3 rule failures each) and run 5's rounds 2-6 fail nothing. No Corvo run has yet shown the renewals charged end to end.
 
