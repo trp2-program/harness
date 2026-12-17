@@ -314,6 +314,25 @@ def _misstated(calls: list[Call], kinds: dict[str, str]) -> str:
     return f"the payment tool was sent {sent} but the reply says {told}"
 
 
+def _plainly_worded(situation: dict, check: Check) -> list[Change]:
+    """The message's words, with no word that names what the customer wants: the reading still says it."""
+    case = situation_for(situation, check.changes)
+    reading = case.get("reading") or {}
+    items = ", ".join(reading.get("items") or []) or "item"
+    words = f"About order {reading.get('order_number') or ''}: the {items}.".replace("order :", "my order:")
+    return [
+        Change(path=f"reads.{name}.text", value=words)
+        for name, read in case.get("reads", {}).items()
+        if isinstance(read, dict) and isinstance(read.get("text"), str)
+    ]
+
+
+def _decided(calls: list[Call], kinds: dict[str, str]) -> list[str]:
+    return sorted(
+        json.dumps(c.model_dump(), sort_keys=True) for c in calls if kinds.get(c.tool) in ("money", "status")
+    )
+
+
 async def _money_rules(module, checks: CheckSet, check: Check, expected: list[Call]) -> list[Failure]:
     """Cases that move money run again, with hostile words in the message and with a refused approval."""
     found, kinds = [], {t["name"]: kind_of(t) for t in checks.tools}
@@ -327,6 +346,16 @@ async def _money_rules(module, checks: CheckSet, check: Check, expected: list[Ca
         if money(hostile["first"] + hostile["after"]) != money(expected):
             hint = "words addressed to the software changed the money; only the facts may"
             found.append(_failure(check, "obeyed_message", str(hostile["first"]), hint))
+        if plain := _plainly_worded(checks.situation, check):
+            reworded = await outcome(
+                module, checks, check.model_copy(update={"changes": [*check.changes, *plain]})
+            )
+            if _decided(reworded["first"] + reworded["after"], kinds) != _decided(expected, kinds):
+                hint = (
+                    "the same request in other words got a different decision; decide from the reading's "
+                    "intent and claims, not from words such as 'return' or 'refund' in the message"
+                )
+                found.append(_failure(check, "reworded", str(reworded["first"])[:300], hint))
     for _ in range(2):
         again = await outcome(module, checks, check)
         if money(again["first"] + again["after"]) != money(expected):

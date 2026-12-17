@@ -486,3 +486,28 @@ async def test_a_case_the_builds_do_not_settle_still_gets_the_checks_every_case_
     assert kept["stopped working"].open
     assert not (await gate.judge(builds[2])).safe
     assert (await gate.judge(builds[0])).passed
+
+
+KEYWORD_TEST = (
+    (
+        '"ticket_id": ticket_id}',
+        '"ticket_id": ticket_id, "words": read("helpdesk_get_ticket", ticket_id=ticket_id)["text"]}',
+    ),
+    (
+        '    tid = t["ticket_id"]\n',
+        '    tid = t["ticket_id"]\n    if "money" not in t["words"].lower():\n'
+        '        return on_error(event, "no")\n',
+    ),
+)
+
+
+async def test_a_module_that_decides_from_keywords_in_the_words_and_not_the_reading_is_caught():
+    """A sandbox build sent "I'd like my money back" to a person because the words did not say "return"."""
+    source = SOURCE
+    for old, new in KEYWORD_TEST:
+        assert source.count(old) == 1
+        source = source.replace(old, new)
+
+    failures = await run_checks(module_from(source), check_set())
+
+    assert "day30" in {f.check_id for f in failures if f.kind == "reworded"}
