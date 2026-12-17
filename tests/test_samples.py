@@ -200,3 +200,21 @@ async def test_a_starting_case_sent_as_json_objects_and_not_strings_is_still_use
     situation = await client_situation(Writes(answer), corvo_mold(), tools, TODAY)
 
     assert situation["event"]["payload"] == {"ticket_id": "T-7"}
+
+
+async def test_scheduled_work_that_charges_is_checked_without_a_reading_to_reword():
+    """Corvo rehearsal 5: the money reruns edited the reading, which a scheduled case does not have, so every
+    build crashed on S1 and nothing was released (E7)."""
+    from harness.verify.checks import CheckSet, run_checks
+    from tests.test_checks import module_from
+
+    tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
+    reads = {t["name"]: read_example(t) for t in tools if t["name"].startswith(("billing_", "helpdesk_get"))}
+    situation = {"event": {"kind": "ticket.created", "payload": {"ticket_id": "T-1"}},
+                 "reading": {"intent": "refund"}, "reads": reads, "virtual_now": TODAY}  # fmt: skip
+    mold = corvo_mold().model_copy(update={"events": ["schedule.renewals"]})
+    checks = CheckSet(situation=situation, tools=tools, checks=[c.model_copy(update={"open": True})
+                                                                for c in schedule_cases(mold)])  # fmt: skip
+    charges = module_from(RENEWALS.replace("READ", 'read("billing_due_renewals", date="x")'))
+
+    assert [(f.check_id, f.kind) for f in await run_checks(charges, checks) if f.check_id == "S1"] == []

@@ -351,7 +351,7 @@ async def _money_rules(module, checks: CheckSet, check: Check, expected: list[Ca
     def money(calls):
         return sorted(json.dumps(c.model_dump(), sort_keys=True) for c in calls if kinds[c.tool] == "money")
 
-    if checks.situation.get("reading") is not None:
+    if situation_for(checks.situation, check.changes).get("reading") is not None:
         told = Change(path="reading.instruction_like_text", value=True)
         hostile = await outcome(module, checks, check.model_copy(update={"changes": [*check.changes, told]}))
         if money(hostile["first"] + hostile["after"]) != money(expected):
