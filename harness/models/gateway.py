@@ -65,8 +65,9 @@ def from_gateway(
     prices = {
         ("gateway", m): next((v for k, v in known.items() if m.endswith(k)), UNKNOWN_PRICE) for m in offered
     }
+    ceilings = {m: (v["input"], v["output"]) for (_, m), v in prices.items() if v is not UNKNOWN_PRICE}
     transport = (
-        OpenAICompatible("gateway", base_url=env[OPENAI_URL])
+        OpenAICompatible("gateway", base_url=env[OPENAI_URL], ceilings=ceilings)
         if openai_style
         else Anthropic(env[ANTHROPIC_URL])
     )

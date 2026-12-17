@@ -83,3 +83,13 @@ def test_each_model_reasons_as_much_as_it_does_on_the_routes_outside_the_sandbox
 
     assert pool.routes["implement"][0].effort == "none"
     assert pool.routes["read"][0].effort == "low"
+
+
+def test_a_listed_model_is_not_refused_for_costing_more_than_the_default_ceiling():
+    pool = from_gateway({**ENV, "SIMHOURS_MODEL_OPENAI_BASE_URL": "https://openrouter.ai/api/v1"},
+                        offered=["xiaomi/mimo-v2.6-flash"])  # fmt: skip
+
+    assert pool.transports["gateway"].ceiling("xiaomi/mimo-v2.6-flash") == {
+        "prompt": 0.14,
+        "completion": 0.28,
+    }
