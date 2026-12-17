@@ -106,6 +106,13 @@ class Pipeline:
         live = self._live.get(product_id)
         if live is None:
             raise RuntimeError(f"no live version of {product_id} to change")
+        self.traffic.hold(product_id)
+        try:
+            await self._make_change(order, product_id, run_id, live)
+        finally:
+            self.traffic.release(product_id)
+
+    async def _make_change(self, order: dict, product_id: str, run_id: str, live) -> None:
         self._show(order, state="building", stage="mold")
         repo = await ProductRepo.open(self.home, product_id, self.workdir / product_id, "")
         issue = await repo.open_issue(

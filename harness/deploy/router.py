@@ -4,6 +4,10 @@ from collections.abc import Awaitable, Callable
 
 from harness.store import Store
 
+HELD = "held until the client's change order is live; the new rules will answer it"
+# decisions on approvals asked under the old rules go to the version that asked
+NEVER_HELD = ("approval.decided",)
+
 
 class NotLive(Exception):
     pass
@@ -16,10 +20,42 @@ class Traffic:
         self.store = store
         self._live: dict[str, Callable[[dict], Awaitable[dict]]] = {}
         self._inflight: dict[tuple[str, str], asyncio.Future] = {}
+        self._held: set[str] = set()
+        self._draining: set[asyncio.Task] = set()
 
     def go_live(self, product_id: str, handler: Callable[[dict], Awaitable[dict]]) -> None:
         """Point a product's traffic at a version; requests already running finish where they started."""
         self._live[product_id] = handler
+        self.release(product_id)
+
+    def hold(self, product_id: str, at_most_s: float = 900) -> None:
+        """A change order was accepted: new work waits for the version that follows the new rules (D56).
+
+        A change that takes longer than at_most_s gives its held work to the old version after all."""
+        self._held.add(product_id)
+        asyncio.get_running_loop().call_later(at_most_s, self.release, product_id)
+
+    def release(self, product_id: str) -> None:
+        """Serve held work with the version live now: the new one, or the old one if the change failed."""
+        if product_id not in self._held:
+            return
+        self._held.discard(product_id)
+        task = asyncio.get_running_loop().create_task(self._drain(product_id))
+        self._draining.add(task)
+        task.add_done_callback(self._draining.discard)
+
+    async def _drain(self, product_id: str) -> None:
+        for held in self.store.deliveries_with(product_id, "deferred", HELD):
+            event = {k: held[k] for k in ("product_id", "request_id", "kind", "virtual_now", "payload")}
+            event["source"] = "webhook" if held["request_id"].startswith("webhook:") else "deliver"
+            try:
+                status, version, summary = await self._serve(event)
+            except Exception as e:  # noqa: BLE001 - one held request failing must not keep the rest waiting
+                status, version, summary = "rejected", None, f"{type(e).__name__}: {e}"[:500]
+            self.store.finish_delivery(
+                product_id, held["request_id"], status=status, served_by_version=version,
+                summary=summary, answered_at=time.time(),
+            )  # fmt: skip
 
     def is_live(self, run_id: str | None) -> bool:
         return self.store.product_of_run(run_id) in self._live
@@ -90,6 +126,8 @@ class Traffic:
             self._inflight.pop(key, None)
 
     async def _serve(self, event: dict) -> tuple[str, str | None, str]:
+        if event["product_id"] in self._held and event["kind"] not in NEVER_HELD:
+            return "deferred", None, HELD
         live = self._live.get(event["product_id"])
         if live is None:
             return "rejected", None, f"no live version of product {event['product_id']}"

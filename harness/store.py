@@ -145,6 +145,23 @@ class Store:
             )
         return self.get_delivery(delivery["product_id"], delivery["request_id"])
 
+    def finish_delivery(self, product_id: str, request_id: str, **fields) -> None:
+        """A held delivery's final answer replaces the deferred one."""
+        sets = ", ".join(f"{k} = :{k}" for k in fields)
+        with self._lock:
+            self._db.execute(
+                f"UPDATE deliveries SET {sets} WHERE product_id = :product_id AND request_id = :request_id",
+                _encode({**fields, "product_id": product_id, "request_id": request_id}),
+            )
+
+    def deliveries_with(self, product_id: str, status: str, summary: str) -> list[dict]:
+        rows = self._db.execute(
+            "SELECT * FROM deliveries WHERE product_id = ? AND status = ? AND summary = ? "
+            "ORDER BY received_at",
+            (product_id, status, summary),
+        ).fetchall()
+        return [_decode(r) for r in rows]
+
     def get_delivery(self, product_id: str, request_id: str) -> dict | None:
         row = self._db.execute(
             "SELECT * FROM deliveries WHERE product_id = ? AND request_id = ?", (product_id, request_id)
