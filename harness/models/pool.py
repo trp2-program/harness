@@ -25,10 +25,20 @@ class RateLimited(Exception):
 class ModelUnavailable(Exception):
     """No usable answer: an outage (rest the model) or a request it cannot do (do not)."""
 
-    def __init__(self, reason: str, rest: bool = True, refused: bool = False):
+    def __init__(
+        self,
+        reason: str,
+        rest: bool = True,
+        refused: bool = False,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        charged_usd: float | None = None,
+    ):
         super().__init__(reason)
         self.rest = rest
         self.refused = refused
+        # an answer that came back unusable was still paid for
+        self.input_tokens, self.output_tokens, self.charged_usd = input_tokens, output_tokens, charged_usd
 
 
 def _an_object(text: str) -> bool:
@@ -150,6 +160,8 @@ class ModelPool:
                     choices.insert(0, (target, scope))
                 continue
             except ModelUnavailable as e:
+                paid = self._cost(target, e.input_tokens, e.output_tokens)
+                self.spent_usd += paid if e.charged_usd is None else float(e.charged_usd)
                 if e.refused:
                     self._cool_until[(scope.name, target.model)] = self.clock() + REFUSED_REST_S
                 elif e.rest:

@@ -82,10 +82,15 @@ class OpenAICompatible:
         except openai.APIError as e:
             raise _unavailable(model, e) from e
         usage, choice = r.usage, r.choices[0]
+        paid = {
+            "input_tokens": usage.prompt_tokens if usage else 0,
+            "output_tokens": usage.completion_tokens if usage else 0,
+            "charged_usd": (getattr(usage, "model_extra", None) or {}).get("cost") if usage else None,
+        }
         if choice.finish_reason == "content_filter":
-            raise ModelUnavailable(f"{model}: refused by the provider's filter", refused=True)
+            raise ModelUnavailable(f"{model}: refused by the provider's filter", refused=True, **paid)
         if choice.finish_reason == "length" or not choice.message.content:
-            raise ModelUnavailable(f"{model}: answer cut off or empty", rest=False)
+            raise ModelUnavailable(f"{model}: answer cut off or empty", rest=False, **paid)
         return Completion(
             text=choice.message.content,
             model=model,

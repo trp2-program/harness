@@ -30,6 +30,9 @@ class FakeTransport:
         self.calls.append((key, model))
         if self.behaviour.get(key) == "limited":
             raise RateLimited(retry_after=30)
+        if self.behaviour.get(key) == "cut":
+            raise ModelUnavailable(f"{model}: answer cut off or empty", rest=False, input_tokens=100,
+                                   output_tokens=10_000)  # fmt: skip
         if self.behaviour.get(key) == "refuses":
             raise ModelUnavailable(f"{model}: refused by the provider's filter", refused=True)
         text = "0.5" if self.behaviour.get(key) == "number" else '{"ok": true}'
@@ -414,3 +417,17 @@ async def test_an_answer_that_is_not_the_json_object_asked_for_goes_to_the_next_
 
     assert out.model == "m2"
     assert p.spent_usd > 0
+
+
+async def test_answers_cut_off_still_count_against_the_cap():
+    """134 cut-off answers once cost $3.66 while the pool counted none of it."""
+    t = FakeTransport({"k1": "cut"})
+    p = pool({"a": t}, [Scope("a", "k1")], {"examine": [Target("a", "m1")]},
+             prices={("a", "m1"): {"input": 1.0, "output": 10.0}}, cap_usd=0.25)  # fmt: skip
+
+    for _ in range(5):
+        with pytest.raises(NoCapacity):
+            await p.complete("examine", MSG, max_tokens=10_000)
+
+    assert p.spent_usd >= 0.2
+    assert len(t.calls) <= 3
