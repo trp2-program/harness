@@ -94,6 +94,9 @@ class FakeSupervisor:
     async def retire(self, running):
         self.retired.append(running.version)
 
+    async def clear_leftovers(self):
+        pass
+
 
 @pytest.fixture
 async def factory(tmp_path):
