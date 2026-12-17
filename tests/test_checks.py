@@ -435,3 +435,14 @@ async def test_builds_that_answer_every_case_the_same_way_have_no_vote(tmp_path)
     votes = json.loads((tmp_path / "gate" / "votes.json").read_text(encoding="utf-8"))
     assert votes["models"] == ["a", "b", "c"]
     assert votes["ignored"] == 4
+
+
+async def test_money_moved_that_differs_from_what_the_reply_says_is_caught():
+    """A sandbox build told the customer $172.00 but refunded the full $180.00 line."""
+    failures = await failures_with(
+        '"line_id": lid, "amount": amount},', '"line_id": lid, "amount": amount + LABEL_FEE},'
+    )
+
+    misstated = [f for f in failures if f.kind == "misstated"]
+    assert misstated
+    assert "$" in misstated[0].hint

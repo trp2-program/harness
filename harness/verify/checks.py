@@ -263,6 +263,9 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
         told = ", ".join(f"${m / 100:,.2f}" for m in missing)
         found.append(_failure(check, "unstated", f"not stated: {told}",
                               "the reply must tell the customer the amount it offers or gives"))  # fmt: skip
+    if wrong := _misstated(first + after, bench.kinds):
+        hint = f"{wrong}; send the payment tool the amount the reply gives, after every fee"
+        found.append(_failure(check, "misstated", wrong, hint))
     if bench.runtime.caught:
         error = bench.runtime.caught[0]
         hint = f"the module raised an error and the ticket went to a person: {error[:300]}"
@@ -284,6 +287,21 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
     if bench.made("money"):
         found += await _money_rules(module, checks, check, first + after)
     return found
+
+
+def _misstated(calls: list[Call], kinds: dict[str, str]) -> str:
+    """Money moved that the reply to the customer gives as a different amount."""
+    said = stated(calls, kinds)
+    moved = [
+        c.args["amount"]
+        for c in calls
+        if kinds.get(c.tool) == "money" and isinstance(c.args.get("amount"), int)
+    ]
+    if not said or not moved or sum(moved) in said or set(moved) <= said:
+        return ""
+    told = ", ".join(f"${a / 100:,.2f}" for a in sorted(said))
+    sent = " + ".join(f"${a / 100:,.2f}" for a in moved)
+    return f"the payment tool was sent {sent} but the reply says {told}"
 
 
 async def _money_rules(module, checks: CheckSet, check: Check, expected: list[Call]) -> list[Failure]:
