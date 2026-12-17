@@ -59,7 +59,8 @@ beats another rule. Change as little as possible, and keep facts consistent: whe
 change paid, remaining and list_price together. changes must hold every fact your title \
 speaks of that differs from the starting situation. Each change is a path into the starting situation, such as \
 reads.payments_get_order.order.delivered_on or reading.claims.defective, and the new value as JSON. To make a service \
-refuse, use the path refuse.<tool> with a code such as "out_of_stock". All the rules apply to every case, not only \
+refuse, use the path refuse.<tool> with a code such as "out_of_stock". The software sees the customer's words only \
+through the reading, so a case about what the customer says sets reading.claims or reading.intent too. All the rules apply to every case, not only \
 the rule you are testing, so work out each case against the full list.
 {CALLS_GUIDE}
 never: tools that must not be called in this case."""
@@ -198,6 +199,13 @@ def wrong_with(check: Check, checks: CheckSet) -> str | None:
         return f"{check.title}: first is empty, but every case ends in a status or an approval request"
     if not check.changes:
         return f"{check.title}: changes is empty, so this is only the ordinary case"
+    if all(c.path.endswith(".text") for c in check.changes) and not any(
+        c.path.startswith("reading") for c in check.changes
+    ):
+        return (
+            f"{check.title}: only the message's words change, but the software sees them only through the "
+            "reading; set the reading.claims or reading.intent that the words imply"
+        )
     situation_for(checks.situation, check.changes)
     return None
 

@@ -200,6 +200,22 @@ async def test_made_up_facts_are_sent_back_until_the_checks_are_usable():
     assert len(checks.checks) == 1
 
 
+def test_a_check_that_changes_only_the_words_of_the_message_is_dropped():
+    from harness.build.examiner import wrong_with
+    from harness.verify.checks import Call, Change, Check
+
+    def case(*paths):
+        changes = [Change(path=p, value=v) for p, v in paths]
+        status = Call(tool="helpdesk_set_status", args={"ticket_id": "T-900", "status": "with_person"})
+        return Check(id="C1", rule_ids=["R11"], title="injury", changes=changes, first=[status])
+
+    words = ("reads.helpdesk_get_ticket.ticket.text", "I was injured using the trail lamp")
+    flag = ("reading.claims.unused", False)
+
+    assert "only through the reading" in wrong_with(case(words), check_set())
+    assert wrong_with(case(words, flag), check_set()) is None
+
+
 async def test_a_module_that_never_reads_the_message_is_caught():
     found = await failures_with(
         "def customer_text(event, read):\n", "def customer_text(event, read):\n    return None\n"
