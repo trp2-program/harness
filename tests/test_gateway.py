@@ -96,3 +96,14 @@ def test_a_listed_model_is_not_refused_for_costing_more_than_the_default_ceiling
         "prompt": 0.14,
         "completion": 0.28,
     }
+
+
+def test_the_cheap_qwen4_is_seated_never_qwen4_max():
+    many = ["qwen/qwen4-max", "qwen/qwen4-max-thinking", *OFFERED]
+    seats = ["implement", "implement_mimo", "implement_qwen"]
+
+    pool = from_gateway(ENV, offered=many, seats=seats)
+
+    used = {t.model for targets in pool.routes.values() for t in targets}
+    assert "qwen/qwen4-35b-a3b" in used
+    assert not {m for m in used if "max" in m}

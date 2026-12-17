@@ -53,7 +53,7 @@ def build_pool(env=os.environ, path: Path = DEFAULT_CONFIG, spent_usd: float = 0
         routes={role: [parse_target(s) for s in specs] for role, specs in cfg["routes"].items()},
         limits=by_target("limits"),
         prices=by_target("prices"),
-        spent_usd=spent_usd,
+        spent_usd=max(0.0, spent_usd - cfg.get("cap_counted_from_usd", 0.0)),
         cap_usd=cfg.get("cap_usd", 5.50),
         patience_s=cfg.get("patience_s"),
         timeout_s=cfg.get("timeout_s"),

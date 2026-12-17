@@ -1,7 +1,7 @@
 # Role → ordered targets (D27, D44, D45: free tiers only, no paid model). Limits are per quota scope (Gemini project, Groq organisation).
 routes:
   # short calls: turn one answer into mold fields, pick the next question
-  discover_small: [groq/openai/gpt-oss-120b@low, groq/openai/gpt-oss-20b@low, gemini/gemini-3.8-flash@low]
+  discover_small: [groq/openai/gpt-oss-120b@low, openrouter/qwen/qwen4-35b-a3b@none, groq/openai/gpt-oss-20b@low, gemini/gemini-3.8-flash@low]
   # long calls: write the whole mold from all answers
   # @low: hidden reasoning counts as output and cut these long answers off; Haiku thinks too long even at low
   discover: [gemini/gemini-3.8-flash@low, groq/openai/gpt-oss-120b@low, openrouter/deepseek/deepseek-v4.1-flash@none, openrouter/nvidia/nemotron-3-ultra-550b-a55b:free]
@@ -16,12 +16,12 @@ routes:
   plan_qwen: [openrouter/qwen/qwen4-35b-a3b@none, openrouter/xiaomi/mimo-v2.6-flash@none]
   implement_qwen: [openrouter/qwen/qwen4-35b-a3b@none, openrouter/xiaomi/mimo-v2.6-flash@none]
   # checks come from another family than the builder's first; Haiku only when they fail
-  examine: [groq/openai/gpt-oss-120b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
-  examine_change: [groq/openai/gpt-oss-120b, groq/openai/gpt-oss-20b, openrouter/deepseek/deepseek-v4.1-flash@none]
-  examine_last: [openrouter/deepseek/deepseek-v4.1-flash@none, groq/openai/gpt-oss-120b]
+  examine: [groq/openai/gpt-oss-120b, openrouter/qwen/qwen4-35b-a3b@none, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
+  examine_change: [groq/openai/gpt-oss-120b, openrouter/qwen/qwen4-35b-a3b@none, groq/openai/gpt-oss-20b, openrouter/deepseek/deepseek-v4.1-flash@none]
+  examine_last: [openrouter/deepseek/deepseek-v4.1-flash@none, groq/openai/gpt-oss-120b, openrouter/qwen/qwen4-35b-a3b@none]
   # settles a check the product fails: neither the builder's nor the examiner's model comes first
-  referee: [gemini/gemini-3.8-flash, groq/openai/gpt-oss-20b, openrouter/deepseek/deepseek-v4.1-flash@none]
-  read: [groq/openai/gpt-oss-120b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
+  referee: [openrouter/qwen/qwen4-35b-a3b@none, gemini/gemini-3.8-flash, groq/openai/gpt-oss-20b, openrouter/deepseek/deepseek-v4.1-flash@none]
+  read: [groq/openai/gpt-oss-120b, openrouter/qwen/qwen4-35b-a3b@none, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
 # the seven round-1 builds: 3 DeepSeek, 2 MiMo, 2 Qwen (E5)
 panel: [implement, implement_mimo, implement_qwen, implement, implement_mimo, implement_qwen, implement]
 limits:
@@ -41,14 +41,16 @@ prices:
   openrouter/deepseek/deepseek-v4.1-flash: {input: 0.10, output: 0.60}
   openrouter/xiaomi/mimo-v2.6-flash: {input: 0.14, output: 0.28}
   openrouter/qwen/qwen4-35b-a3b: {input: 0.03, output: 0.18}
-# hard cap for the whole project; a call that could pass it is refused (D50)
-cap_usd: 6.0
+# hard cap on new spend, counted from the key's total when it was set; a call that could pass it is refused (D50)
+# 17 Dec 2026 (user): $1.40 from $7.553, so the key's total may not go past $8.953
+cap_usd: 1.40
+cap_counted_from_usd: 7.553
 # D58: in the sandbox only Sim Hours' gateway exists. Each role takes the offered models that match these, in order;
 # the examiner and referee skip the builder's family; the other voter seats take the next families
 sandbox:
-  build: [deepseek-v4.1-flash, deepseek-v4, deepseek, mimo, qwen4, claude-haiku, claude-sonnet, gpt-oss-120b, gemini]
-  small: [gpt-oss-120b, gpt-oss-20b, qwen4, claude-haiku, gemini, deepseek, mimo]
-  check: [gpt-oss-120b, qwen4, claude-haiku, gemini, mimo, deepseek]
+  build: [deepseek-v4.1-flash, deepseek-v4, deepseek, mimo, qwen4-35b-a3b, claude-haiku, claude-sonnet, gpt-oss-120b, gemini]
+  small: [gpt-oss-120b, gpt-oss-20b, qwen4-35b-a3b, claude-haiku, gemini, deepseek, mimo]
+  check: [gpt-oss-120b, qwen4-35b-a3b, claude-haiku, gemini, mimo, deepseek]
   roles: {plan: build, implement: build, amend: build, examine_last: build, discover: build, discover_small: small,
           read: small, examine: check, examine_change: check, referee: check}
   # if the gateway will not list its models

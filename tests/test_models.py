@@ -431,3 +431,13 @@ async def test_answers_cut_off_still_count_against_the_cap():
 
     assert p.spent_usd >= 0.2
     assert len(t.calls) <= 3
+
+
+def test_the_cap_counts_only_what_was_spent_after_it_was_set():
+    from harness.models.config import build_pool
+
+    p = build_pool(env={"OPENROUTER_API_KEYS": "k"}, spent_usd=8.0)
+
+    assert p.cap_usd == 1.40
+    assert round(p.spent_usd, 3) == round(8.0 - 7.553, 3)
+    assert build_pool(env={}, spent_usd=2.0).spent_usd == 0.0
