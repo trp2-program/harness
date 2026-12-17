@@ -8,15 +8,13 @@ builders see that client's data, not Halden's.
 import asyncio
 import json
 import logging
-import re
 
 from harness.build.services import NOTES, read_example, starting_situation
-from harness.discovery.mold import STR, Mold, _ask, _list, _obj
+from harness.discovery.mold import STR, Mold, _ask, _list, _obj, scheduled_in
 from harness.verify.checks import kind_of
 from runtime.contract import Reading
 
 log = logging.getLogger("harness.samples")
-SCHEDULE = re.compile(r"\bschedule\.[a-z][a-z0-9_]*")
 QUERY_ARGS = ("query", "q", "search")
 
 
@@ -188,11 +186,8 @@ async def client_situation(
 
 
 def schedule_kinds(mold: Mold | None) -> list[str]:
-    """The scheduled deliveries the spec names, such as schedule.renewals."""
-    if mold is None:
-        return []
-    text = json.dumps(mold.model_dump())
-    return sorted(set(SCHEDULE.findall(text)))
+    """The scheduled deliveries the interview or the spec names, such as schedule.renewals."""
+    return scheduled_in(json.dumps(mold.model_dump())) if mold else []
 
 
 def schedule_cases(mold: Mold | None) -> list:

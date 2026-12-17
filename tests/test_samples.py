@@ -112,3 +112,15 @@ async def test_the_starting_case_is_this_clients_own_and_keeps_every_example_sha
     assert situation["event"]["payload"] == {"ticket_id": "T-7", "order_id": ""}
     assert situation["reading"]["email"] == "zoe@example.com"
     assert situation["virtual_now"] == TODAY
+
+
+def test_a_scheduled_delivery_heard_in_the_interview_is_kept_when_the_spec_paraphrases_it():
+    """The spec writer turned "arrives as schedule.renewals each morning" into "each morning charge" (E7)."""
+    from harness.discovery.mold import scheduled_in
+
+    heard = scheduled_in("The renewal job arrives as schedule.renewals each morning. See schedule.renewals.")
+    mold = corvo_mold().model_copy(update={"events": heard})
+
+    assert heard == ["schedule.renewals"]
+    assert [c.title for c in schedule_cases(mold)] == ["the schedule.renewals delivery"]
+

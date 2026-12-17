@@ -22,6 +22,13 @@ NUMBERED_CLAUSE = re.compile(r"^\s*([A-Z]{1,3}\d{1,3})[.:)]?\s+(\S.{15,})$", re.
 WINDOW_DAY = re.compile(r"within (\d+) days|\bday (\d+)", re.I)
 
 
+SCHEDULE = re.compile(r"\bschedule\.[a-z][a-z0-9_]*")
+
+
+def scheduled_in(text: str) -> list[str]:
+    return sorted(set(SCHEDULE.findall(text)))
+
+
 class MoldError(Exception):
     pass
 
@@ -52,6 +59,8 @@ class Mold(BaseModel):
     decisions: list[dict] = Field(default_factory=list)
     success: list[dict] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
+    # scheduled deliveries named in the interview, kept even when the rules paraphrase them
+    events: list[str] = Field(default_factory=list)
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -186,6 +195,7 @@ async def write_mold(
         decisions=rest.get("decisions", []),
         success=success,
         findings=[*missing, *check_money(money)],
+        events=scheduled_in(f"{talk.brief}\n{talk.as_text()}"),
     )
 
 
