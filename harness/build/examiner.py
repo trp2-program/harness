@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from harness.build.builder import mold_as_text
 from harness.build.samples import schedule_kinds
 from harness.build.services import as_text, starting_situation
-from harness.discovery.mold import Mold
+from harness.discovery.mold import Mold, from_json
 from harness.models import patient
 from harness.verify.checks import Call, Change, Check, CheckSet, kind_of, situation_for
 
@@ -139,8 +139,10 @@ def _path(path: str, situation: dict) -> str:
     return path
 
 
-def _value(text: str):
+def _value(text):
     """A changed value as the model wrote it: JSON, JSON with trailing words, a Python literal, or bare text."""
+    if text is not None and not isinstance(text, str):
+        return text
     text = (text or "").strip()
     try:
         return json.loads(text)
@@ -249,7 +251,7 @@ async def second_opinion(models, mold: Mold, checks: CheckSet, check: Check, sle
 def _calls(raw: list[dict]) -> list[Call]:
     calls = []
     for c in raw:
-        args = json.loads(c.get("args_json") or "{}")
+        args = from_json(c.get("args_json") or "{}")
         calls.append(Call(tool=c["tool"], args=args if isinstance(args, dict) else {}))
     return calls
 

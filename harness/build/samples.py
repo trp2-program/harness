@@ -10,7 +10,7 @@ import json
 import logging
 
 from harness.build.services import NOTES, read_example, starting_situation
-from harness.discovery.mold import STR, Mold, _ask, _list, _obj, scheduled_in
+from harness.discovery.mold import STR, Mold, _ask, _list, _obj, from_json, scheduled_in
 from harness.verify.checks import kind_of
 from runtime.contract import Reading
 
@@ -119,7 +119,7 @@ async def written_examples(models, mold: Mold, tools: list[dict], found: dict, s
     names = {t["name"] for t in wanted}
     for entry in raw.get("examples", []):
         try:
-            answer = json.loads(entry["answer_json"])
+            answer = from_json(entry["answer_json"])
         except (ValueError, KeyError, TypeError):
             continue
         if entry.get("tool") in names and isinstance(answer, dict):
@@ -166,9 +166,9 @@ async def client_situation(
     ]
     try:
         raw = await _ask(models, messages, SITUATION_SCHEMA, 4000, sleep)
-        payload = json.loads(raw["event_payload_json"])
-        reading = Reading.model_validate(json.loads(raw["reading_json"])).model_dump()
-        written = {e["tool"]: json.loads(e["answer_json"]) for e in raw["reads"]}
+        payload = from_json(raw["event_payload_json"])
+        reading = Reading.model_validate(from_json(raw["reading_json"])).model_dump()
+        written = {e["tool"]: from_json(e["answer_json"]) for e in raw["reads"]}
     except Exception as e:  # noqa: BLE001 - the notes' situation is still a usable start
         log.warning("no starting situation for this client: %s", e)
         return None

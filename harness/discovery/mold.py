@@ -25,6 +25,11 @@ WINDOW_DAY = re.compile(r"within (\d+) days|\bday (\d+)", re.I)
 SCHEDULE = re.compile(r"\bschedule\.[a-z][a-z0-9_]*")
 
 
+def from_json(value):
+    """A field asked for as a JSON string; some models send the JSON itself."""
+    return json.loads(value) if isinstance(value, str) else value
+
+
 def scheduled_in(text: str) -> list[str]:
     return sorted(set(SCHEDULE.findall(text)))
 

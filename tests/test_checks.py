@@ -307,6 +307,13 @@ def test_a_changed_value_written_loosely_is_still_read():
     ]
 
 
+def test_a_changed_value_given_as_json_itself_and_not_as_a_string_is_kept():
+    """Corvo rehearsal 4: a model ignored the schema and sent value_json as an object (E7)."""
+    from harness.build.examiner import _value
+
+    assert [_value(v) for v in ({"a": 1}, [1, 2], 503, True, None)] == [{"a": 1}, [1, 2], 503, True, None]
+
+
 def test_a_fact_path_written_with_list_brackets_or_no_reads_prefix_is_understood():
     from harness.build.examiner import _path
 

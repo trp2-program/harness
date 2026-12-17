@@ -186,3 +186,17 @@ async def test_scheduled_work_that_reads_nothing_has_done_nothing():
 
     assert [(f.check_id, f.kind) for f in blind] == [("S1", "idle")]
     assert looked == []
+
+
+async def test_a_starting_case_sent_as_json_objects_and_not_strings_is_still_used():
+    tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
+    account = read_example(next(t for t in tools if t["name"] == "billing_get_account"))
+    answer = {
+        "event_payload_json": {"ticket_id": "T-7"},
+        "reading_json": {"intent": "refund"},
+        "reads": [{"tool": "billing_get_account", "answer_json": account}],
+    }
+
+    situation = await client_situation(Writes(answer), corvo_mold(), tools, TODAY)
+
+    assert situation["event"]["payload"] == {"ticket_id": "T-7"}
