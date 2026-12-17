@@ -2,6 +2,7 @@
 
 import copy
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -262,14 +263,19 @@ def real_order(order: dict) -> dict:
 SERVICE_TOOLS = [
     name for name in vars(World) if name.split("_")[0] in {"helpdesk", "payments", "teamchat", "policy"}
 ]
+HALDEN = SimpleNamespace(
+    name="Halden Trail", REQUEST=halden.REQUEST, PEOPLE=halden.PEOPLE, answer=halden.answer, world=World,
+    tools=SERVICE_TOOLS,
+)  # fmt: skip
 
 
 class StandIn:
     """Holds the practice and live copies and the virtual clock; tokens pick the copy."""
 
-    def __init__(self, factory_token="factory", app_token="app", start="2026-12-14T09:00:00Z"):
+    def __init__(self, factory_token="factory", app_token="app", start="2026-12-14T09:00:00Z", client=None):
+        self.client = client or HALDEN
         self.tokens = {factory_token: "practice", app_token: "live"}
-        self.copies = {"practice": World(), "live": World()}
+        self.copies = {"practice": self.client.world(), "live": self.client.world()}
         self.now = datetime.fromisoformat(start.replace("Z", "+00:00"))
         self.builds: list[dict] = []
         self.questions: list[dict] = []
@@ -298,8 +304,9 @@ def build_server(standin: StandIn) -> MCPServer:
         if standin.tokens.get(token_of(ctx)) != "practice":
             raise ServiceError("tool_not_allowed")
 
-    for name in SERVICE_TOOLS:
-        method = getattr(World, name)
+    client = standin.client
+    for name in client.tools:
+        method = getattr(client.world, name)
 
         def make(name=name, method=method):
             async def tool(ctx, **kwargs):
@@ -314,8 +321,8 @@ def build_server(standin: StandIn) -> MCPServer:
         """The client's brief, the people you can ask, the virtual clock and the phase."""
         factory_only(ctx)
         return {
-            "client_name": "Halden Trail",
-            "brief": halden.REQUEST,
+            "client_name": client.name,
+            "brief": client.REQUEST,
             "people": [
                 {
                     "id": pid,
@@ -323,7 +330,7 @@ def build_server(standin: StandIn) -> MCPServer:
                     "role": who.split(", ")[1],
                     "suggested_questions": [],
                 }
-                for pid, (who, *_) in halden.PEOPLE.items()
+                for pid, (who, *_) in client.PEOPLE.items()
             ],
             "clock": {"virtual_now": standin.virtual_now()},
             "phase": "shift" if standin.builds else "order",
@@ -337,16 +344,16 @@ def build_server(standin: StandIn) -> MCPServer:
             raise ServiceError("question_limit: 60 questions per order")
         if len(question) > 500:
             raise ServiceError("invalid_request: question is over 500 characters")
-        if persona_id not in halden.PEOPLE:
+        if persona_id not in client.PEOPLE:
             raise ServiceError(f"not_found: person {persona_id}")
-        reply = halden.answer(persona_id, question)
+        reply = client.answer(persona_id, question)
         standin.questions.append({"persona_id": persona_id, "question": question, "answer": reply})
         return {"answer": reply}
 
     @server.tool()
     def practice_reset() -> dict:
         """Put the practice copy of the services back to its starting state."""
-        standin.copies["practice"] = World()
+        standin.copies["practice"] = client.world()
         return {"ok": True}
 
     @server.tool()
