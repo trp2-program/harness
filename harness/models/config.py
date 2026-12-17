@@ -34,15 +34,18 @@ def build_pool(env=os.environ, path: Path = DEFAULT_CONFIG, spent_usd: float = 0
         for key in env.get(var, "").split(",")
         if key.strip()
     ]
-    transports = {p: OpenAICompatible(p) for p in ("gemini", "groq", "openrouter")} | {
-        "anthropic": Anthropic()
-    }
 
     def by_target(section):
         return {
             (t.provider, t.model): v
             for t, v in ((parse_target(k), v) for k, v in cfg.get(section, {}).items())
         }
+
+    listed = {m: (v["input"], v["output"]) for (p, m), v in by_target("prices").items() if p == "openrouter"}
+    transports = {p: OpenAICompatible(p) for p in ("gemini", "groq")} | {
+        "openrouter": OpenAICompatible("openrouter", ceilings=listed),
+        "anthropic": Anthropic(),
+    }
 
     return ModelPool(
         transports=transports,

@@ -373,3 +373,12 @@ async def test_the_providers_own_charge_counts_toward_the_cap_not_the_list_price
     out = await p.complete("examine", MSG)
 
     assert (out.cost_usd, p.spent_usd) == (2.0, 2.0)
+
+
+def test_openrouter_is_asked_for_no_more_than_a_models_listed_price():
+    from harness.models.transports import OpenAICompatible
+
+    transport = OpenAICompatible("openrouter", ceilings={"qwen/qwen4-35b-a3b": (0.02, 0.15)})
+
+    assert transport.ceiling("qwen/qwen4-35b-a3b") == {"prompt": 0.02, "completion": 0.15}
+    assert transport.ceiling("deepseek/deepseek-v4.1-flash") == {"prompt": 0.1, "completion": 0.6}

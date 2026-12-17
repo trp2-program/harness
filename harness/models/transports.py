@@ -29,9 +29,10 @@ def _unavailable(model: str, err) -> ModelUnavailable:
 class OpenAICompatible:
     """Groq, Gemini and OpenRouter through their OpenAI-compatible endpoints."""
 
-    def __init__(self, provider: str, timeout_s: float = 60.0):
+    def __init__(self, provider: str, timeout_s: float = 60.0, ceilings: dict | None = None):
         self.base_url = BASE_URLS[provider]
         self.timeout_s = timeout_s
+        self.ceilings = ceilings or {}
         self._clients: dict[str, openai.AsyncOpenAI] = {}
 
     def _client(self, key: str) -> openai.AsyncOpenAI:
@@ -41,13 +42,18 @@ class OpenAICompatible:
             )
         return self._clients[key]
 
+    def ceiling(self, model: str) -> dict:
+        """US dollars per million tokens: the model's listed price, else a default for unlisted ones."""
+        prompt, completion = self.ceilings.get(model, (0.1, 0.6))
+        return {"prompt": prompt, "completion": completion}
+
     async def complete(
         self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
     ) -> Completion:
         extra = {}
         if "openrouter" in self.base_url:
             # the fastest provider under a price ceiling; without one, the fastest charged 5x the cheapest
-            extra["provider"] = {"sort": "throughput", "max_price": {"prompt": 0.1, "completion": 0.6}}
+            extra["provider"] = {"sort": "throughput", "max_price": self.ceiling(model)}
             extra["usage"] = {"include": True}
         if effort == "none":
             extra["reasoning"] = {"enabled": False}
