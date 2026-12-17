@@ -80,10 +80,14 @@ MiMo, Mistral Small and Qwen3 Coder Next first failed on the $0.10 / $0.60 price
 | Friday setup, 3 families | 10/11 (T-2 replied twice) | 338 s | 3/3 | 31 of 43 | $0.06 |
 | Sandbox 1 | 8/11 | 201 s | 2/3 | 9 of 40 | $0.13 |
 | Sandbox 2, after fixes | 7/11 | 115 s | 3/3 | 11 of 40 | $0.07 |
+| Sandbox 3, voters that do not read the cases ignored (F-VOTE1) | 5/11 | 235 s | 0/3 | 15 of 40 | $0.16 |
+| Sandbox 4, money must match the reply (F-MONEY1) | 8/11 | 259 s | 3/3 | 34 of 40 | $0.09 |
 
 Found and fixed:
 - A ticket created again after its approved refund got a second reply ("Refund of 0¢"); the hand-written reference module did the same. The runtime now answers a second `ticket.created` with the first result (D59). In the Friday-setup run the 223 re-sends during the change then moved no money.
 - Sandbox 1: the gateway's 435-model list put DeepSeek variants on all three seats (families were read from the vendor prefix), the default price ceiling refused MiMo, gpt-oss-20b read T-2 and T-7 without their items (so the module asked which item), and the examiner wrote a check that changed only the message's words, which no module can see, blocking six rounds.
 - Every release commit reached the git remote in both sandbox runs, and `harness-records` held deliveries, ledger, conversations and RELEASES.
 
-Open: in sandbox mode the examiner's checks were weaker (many dropped for made-up fact paths) and the blind builds agreed on far fewer cases, and v1 scored 7-8/11 against 10/11. Two runs cannot tell whether that is the gateway routing or chance.
+Sandbox 3 and 4 (after the examiner dig): re-voting the saved builds showed the examiner was not the cause; in sandbox mode 4 of 7 builds answered nearly every case alike, so no majority formed. With those ignored, run 3's released build still said $172.00 to the customer while refunding the full $180.00 line, and three DeepSeek voters agreed with it. With the `misstated` check, run 4's blind builds agreed on 34 of 40 cases (from 15), its v1 checks fail the reference module 8 times of 36 (run 3: 14 of 28) and v2 passed 3/3. v1's four misses are reply wording (R10, R12 not cited) and T-4 left open.
+
+Earlier open point: in sandbox mode the examiner's checks were weaker (many dropped for made-up fact paths) and the blind builds agreed on far fewer cases, and v1 scored 7-8/11 against 10/11. Two runs cannot tell whether that is the gateway routing or chance.
