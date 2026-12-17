@@ -32,7 +32,7 @@ def test_the_builder_is_preferred_and_the_examiner_is_another_family():
 
     assert pool.routes["implement"][0].model == "deepseek/deepseek-v4.1-flash"
     assert not pool.routes["examine"][0].model.startswith("deepseek")
-    assert pool.routes["read"][0].model == "openai/gpt-oss-20b"
+    assert pool.routes["read"][0].model == "openai/gpt-oss-120b"
 
 
 def test_other_voter_seats_get_other_families_when_there_are_any():
@@ -75,7 +75,7 @@ def test_aliases_and_other_vendors_of_a_family_do_not_take_another_seat():
     assert [pool.routes[s][0].model for s in seats] == [
         "deepseek/deepseek-v4.1-flash", "xiaomi/mimo-v2.6-flash", "qwen/qwen4-35b-a3b",
     ]  # fmt: skip
-    assert pool.routes["read"][0].model == "openai/gpt-oss-20b"
+    assert pool.routes["read"][0].model == "openai/gpt-oss-120b"
 
 
 def test_each_model_reasons_as_much_as_it_does_on_the_routes_outside_the_sandbox():

@@ -48,7 +48,7 @@ cap_usd: 6.0
 # the examiner and referee skip the builder's family; the other voter seats take the next families
 sandbox:
   build: [deepseek-v4.1-flash, deepseek-v4, deepseek, mimo, qwen4, qwen3, claude-haiku, claude-sonnet, gpt-oss-120b, gemini]
-  small: [gpt-oss-20b, gpt-oss-120b, qwen3.8-27b, qwen4, claude-haiku, gemini, deepseek, mimo]
+  small: [gpt-oss-120b, qwen3.8-27b, gpt-oss-20b, qwen4, claude-haiku, gemini, deepseek, mimo]
   check: [gpt-oss-120b, qwen, claude-haiku, gemini, mimo, deepseek]
   roles: {plan: build, implement: build, amend: build, examine_last: build, discover: build, discover_small: small,
           read: small, examine: check, examine_change: check, referee: check}
