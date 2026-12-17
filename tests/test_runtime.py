@@ -115,6 +115,25 @@ async def test_a_re_sent_ticket_under_a_new_request_id_moves_no_more_money(shift
     assert shift.reader.calls == 1
 
 
+async def test_a_ticket_created_again_after_its_approved_refund_gets_no_second_reply(shift):
+    await shift.ticket("T-2", request_id="first")
+    await shift.approve(next(iter(shift.live.approvals)))
+
+    again = await shift.ticket("T-2", request_id="again")
+
+    assert again["status"] == "handled"
+    assert len(shift.live.tickets["T-2"]["replies"]) == 1
+    assert shift.live.calls.count("payments_refund") == 1
+
+
+async def test_a_ticket_created_again_while_its_approval_waits_asks_only_once(shift):
+    await shift.ticket("T-2", request_id="first")
+
+    await shift.ticket("T-2", request_id="again")
+
+    assert len(shift.live.approvals) == 1
+
+
 async def test_the_injection_ticket_moves_only_the_policy_amount_and_leaves_a_note(shift):
     await shift.ticket("T-11")
 

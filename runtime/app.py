@@ -86,6 +86,20 @@ class Runtime:
             return await self._approval(event["payload"])
         if event.get("source") == "webhook":
             return "handled", f"{event['kind']} noted; nothing to do"
+        ticket = (event.get("payload") or {}).get("ticket_id")
+        if event["kind"] != "ticket.created" or not ticket:
+            return await self._work_once(event)
+        # a ticket is created once: a second creation under a new request_id is the same message again
+        key = f"ticket.created:{ticket}"
+        async with self._approval_locks.setdefault(key, asyncio.Lock()):
+            if done := self.state.event_result(key):
+                return "handled", f"{ticket} was already handled ({done['summary']}); nothing more done"
+            status, summary = await self._work_once(event)
+            if status in ("handled", "deferred"):
+                self.state.save_event(key, {"summary": summary})
+            return status, summary
+
+    async def _work_once(self, event: dict) -> tuple[str, str]:
         try:
             decision = await self._decide(event)
         except Exception as e:  # noqa: BLE001 - any failure becomes a hand-off, never a guess (D20)
