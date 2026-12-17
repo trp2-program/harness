@@ -20,8 +20,8 @@ from harness.verify.checks import Call, Check, CheckSet, Failure, compare, kind_
 # failures in what a case requires can be the check's own mistake; the rest never are
 # rule checks the referee can overrule; safety checks (approval order, re-sends, words in the message, stability) always block
 ARGUABLE = {"money", "approval", "status", "other", "forbidden", "read"}
-# arguments two builds must agree on; reasons and texts are worded freely
-COUNTED = {"amount", "customer", "line_id", "order_id", "status", "free", "sku"}
+# arguments two builds may word freely; every other argument must agree
+WORDED = {"idempotency_key", "reason", "subject", "text", "channel"}
 PASSED_ON = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG")
 
 log = logging.getLogger("harness.gate")
@@ -76,13 +76,15 @@ def _sound_answers(ran: dict) -> dict:
 
 
 def _reads_the_cases(answers: dict, cases: int, kinds: dict[str, str]) -> bool:
-    """A build that stumbles on most cases, or answers nearly all of them alike, is not reading them.
+    """A build that stumbles on most cases, or does nothing alike in nearly all of them, is not reading them.
 
-    Builds that read the cases gave their most common answer to 23-38% of them; those that did not, 80-100%."""
+    Builds that read Halden's cases gave their most common answer to 23-38% of them; those that did not, 80-100%,
+    always to a person or always asking. On Corvo, builds that read the cases rightly cancelled in 60-80% (E7)."""
     if 2 * len(answers) < cases:
         return False
-    same = Counter(_calls_made(did, kinds) for did in answers.values()).most_common(1)[0][1]
-    return len(answers) < 10 or same <= 0.6 * len(answers)
+    common, same = Counter(_calls_made(did, kinds) for did in answers.values()).most_common(1)[0]
+    acts = any(kinds.get(c["tool"]) not in ("status", "text") for when in json.loads(common) for c in when)
+    return len(answers) < 10 or acts or same <= 0.6 * len(answers)
 
 
 def _calls_made(did: dict, kinds: dict[str, str]) -> str:
@@ -93,7 +95,8 @@ def _calls_made(did: dict, kinds: dict[str, str]) -> str:
         last = [c for c in calls if kinds[c["tool"]] == "status"][-1:]
         calls = [c for c in calls if kinds[c["tool"]] != "status"] + last
         kept = [
-            {"tool": c["tool"], "args": {k: v for k, v in c["args"].items() if k in COUNTED}} for c in calls
+            {"tool": c["tool"], "args": {k: v for k, v in c["args"].items() if k not in WORDED}}
+            for c in calls
         ]
         said.append(sorted(kept, key=json.dumps))
     return json.dumps(said, sort_keys=True)

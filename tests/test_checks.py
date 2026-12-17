@@ -511,3 +511,28 @@ async def test_a_module_that_decides_from_keywords_in_the_words_and_not_the_read
     failures = await run_checks(module_from(source), check_set())
 
     assert "day30" in {f.check_id for f in failures if f.kind == "reworded"}
+
+
+def test_builds_that_act_alike_on_most_cases_still_vote_but_ones_that_never_act_do_not():
+    """Corvo's starting case is past the refund window, so most cases rightly end in a cancel (E7)."""
+    from harness.build.gate import _calls_made, _reads_the_cases
+
+    kinds = {"billing_cancel": "other", "billing_refund": "money", "helpdesk_set_status": "status"}
+
+    def did(*calls):
+        return {"first": [{"tool": t, "args": a} for t, a in calls], "after": []}
+
+    later = did(("billing_cancel", {"when": "period_end"}), ("helpdesk_set_status", {"status": "solved"}))
+    now = did(("billing_refund", {"amount": 1200}), ("billing_cancel", {"when": "now"}),
+              ("helpdesk_set_status", {"status": "solved"}))  # fmt: skip
+    person = did(("helpdesk_set_status", {"status": "with_person"}))
+
+    acts = {f"C{i}": later for i in range(10)} | {"C10": now, "C11": now}
+    hands_off = {f"C{i}": person for i in range(10)} | {"C10": now, "C11": now}
+
+    assert _reads_the_cases(acts, 12, kinds)
+    assert not _reads_the_cases(hands_off, 12, kinds)
+    cancel_now = did(("billing_cancel", {"when": "now"}))
+    assert _calls_made(cancel_now, kinds) != _calls_made(
+        did(("billing_cancel", {"when": "period_end"})), kinds
+    )
