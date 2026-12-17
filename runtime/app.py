@@ -29,6 +29,7 @@ class Runtime:
         state: RuntimeState,
         version: str,
         work_budget_s: float = 30.0,
+        once_per_ticket: bool = True,
     ):
         self.module = module
         self.services = services
@@ -36,6 +37,7 @@ class Runtime:
         self.state = state
         self.version = version
         self.work_budget_s = work_budget_s
+        self.once_per_ticket = once_per_ticket
         self._background: set[asyncio.Task] = set()
         self._approval_locks: dict[str, asyncio.Lock] = {}
         self.busy = 0
@@ -87,7 +89,7 @@ class Runtime:
         if event.get("source") == "webhook":
             return "handled", f"{event['kind']} noted; nothing to do"
         ticket = (event.get("payload") or {}).get("ticket_id")
-        if event["kind"] != "ticket.created" or not ticket:
+        if event["kind"] != "ticket.created" or not ticket or not self.once_per_ticket:
             return await self._work_once(event)
         # a ticket is created once: a second creation under a new request_id is the same message again
         key = f"ticket.created:{ticket}"

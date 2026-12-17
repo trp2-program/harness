@@ -179,6 +179,8 @@ class Bench:
             reader,
             RuntimeState(folder / "check.db"),
             version="check",
+            # the module's own keys are on trial here, so the runtime's guard must not hide a repeat
+            once_per_ticket=False,
         )
 
     async def deliver(self, request_id: str = "c-1") -> dict:
