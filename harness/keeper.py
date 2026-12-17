@@ -2,6 +2,7 @@
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -29,17 +30,15 @@ def keep_running(
             child = subprocess.Popen(command, stdout=pipe, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
             try:
                 if echo:
-                    # the container's log is graded evidence in the sandbox, so every line goes there too
-                    for line in child.stdout:
-                        out.write(line)
-                        out.flush()
-                        sys.stdout.buffer.write(line)
-                        sys.stdout.flush()
+                    _copy(child.stdout, out)
                 code = child.wait()
             except KeyboardInterrupt:
+                # the harness gets its own stop, so it can push its records before it ends
                 child.terminate()
-                child.wait(30)
-                _note(log_path, "keeper stopped by hand; harness stopped")
+                if echo:
+                    _copy(child.stdout, out)
+                child.wait(60)
+                _note(log_path, "keeper told to stop; harness stopped")
                 return 0
         ended = time.time()
         row = {"at": _now(), "exit_code": code, "ran_s": round(ended - started, 1)}
@@ -56,6 +55,19 @@ def keep_running(
             f"harness stopped with exit code {code} after {row['ran_s']} s; starting again in {rest_s} s",
         )
         sleep(rest_s)
+
+
+def _copy(stream, out) -> None:
+    """The container's log is graded evidence in the sandbox, so every line goes there too."""
+    for line in stream:
+        out.write(line)
+        out.flush()
+        sys.stdout.buffer.write(line)
+        sys.stdout.flush()
+
+
+def _stop(*_) -> None:
+    raise KeyboardInterrupt
 
 
 def _note(log_path: Path, text: str) -> None:
@@ -75,4 +87,5 @@ if __name__ == "__main__":
     state = Settings.from_env().state_dir
     echo = os.environ.get("HARNESS_ECHO") == "1"
     command = [sys.executable, "-m", "harness"]
+    signal.signal(signal.SIGTERM, _stop)
     sys.exit(keep_running(command, state / "harness.log", state / "stops.jsonl", echo=echo))
