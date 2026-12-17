@@ -15,6 +15,7 @@ from harness.frontdoor.auth import SignatureVerifier
 from harness.frontdoor.middleware import SignedCallsOnly
 from harness.frontdoor.tools import build_server
 from harness.models.config import build_pool, openrouter_spent, panel_seats
+from harness.models.gateway import from_gateway, sandboxed
 from harness.orders import Orders
 from harness.records.ledger import Ledger
 from harness.relay import RelayLoop
@@ -52,7 +53,8 @@ def build_services(settings: Settings) -> HarnessServices:
     traffic = Traffic(store)
     pipeline = supervisor = None
     if settings.work_on_orders:
-        ledger, models = Ledger(settings.state_dir / "ledger.jsonl"), build_pool(spent_usd=openrouter_spent())
+        ledger = Ledger(settings.state_dir / "ledger.jsonl")
+        models = from_gateway() if sandboxed() else build_pool(spent_usd=openrouter_spent())
         supervisor = Supervisor(ModelDesk(models, settings.state_dir / "readings.jsonl"), settings.state_dir)
         pipeline = Pipeline(
             store, models, ledger, settings.workdir, choose_home(settings),

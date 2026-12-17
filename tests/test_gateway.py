@@ -1,0 +1,54 @@
+from harness.models.gateway import from_gateway, sandboxed
+
+ENV = {
+    "SIMHOURS_MODEL_OPENAI_BASE_URL": "https://models.sandbox.test/v1",
+    "SIMHOURS_MODEL_API_KEY": "sk-sandbox",
+    "SIMHOURS_BUDGET_USD": "5",
+}
+OFFERED = [
+    "anthropic/claude-haiku-5-5",
+    "deepseek/deepseek-v4.1-flash",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen4-35b-a3b",
+]
+
+
+def test_the_sandbox_is_told_apart_by_its_model_service():
+    assert sandboxed(ENV)
+    assert not sandboxed({"OPENROUTER_API_KEYS": "sk-or"})
+
+
+def test_only_the_gateway_is_used_and_half_its_budget():
+    pool = from_gateway(ENV, offered=OFFERED)
+
+    assert set(pool.scopes) == {"gateway"}
+    assert {t.provider for targets in pool.routes.values() for t in targets} == {"gateway"}
+    assert pool.cap_usd == 2.5
+
+
+def test_the_builder_is_preferred_and_the_examiner_is_another_family():
+    pool = from_gateway(ENV, offered=OFFERED)
+
+    assert pool.routes["implement"][0].model == "deepseek/deepseek-v4.1-flash"
+    assert not pool.routes["examine"][0].model.startswith("deepseek")
+    assert pool.routes["read"][0].model == "openai/gpt-oss-20b"
+
+
+def test_other_voter_seats_get_other_families_when_there_are_any():
+    seats = ["implement", "implement_mimo", "implement_qwen"]
+
+    pool = from_gateway(ENV, offered=OFFERED, seats=seats)
+    firsts = {pool.routes[s][0].model.split("/")[0] for s in seats}
+    alone = from_gateway(ENV, offered=["deepseek/deepseek-v4.1-flash"], seats=seats)
+
+    assert len(firsts) == 3
+    assert {alone.routes[s][0].model for s in seats} == {"deepseek/deepseek-v4.1-flash"}
+    assert "plan_qwen" in pool.routes
+
+
+def test_a_model_nobody_listed_still_counts_against_the_budget():
+    pool = from_gateway(ENV, offered=["someone/new-model"])
+
+    assert pool.routes["implement"][0].model == "someone/new-model"
+    assert pool._cost(pool.routes["implement"][0], 1_000_000, 0) > 0

@@ -29,8 +29,10 @@ def _unavailable(model: str, err) -> ModelUnavailable:
 class OpenAICompatible:
     """Groq, Gemini and OpenRouter through their OpenAI-compatible endpoints."""
 
-    def __init__(self, provider: str, timeout_s: float = 60.0, ceilings: dict | None = None):
-        self.base_url = BASE_URLS[provider]
+    def __init__(
+        self, provider: str, timeout_s: float = 60.0, ceilings: dict | None = None, base_url: str = ""
+    ):
+        self.base_url = base_url or BASE_URLS[provider]
         self.timeout_s = timeout_s
         self.ceilings = ceilings or {}
         self._clients: dict[str, openai.AsyncOpenAI] = {}
@@ -55,7 +57,7 @@ class OpenAICompatible:
             # the fastest provider under a price ceiling; without one, the fastest charged 5x the cheapest
             extra["provider"] = {"sort": "throughput", "max_price": self.ceiling(model)}
             extra["usage"] = {"include": True}
-        if effort == "none":
+        if effort == "none" and "openrouter" in self.base_url:
             extra["reasoning"] = {"enabled": False}
         kwargs = {"reasoning_effort": effort} if effort and effort != "none" else {}
         if extra:
@@ -94,7 +96,8 @@ class OpenAICompatible:
 
 
 class Anthropic:
-    def __init__(self, timeout_s: float = 60.0):
+    def __init__(self, base_url: str | None = None, timeout_s: float = 60.0):
+        self.base_url = base_url
         self.timeout_s = timeout_s
         self._clients: dict[str, anthropic.AsyncAnthropic] = {}
 
@@ -102,7 +105,10 @@ class Anthropic:
         self, key, model, messages, schema, max_tokens, effort=None, timeout_s=None
     ) -> Completion:
         client = self._clients.setdefault(
-            key, anthropic.AsyncAnthropic(api_key=key, timeout=self.timeout_s, max_retries=0)
+            key,
+            anthropic.AsyncAnthropic(
+                api_key=key, base_url=self.base_url, timeout=self.timeout_s, max_retries=0
+            ),
         )
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         turns = [m for m in messages if m["role"] != "system"]
