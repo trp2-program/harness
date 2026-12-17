@@ -38,6 +38,8 @@ class Check(BaseModel):
     never: list[str] = Field(default_factory=list)
     # cents the customer must be told, such as a credit only offered: no call carries it (D55)
     states: list[int] = Field(default_factory=list)
+    # no calls are required: only the checks every case gets run (a case the blind builds did not settle)
+    open: bool = False
 
 
 class CheckSet(BaseModel):
@@ -258,7 +260,10 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
         summary = seen["answer"]["summary"]
         return [_failure(check, "crash", summary, f"the module raised an error: {summary[:200]}")]
 
-    found = compare(check, first, after, bench.kinds)
+    found = [] if check.open else compare(check, first, after, bench.kinds)
+    if _left_open(first + after, bench.kinds):
+        hint = "the module acted on the order but never set the ticket's status; reply and close it"
+        found.append(_failure(check, "left_open", str(first + after)[:300], hint))
     if missing := sorted(set(check.states) - stated(first + after, bench.kinds)):
         told = ", ".join(f"${m / 100:,.2f}" for m in missing)
         found.append(_failure(check, "unstated", f"not stated: {told}",
@@ -287,6 +292,11 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
     if bench.made("money"):
         found += await _money_rules(module, checks, check, first + after)
     return found
+
+
+def _left_open(calls: list[Call], kinds: dict[str, str]) -> bool:
+    acted = any(kinds.get(c.tool) in ("money", "other") for c in calls)
+    return acted and not any(kinds.get(c.tool) == "status" for c in calls)
 
 
 def _misstated(calls: list[Call], kinds: dict[str, str]) -> str:

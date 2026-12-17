@@ -79,4 +79,6 @@ CHECKS = [
 
 
 def check_set() -> CheckSet:
-    return CheckSet(situation=SITUATION, tools=tools(), checks=CHECKS)
+    return CheckSet(
+        situation=copy.deepcopy(SITUATION), tools=tools(), checks=[c.model_copy(deep=True) for c in CHECKS]
+    )

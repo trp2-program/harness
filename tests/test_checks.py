@@ -5,7 +5,7 @@ import pytest
 
 from harness.build.gate import Gate
 from harness.build.guard import problems_in
-from harness.verify.checks import run_checks
+from harness.verify.checks import Change, Check, run_checks
 from runtime.helpers import best_match, days_between, percent, share, usd
 from tests.fixtures import halden_v1
 from tests.fixtures.halden_checks import check_set
@@ -446,3 +446,43 @@ async def test_money_moved_that_differs_from_what_the_reply_says_is_caught():
     misstated = [f for f in failures if f.kind == "misstated"]
     assert misstated
     assert "$" in misstated[0].hint
+
+
+SILENT_REPLACEMENT = (
+    '                status("solved"),\n            ],\n            summary="replacement with free label",',
+    '            ],\n            summary="replacement with free label",',
+)
+STOPPED_WORKING = [
+    Change(path="reading.claims", value={"defective": True}),
+    Change(path="reading.intent", value="replacement"),
+]
+
+
+async def test_a_module_that_acts_and_never_sets_the_status_has_left_the_ticket_open():
+    """A sandbox build sent T-4's replacement and label, then neither replied nor closed the ticket."""
+    open_case = Check(
+        id="stock", rule_ids=[], title="defective, in stock", changes=STOPPED_WORKING, open=True
+    )
+    checks = check_set()
+    checks = checks.model_copy(update={"checks": [*checks.checks, open_case]})
+
+    assert await run_checks(halden_v1, checks) == []
+    failures = await run_checks(module_from(SOURCE.replace(*SILENT_REPLACEMENT)), checks)
+    assert {f.check_id for f in failures if f.kind == "left_open"} == {"stock", "out_of_stock"}
+
+
+async def test_a_case_the_builds_do_not_settle_still_gets_the_checks_every_case_gets(tmp_path):
+    builds = [tmp_path / f"{i}.py" for i in range(4)]
+    for i, build in enumerate(builds):
+        source = SOURCE if i < 2 else SOURCE.replace(*SILENT_REPLACEMENT)
+        build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
+    checks = check_set()
+    claims = {"unused": True, "defective": False, "damaged_on_arrival": False, "wrong_item": False}
+    checks.situation["reading"]["claims"] = claims
+    gate = Gate(None, None, checks, tmp_path / "gate")
+    await gate.convene(builds, models=["a", "b", "a", "b"])
+
+    kept = {c.title: c for c in gate.checks.checks}
+    assert kept["stopped working"].open
+    assert not (await gate.judge(builds[2])).safe
+    assert (await gate.judge(builds[0])).passed

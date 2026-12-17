@@ -189,7 +189,9 @@ class Gate:
                 first, after = json.loads(calls)
                 agreed = {"first": first, "after_approval": after, "never": []}
                 self.opinions[case.id] = case = Check.model_validate({**case.model_dump(), **agreed})
-            elif case.id.startswith("P") or 2 * votes.total() < len(voters):
+            elif case.id.startswith("P"):
+                case = case.model_copy(update={"first": [], "after_approval": [], "never": [], "open": True})
+            elif 2 * votes.total() < len(voters):
                 continue
             kept.append(case)
         log.info("%s blind builds agreed on %s of %s cases", len(voters), len(self.opinions), len(cases))
