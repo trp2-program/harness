@@ -12,6 +12,10 @@ fmt:
 run:
 	uv run python -m harness
 
+# starts the harness again whenever it stops; stops are in state/stops.jsonl
+serve:
+	uv run --env-file .env python -m harness.keeper
+
 image:
 	docker build --platform linux/amd64 -t harness:dev .
 
@@ -26,4 +30,4 @@ rehearse:
 tunnel:
 	uv run python scripts/tunnel.py 8080
 
-.PHONY: test lint fmt run image up tunnel rehearse
+.PHONY: test lint fmt run serve image up tunnel rehearse

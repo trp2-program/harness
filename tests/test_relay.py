@@ -126,3 +126,35 @@ async def test_a_reply_that_hangs_is_sent_again(relay):
     described = await relay.call("describe")
 
     assert described["contract_version"] == "1"
+
+
+class FlakyInbox:
+    """Fails once in a way nobody planned for, then has nothing to offer."""
+
+    def __init__(self):
+        self.polls = 0
+
+    async def call(self, tool, **args):
+        await asyncio.sleep(0.01)
+        self.polls += 1
+        if self.polls == 1:
+            raise KeyError("message_id")
+        return {"item": None}
+
+    def reset(self):
+        pass
+
+
+async def test_an_unexpected_error_in_a_poll_does_not_stop_polling(settings):
+    inbox = FlakyInbox()
+    loop = RelayLoop(inbox, build_services(settings), pollers=1, wait_s=0)
+    task = asyncio.create_task(loop.run())
+    for _ in range(100):
+        await asyncio.sleep(0.05)
+        if inbox.polls > 2:
+            break
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+    assert inbox.polls > 2

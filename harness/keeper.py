@@ -1,0 +1,63 @@
+"""Runs the harness and starts it again whenever it stops, recording why (python -m harness.keeper)."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+
+def keep_running(
+    command: list[str],
+    log_path: Path,
+    stops_path: Path,
+    rest_s: float = 12,
+    give_up_after: int = 5,
+    window_s: float = 600,
+    sleep=time.sleep,
+) -> int:
+    """Gives up when the harness stops give_up_after times inside window_s: that is a bug, not bad luck."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    recent: list[float] = []
+    while True:
+        started = time.time()
+        with log_path.open("ab") as out:
+            child = subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            try:
+                code = child.wait()
+            except KeyboardInterrupt:
+                child.terminate()
+                child.wait(30)
+                _note(log_path, "keeper stopped by hand; harness stopped")
+                return 0
+        ended = time.time()
+        row = {"at": _now(), "exit_code": code, "ran_s": round(ended - started, 1)}
+        with stops_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+        recent = [t for t in recent if ended - t < window_s] + [ended]
+        if len(recent) >= give_up_after:
+            _note(log_path, f"harness stopped with exit code {code}; stopped {len(recent)} times "
+                            f"in {window_s / 60:.0f} min, so the keeper gives up")  # fmt: skip
+            return code or 1
+        # the relay refuses polls from a harness that comes back within seconds
+        _note(
+            log_path,
+            f"harness stopped with exit code {code} after {row['ran_s']} s; starting again in {rest_s} s",
+        )
+        sleep(rest_s)
+
+
+def _note(log_path: Path, text: str) -> None:
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} harness.keeper {text}\n")
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+if __name__ == "__main__":
+    state = Path(os.environ.get("HARNESS_STATE_DIR", "./state"))
+    sys.exit(keep_running([sys.executable, "-m", "harness"], state / "harness.log", state / "stops.jsonl"))

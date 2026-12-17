@@ -24,6 +24,7 @@ class RelayLoop:
         wait_s: float = 20,
         remember: int = 2000,
         resend_s: float = 3,
+        beat_s: float = 600,
     ):
         self.inbox = inbox
         self.services = services
@@ -31,6 +32,8 @@ class RelayLoop:
         self.wait_s = wait_s
         self.remember = remember
         self.resend_s = resend_s
+        self.beat_s = beat_s
+        self.taken = 0
         self._work: OrderedDict[str, asyncio.Task] = OrderedDict()
         self._replying: set[asyncio.Task] = set()
 
@@ -38,6 +41,14 @@ class RelayLoop:
         async with asyncio.TaskGroup() as group:
             for _ in range(self.pollers):
                 group.create_task(self._poll())
+            group.create_task(self._beat())
+
+    async def _beat(self) -> None:
+        """A line now and then, so the log shows when the harness was last alive."""
+        while True:
+            await asyncio.sleep(self.beat_s)
+            log.info("relay alive: %d items in the last %.0f min", self.taken, self.beat_s / 60)
+            self.taken = 0
 
     async def _poll(self) -> None:
         delay = 1.0
@@ -51,15 +62,19 @@ class RelayLoop:
                     log.info("polling the relay")
                 if item:
                     await self._take(item)
+                continue
             except (WorldError, OSError, ValueError) as e:
                 log.warning("relay poll failed, retrying in %.0f s: %s", delay, e)
-                connected = False
-                self.inbox.reset()
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, 30)
+            except Exception:  # noqa: BLE001 - polling must outlive any one odd reply
+                log.exception("relay poll broke unexpectedly, retrying in %.0f s", delay)
+            connected = False
+            self.inbox.reset()
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 30)
 
     async def _take(self, item: dict) -> None:
         message_id = item["message_id"]
+        self.taken += 1
         if message_id not in self._work:
             self._work[message_id] = asyncio.create_task(self.answer(item))
             while len(self._work) > self.remember:
