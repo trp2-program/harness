@@ -322,6 +322,7 @@ class Pipeline:
 
     async def restore(self) -> None:
         """After a restart, bring back the last released version of each product."""
+        await self.supervisor.clear_leftovers()
         latest = {r["product_id"]: r for r in self.store.releases()}
         for product_id, r in latest.items():
             try:

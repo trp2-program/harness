@@ -168,3 +168,16 @@ async def test_deliveries_stored_before_the_key_change_are_kept(tmp_path):
 
     assert store.get_delivery("p", "TK-1")["status"] == "handled"
     assert store.get_delivery("q", "TK-1") is None
+
+
+async def test_a_version_left_running_by_a_killed_harness_is_stopped_on_restart(
+    tmp_path, supervisor, world_url
+):
+    world = {"mcp_url": world_url[1], "app_token": "app"}
+    left = await supervisor.start("halden", "1.0.0", version_folder(tmp_path, "1.0.0"), world)
+    supervisor.running.clear()  # killed: nothing stopped its versions
+    restarted = Supervisor(ModelDesk(FakeModels(), tmp_path / "again.jsonl"), tmp_path / "state")
+
+    await restarted.clear_leftovers()
+
+    assert left.process.wait(10) is not None

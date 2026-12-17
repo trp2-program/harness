@@ -1,11 +1,14 @@
 """Runs each released version as its own process and drains old ones after a switch (D10)."""
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
+import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -132,6 +135,35 @@ class Supervisor:
         self.python = python
         self.running: dict[tuple[str, str], Running] = {}
         self._http = httpx.AsyncClient(timeout=115)
+        self._record = state_dir / "products" / "running.json"
+
+    async def clear_leftovers(self) -> None:
+        """Stop versions an earlier harness started and never stopped, because it was killed."""
+        for pid, seen in self._recorded().items():
+            r = Running(seen["product_id"], seen["version"], Path(), seen["port"], None)  # type: ignore[arg-type]
+            health = await self.healthy(r)
+            # a reused pid or port belongs to someone else: only a version that answers as itself is ours
+            if health and health.get("version") == seen["version"]:
+                with contextlib.suppress(OSError):
+                    os.kill(int(pid), signal.SIGTERM)
+                    log.info("stopped %s %s, left running by an earlier harness", r.product_id, r.version)
+        self._write_record({})
+
+    def _recorded(self) -> dict:
+        try:
+            return json.loads(self._record.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _write_record(self, rows: dict) -> None:
+        self._record.parent.mkdir(parents=True, exist_ok=True)
+        self._record.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+
+    def _note_running(self) -> None:
+        self._write_record({
+            str(r.process.pid): {"product_id": r.product_id, "version": r.version, "port": r.port}
+            for r in self.running.values()
+        })  # fmt: skip
 
     async def start(self, product_id: str, version: str, folder: Path, world: dict) -> Running:
         """Start a version and wait until it answers its health check."""
@@ -164,6 +196,7 @@ class Supervisor:
                 raise RuntimeError(f"{product_id} {version} exited at start; see {logs}")
             if await self.healthy(running):
                 self.running[(product_id, version)] = running
+                self._note_running()
                 log.info("%s %s is up on port %d", product_id, version, port)
                 return running
             await asyncio.sleep(0.2)
@@ -200,6 +233,7 @@ class Supervisor:
     def stop(self, running: Running) -> None:
         running.process.terminate()
         self.running.pop((running.product_id, running.version), None)
+        self._note_running()
         log.info("%s %s stopped", running.product_id, running.version)
 
     def stop_all(self) -> None:
