@@ -18,6 +18,7 @@ from harness.models.config import build_pool, openrouter_spent, panel_seats
 from harness.models.gateway import from_gateway, sandboxed
 from harness.orders import Orders
 from harness.records.ledger import Ledger
+from harness.records.publish import RecordsRepo
 from harness.relay import RelayLoop
 from harness.repos.homes import GitHubHome, GitRemoteHome
 from harness.settings import Settings
@@ -56,9 +57,13 @@ def build_services(settings: Settings) -> HarnessServices:
         ledger = Ledger(settings.state_dir / "ledger.jsonl")
         models = from_gateway() if sandboxed() else build_pool(spent_usd=openrouter_spent())
         supervisor = Supervisor(ModelDesk(models, settings.state_dir / "readings.jsonl"), settings.state_dir)
+        home = choose_home(settings)
+        records = None
+        if settings.git_remote:
+            records = RecordsRepo(store, ledger.path, settings.workdir, home, settings.state_dir / "records")
         pipeline = Pipeline(
-            store, models, ledger, settings.workdir, choose_home(settings),
-            traffic=traffic, supervisor=supervisor, state_dir=settings.state_dir, seats=panel_seats(),
+            store, models, ledger, settings.workdir, home, traffic=traffic, supervisor=supervisor,
+            state_dir=settings.state_dir, seats=panel_seats(), records=records,
         )  # fmt: skip
     orders = Orders(store, start_pipeline=pipeline and pipeline.start)
     server = build_server(settings, orders, traffic)
@@ -84,6 +89,9 @@ def create_app(settings: Settings):
                 try:
                     yield
                 finally:
+                    if services.pipeline.records:
+                        last_run = next(reversed(services.store.runs().values()), "none")
+                        await services.pipeline.records.publish(last_run, "the shutdown")
                     services.supervisor.stop_all()
 
         app.router.lifespan_context = with_products

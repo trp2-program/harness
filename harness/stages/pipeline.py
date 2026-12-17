@@ -56,6 +56,7 @@ class Pipeline:
         seats: list[str] | None = None,
         panel_wait_s: float = 300,
         change_wait_s: float = 150,
+        records=None,
     ):
         self.store = store
         self.models = models
@@ -70,6 +71,7 @@ class Pipeline:
         self.seats = seats
         self.panel_wait_s = panel_wait_s
         self.change_wait_s = change_wait_s
+        self.records = records
         self.retry_wait_s = 3.0
         self._running: set[asyncio.Task] = set()
         self._live: dict[str, object] = {}
@@ -310,6 +312,9 @@ class Pipeline:
             stage.commit = sha
         if old:
             asyncio.get_running_loop().create_task(self.supervisor.retire(old))
+        if self.records:
+            why = f"the release of {product_id} {version}"
+            asyncio.get_running_loop().create_task(self.records.publish(order["run_id"], why))
         self.store.add_release(
             {
                 "product_id": product_id,

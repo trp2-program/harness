@@ -43,7 +43,7 @@ class ProductRepo:
         (folder / f"{number}.md").write_text(f"# {title}\n\n{body}\n", encoding="utf-8", newline="\n")
         return number
 
-    async def commit(self, subject: str, issue: int, run_id: str) -> str:
+    async def commit(self, subject: str, issue: int | None, run_id: str) -> str:
         """Commit everything in the working copy and push; a failed push is carried by the next one."""
         await git(self.path, "add", "--all")
         if await git(self.path, "status", "--porcelain"):
@@ -54,7 +54,14 @@ class ProductRepo:
                 for role in ("AUTHOR", "COMMITTER")
                 for k, v in (("NAME", name), ("EMAIL", email))
             }
-            await git(self.path, "commit", "--quiet", "-m", f"{subject} (#{issue}, run {run_id})", env=who)
+            await git(
+                self.path,
+                "commit",
+                "--quiet",
+                "-m",
+                f"{subject} ({f'#{issue}, ' if issue else ''}run {run_id})",
+                env=who,
+            )
         await self.push()
         return await self.head()
 
