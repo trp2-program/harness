@@ -278,3 +278,21 @@ async def test_a_scheduled_job_the_module_cannot_handle_gets_an_answer(tmp_path)
 
     assert answer["status"] == "handled"
     assert ticket["status"] == "rejected"
+
+
+def traced(capsys):
+    import json
+
+    return [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+
+
+async def test_each_delivery_leaves_a_line_with_what_was_read_and_done(shift, capsys):
+    await shift.ticket("T-2", request_id="r-2")
+    await shift.approve(next(iter(shift.live.approvals)))
+
+    asked, decided = traced(capsys)
+    assert asked["request_id"] == "r-2" and asked["status"] == "deferred"
+    assert asked["reading"]["intent"]
+    assert [a["tool"] for a in asked["approval"]["then"]][:1] == ["payments_refund"]
+    assert decided["kind"] == "approval.decided"
+    assert "payments_refund" in [a["tool"] for a in decided["actions"]]

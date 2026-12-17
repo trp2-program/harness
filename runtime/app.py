@@ -1,5 +1,8 @@
 import asyncio
+import contextvars
 import hashlib
+import json
+import time
 
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -10,6 +13,9 @@ from runtime.contract import Action, Decision, Reading
 from runtime.executor import Services
 from runtime.state import RuntimeState
 from runtime.world import WorldError
+
+# what one delivery read and did, printed as one line for the version's log
+_TRACE: contextvars.ContextVar[dict] = contextvars.ContextVar("trace")
 
 
 class Runtime:
@@ -59,11 +65,21 @@ class Runtime:
 
     async def _handle(self, event: dict) -> tuple[str, str]:
         """Every delivery gets an answer; an error nobody handled is reported, never a server error."""
+        trace = {"request_id": event.get("request_id"), "kind": event.get("kind"), "actions": []}
+        _TRACE.set(trace)
         try:
-            return await self._work(event)
+            status, summary = await self._work(event)
         except Exception as e:  # noqa: BLE001
             self.caught.append(f"{type(e).__name__}: {e}")
-            return "rejected", f"could not handle {event.get('kind')}: {type(e).__name__}: {e}"[:400]
+            status, summary = (
+                "rejected",
+                f"could not handle {event.get('kind')}: {type(e).__name__}: {e}"[:400],
+            )
+        print(
+            json.dumps({"at": round(time.time(), 3), **trace, "status": status, "summary": summary}),
+            flush=True,
+        )
+        return status, summary
 
     async def _work(self, event: dict) -> tuple[str, str]:
         if event["kind"] == "approval.decided":
@@ -83,6 +99,10 @@ class Runtime:
         if not await self._run_or_hand_off(event, decision.actions):
             return "handled", "a service refused an action; handed to a person"
         if decision.approval:
+            _TRACE.get({})["approval"] = {
+                "request": _brief(decision.approval.request),
+                "then": [_brief(a) for a in decision.approval.then],
+            }
             result = await self.services.act(decision.approval.request)
             self.state.save_pending(
                 result["approval_id"],
@@ -102,6 +122,8 @@ class Runtime:
 
         text = await asyncio.to_thread(self.module.customer_text, event, read)
         reading = await self._read(text) if text else None
+        if reading is not None:
+            _TRACE.get({})["reading"] = reading.model_dump()
         facts = await asyncio.to_thread(self.module.fetch, event, reading, read)
         decision = self.module.decide(event, facts, reading)
         return _note_instructions(event, reading, decision)
@@ -118,6 +140,8 @@ class Runtime:
 
     async def _run_or_hand_off(self, event: dict, actions: list[Action]) -> bool:
         """Run the actions; a refusal nobody planned for goes to the module's hand-off, never a crash."""
+        trace = _TRACE.get({"actions": []})
+        trace["actions"] += [_brief(a) for a in actions]
         try:
             await self.services.run(actions)
             return True
@@ -125,7 +149,10 @@ class Runtime:
             on_error = getattr(self.module, "on_error", None)
             if on_error is None:
                 raise
-            await self.services.run(on_error(event, f"a service refused an action: {e}").actions)
+            hand_off = on_error(event, f"a service refused an action: {e}").actions
+            trace["refused"] = str(e)[:300]
+            trace["actions"] += [_brief(a) for a in hand_off]
+            await self.services.run(hand_off)
             return False
 
     async def _approval(self, payload: dict) -> tuple[str, str]:
@@ -149,6 +176,11 @@ class Runtime:
                 summary += "; a service refused an action, handed to a person"
             self.state.save_event(event_id, {"summary": summary})
             return "handled", summary
+
+
+def _brief(action: Action) -> dict:
+    args = {k: v[:300] if isinstance(v, str) else v for k, v in action.args.items()}
+    return {"tool": action.tool, "args": args}
 
 
 def _note_instructions(event: dict, reading: Reading | None, decision: Decision) -> Decision:
