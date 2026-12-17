@@ -43,4 +43,4 @@ prices:
   openrouter/xiaomi/mimo-v2.6-flash: {input: 0.14, output: 0.28}
   openrouter/qwen/qwen4-35b-a3b: {input: 0.03, output: 0.18}
 # hard cap for the whole project; a call that could pass it is refused (D50)
-cap_usd: 4.0
+cap_usd: 6.0
