@@ -35,23 +35,25 @@ def from_gateway(
     offered = (offered if offered is not None else list_models(env)) or wants["assume"]
     seats = seats if seats is not None else panel_seats(path)
 
-    def pick(kind: str, avoid: str = "") -> list[str]:
+    def ranked(kind: str, avoid: str = "") -> list[str]:
         chosen = []
         for fragment in wants[kind]:
             chosen += [m for m in offered if fragment in m.lower() and m not in chosen and family(m) != avoid]
-        return (chosen or [m for m in offered if family(m) != avoid] or offered)[:3]
+        return chosen or [m for m in offered if family(m) != avoid] or offered
 
-    build = pick("build")
+    builders = ranked("build")
+    build = builders[:3]
     routes = {
-        role: pick(kind, avoid=family(build[0]) if kind == "check" else "")
+        role: ranked(kind, avoid=family(build[0]) if kind == "check" else "")[:3]
         for role, kind in wants["roles"].items()
     }
-    families = list(dict.fromkeys(family(m) for m in pick("build") + offered))
+    # other seats take the next preferred families, so one model family does not settle the vote
+    families = list(dict.fromkeys(family(m) for m in builders))
     for n, seat in enumerate(dict.fromkeys(s for s in seats if s != "implement"), 1):
-        own = [m for m in offered if len(families) > n and family(m) == families[n]]
-        route = own[:1] + build if own else build
-        routes[seat] = routes[seat.replace("implement", "plan", 1)] = route
-    log.info("gateway models: %s; builder %s", ", ".join(offered), build[0])
+        own = [m for m in builders if len(families) > n and family(m) == families[n]]
+        routes[seat] = routes[seat.replace("implement", "plan", 1)] = own[:1] + build
+    log.info("gateway offers %d models; builder %s, seats %s", len(offered), build[0],
+             [routes[s][0] for s in dict.fromkeys(seats)])  # fmt: skip
 
     known = {t.split("/", 1)[1]: v for t, v in cfg.get("prices", {}).items()}
     prices = {

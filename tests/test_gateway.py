@@ -52,3 +52,14 @@ def test_a_model_nobody_listed_still_counts_against_the_budget():
 
     assert pool.routes["implement"][0].model == "someone/new-model"
     assert pool._cost(pool.routes["implement"][0], 1_000_000, 0) > 0
+
+
+def test_a_long_listing_seats_preferred_families_not_the_first_in_the_alphabet():
+    many = ["ai21/jamba-large", "amazon/nova-pro", *OFFERED, "zhipu/glm-5"]
+    seats = ["implement", "implement_mimo", "implement_qwen"]
+
+    pool = from_gateway(ENV, offered=many, seats=seats)
+
+    assert [pool.routes[s][0].model for s in seats] == [
+        "deepseek/deepseek-v4.1-flash", "qwen/qwen4-35b-a3b", "anthropic/claude-haiku-5-5",
+    ]  # fmt: skip
