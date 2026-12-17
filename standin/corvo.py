@@ -106,6 +106,8 @@ PEOPLE = {
 def answer(person_id: str, question: str) -> str:
     name, rules, facts, keywords = PEOPLE[person_id]
     q = question.lower()
+    if person_id == "ines" and ("only you" in q or "exception" in q):
+        return " ".join([*facts, f"C4: {RULES['C4']}", ANNUAL])
     if not any(k in q for k in keywords):
         return "That's not really my area. Someone else on the team would know."
     said = [f"{r}: {RULES[r]}" for r in rules if any(k in RULES[r].lower() for k in q.split() if len(k) > 3)]

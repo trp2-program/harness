@@ -15,6 +15,12 @@ BROAD = (
     "Please give exact numbers, amounts, days and conditions."
 )
 
+# a rule one person keeps for one plan or kind of customer is easy to miss when nobody asks for it (E7)
+SOLO = (
+    "Is there a rule only you apply, or an exception for a particular plan, product or kind of customer, that "
+    "others on the team might not mention? Please give its exact numbers and conditions."
+)
+
 TOPICS = [
     Topic(
         "success",

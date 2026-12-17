@@ -82,3 +82,24 @@ async def test_an_interview_cut_short_goes_on_from_its_log_without_asking_again(
 
     assert len(client_side.questions) == asked
     assert len([e for e in again.entries if e["kind"] == "person"]) == asked
+
+
+@pytest.fixture
+async def corvo_side(tmp_path):
+    from standin import corvo
+
+    standin = StandIn(client=corvo.CLIENT)
+    app = build_server(standin).streamable_http_app(json_response=True, stateless_http=True, host="0.0.0.0")
+    async with app.router.lifespan_context(app):
+        http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://world.test")
+        standin.world = WorldClient("https://world.test/mcp", "factory", client=http)
+        standin.log = tmp_path / "conversation.jsonl"
+        yield standin
+
+
+async def test_a_rule_only_one_person_keeps_is_heard_by_asking_each_person_for_one(corvo_side):
+    talk = await Interview(corvo_side.world, FollowUps(empty=True), corvo_side.log).run()
+
+    said = " ".join(e["answer"] for e in talk.entries)
+    assert "C7" in said
+    assert sum(1 for q in corvo_side.questions if "only you apply" in q["question"]) == 3
