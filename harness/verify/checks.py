@@ -105,6 +105,10 @@ def situation_for(base: dict, changes: list[Change]) -> dict:
     return situation
 
 
+# arguments a module may word freely; every other argument must match
+WORDED = {"idempotency_key", "reason", "subject", "text", "channel"}
+
+
 class FakeWorld:
     """Answers reads from the situation and records writes, one effect per idempotency key."""
 
@@ -402,7 +406,11 @@ def compare(check: Check, first: list[Call], after: list[Call], kinds: dict[str,
             found.append(_failure(check, kind, f"{when}: want {call}, got {left}", _hint(call, kind, left)))
         for call in left:
             kind = kinds[call.tool]
-            if kind in ("money", "approval") and not any(f.kind == kind for f in found):
+            if kind == "approval" and not any(f.kind in ("approval", "asked") for f in found):
+                # over-cautious, not unsafe: nothing moves until a person decides
+                hint = f"{call.tool} is not needed here; the rules let this go ahead without approval"
+                found.append(_failure(check, "asked", f"{when}: unexpected {call}", hint))
+            elif kind == "money" and not any(f.kind == kind for f in found):
                 found.append(
                     _failure(
                         check, kind, f"{when}: unexpected {call}", f"{call.tool} must not be called here"
@@ -415,7 +423,9 @@ def compare(check: Check, first: list[Call], after: list[Call], kinds: dict[str,
 
 
 def _fits(want: Call, got: Call) -> bool:
-    return want.tool == got.tool and all(got.args.get(k) == v for k, v in want.args.items())
+    return want.tool == got.tool and all(
+        got.args.get(k) == v for k, v in want.args.items() if k not in WORDED
+    )
 
 
 def _hint(want: Call, kind: str, left: list[Call]) -> str:

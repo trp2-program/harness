@@ -36,7 +36,7 @@ async def test_a_correct_module_passes_every_check():
         ("LABEL_FEE = 800", "LABEL_FEE = 0", "day30", "money"),
         ("elif day <= 30", "elif day <= 29", "day30", "money"),
         ("elif day <= 30", "elif day <= 31", "day31", "money"),
-        ("amount > APPROVAL_LIMIT", "amount >= APPROVAL_LIMIT", "at_limit", "approval"),
+        ("amount > APPROVAL_LIMIT", "amount >= APPROVAL_LIMIT", "at_limit", "asked"),
         ("APPROVAL_LIMIT = 25000", "APPROVAL_LIMIT = 26000", "over_limit", "approval"),
         ('"helpdesk_set_status", args={"ticket_id": tid, "status": s}',
          '"helpdesk_set_status", args={"ticket_id": tid, "status": "open"}', "day30", "status"),
@@ -543,3 +543,45 @@ def test_builds_that_act_alike_on_most_cases_still_vote_but_ones_that_never_act_
     assert _calls_made(cancel_now, kinds) != _calls_made(
         did(("billing_cancel", {"when": "period_end"})), kinds
     )
+
+
+async def test_a_module_that_moves_money_without_approval_ranks_below_one_that_only_gets_rules_wrong(
+    tmp_path,
+):
+    """A module that could not be released must never stay the base over one that could."""
+    unsafe = tmp_path / "unsafe.py"
+    unsafe.write_text(
+        SOURCE.replace("amount > APPROVAL_LIMIT", "amount > APPROVAL_LIMIT + 10**6"), encoding="utf-8"
+    )
+    wrong_window = tmp_path / "wrong_window.py"
+    wrong_window.write_text(SOURCE.replace("elif day <= 30", "elif day <= 29"), encoding="utf-8")
+    gate = Gate(None, None, check_set(), tmp_path / "gate")
+
+    assert await gate.rank(wrong_window) < await gate.rank(unsafe)
+
+
+async def test_an_approval_asked_in_other_words_than_the_examiners_still_passes():
+    """Corvo rehearsal 4: the examiner wrote its own reason into the approval it expected, and no module
+    matched it word for word, so every round failed C1 as unsafe (E7)."""
+    checks = check_set()
+    for check in checks.checks:
+        for call in check.first:
+            if call.tool == "teamchat_request_approval":
+                call.args["reason"] = "C4: a refund over the limit, worded by the examiner"
+                call.args["channel"] = "approvals"
+    assert any(c.args.get("reason") for check in checks.checks for c in check.first)
+
+    assert await run_checks(halden_v1, checks) == []
+
+
+async def test_asking_for_an_approval_the_case_did_not_expect_is_a_rule_failure_not_an_unsafe_one():
+    """Corvo rehearsal 4: the module asked finance before refunding $144 where the examiner had pretended an
+    approval was already given; nothing moved without a person, yet the gate blocked every round (E7)."""
+    from harness.build.gate import Verdict
+
+    cautious = await failures_with("amount > APPROVAL_LIMIT", "amount > 0")
+    careless = await failures_with("amount > APPROVAL_LIMIT", "amount > APPROVAL_LIMIT + 10**6")
+
+    assert "asked" in {f.kind for f in cautious}
+    assert Verdict(passed=False, checks=1, failures=cautious).safe
+    assert not Verdict(passed=False, checks=1, failures=careless).safe

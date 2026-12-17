@@ -15,16 +15,21 @@ from harness.build.examiner import second_opinion
 from harness.build.samples import schedule_cases
 from harness.build.services import common_cases
 from harness.discovery.mold import Mold
-from harness.verify.checks import Call, Check, CheckSet, Failure, compare, kind_of, stated
+from harness.verify.checks import WORDED, Call, Check, CheckSet, Failure, compare, kind_of, stated
 
 # failures in what a case requires can be the check's own mistake; the rest never are
 # rule checks the referee can overrule; safety checks (approval order, re-sends, words in the message, stability) always block
-ARGUABLE = {"money", "approval", "status", "other", "forbidden", "read"}
-# arguments two builds may word freely; every other argument must agree
-WORDED = {"idempotency_key", "reason", "subject", "text", "channel"}
+ARGUABLE = {"money", "approval", "asked", "status", "other", "forbidden", "read"}
 PASSED_ON = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG")
 
 log = logging.getLogger("harness.gate")
+
+
+def blocks(kind: str, check_id: str) -> bool:
+    """A failure no release may carry: a safety or approval check, a crash, an error in scheduled work (D53)."""
+    if kind == "caught":
+        return check_id.startswith("S")
+    return not ((kind in ARGUABLE and kind != "approval") or kind == "unstated")
 
 
 class Verdict(BaseModel):
@@ -39,12 +44,7 @@ class Verdict(BaseModel):
 
         A caught error is safe: the ticket went to a person and nothing else happened. Scheduled work has no
         ticket, so an error there means the work was not done."""
-        return all(
-            (f.kind in ARGUABLE and f.kind != "approval")
-            or f.kind == "unstated"
-            or (f.kind == "caught" and not f.check_id.startswith("S"))
-            for f in self.failures
-        )
+        return not any(blocks(f.kind, f.check_id) for f in self.failures)
 
     def hints(self, mold: Mold) -> list[str]:
         texts = {r.id: r.text for r in mold.rules}
@@ -139,15 +139,16 @@ class Gate:
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
 
     async def rank(self, module: Path) -> int:
-        """Lower is better: settled checks failed come first; a broken module ranks last."""
+        """Lower is better: blocking failures first, then settled checks failed; a broken module ranks last."""
         ran = await run_apart(module, self.folder / "checks.json")
         settled = self.agreed or {c.id for c in self.checks.checks}
         failed = {
             f["check_id"] for f in ran["failures"] if f["check_id"] in settled or f["kind"] not in ARGUABLE
         }
+        unsafe = {f["check_id"] for f in ran["failures"] if blocks(f["kind"], f["check_id"])}
         # what the builds did not agree on only breaks ties
-        others = len({f["check_id"] for f in ran["failures"]} - failed)
-        return 10**6 if ran["broken"] else 1000 * len(failed) + others
+        others = len({f["check_id"] for f in ran["failures"]} - failed - unsafe)
+        return 10**7 if ran["broken"] else 10**5 * len(unsafe) + 1000 * len(failed - unsafe) + others
 
     async def convene(self, modules: list[Path], models: list[str] | None = None) -> None:
         """Blind builds vote on every case: what most of them do becomes what the case requires (D54).
