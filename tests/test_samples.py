@@ -124,3 +124,16 @@ def test_a_scheduled_delivery_heard_in_the_interview_is_kept_when_the_spec_parap
     assert heard == ["schedule.renewals"]
     assert [c.title for c in schedule_cases(mold)] == ["the schedule.renewals delivery"]
 
+
+async def test_the_bench_refuses_a_call_naming_no_ticket_as_the_real_services_do():
+    """The renewal job noted on no ticket; the live service refused it and nothing was charged (E7)."""
+    import pytest
+
+    from harness.verify.checks import FakeWorld
+    from runtime.world import WorldError
+
+    world = FakeWorld(corvo_tools(), {"reads": {}, "refuse": {}})
+
+    with pytest.raises(WorldError, match="ticket_id"):
+        await world.call("helpdesk_note", ticket_id="", text="renewals done", idempotency_key="k")
+    assert await world.call("helpdesk_note", ticket_id="T-1", text="ok", idempotency_key="k2")

@@ -154,7 +154,8 @@ class FakeWorld:
         if "idempotency_key" in known and not args.get("idempotency_key"):
             self.keyless.append(tool)
             raise WorldError(f"invalid_request: {tool} was called without a key")
-        lacking = [a for a in schema.get("required", []) if a not in args]
+        required = schema.get("required", [])
+        lacking = [a for a in required if a not in args or (a.endswith("_id") and not args[a])]
         extra = [a for a in args if a not in known]
         if lacking or extra:
             raise WorldError(f"invalid_request: {tool} lacks {lacking}, does not take {extra}")
