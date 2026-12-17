@@ -162,6 +162,15 @@ class Store:
         ).fetchall()
         return [_decode(r) for r in rows]
 
+    def runs(self) -> dict[str, str]:
+        """Each product's run, from the order that made it."""
+        rows = self._db.execute("SELECT product_id, run_id FROM orders WHERE kind = 'new_product'").fetchall()
+        return {r[0]: r[1] for r in rows}
+
+    def deliveries(self) -> list[dict]:
+        rows = self._db.execute("SELECT * FROM deliveries ORDER BY received_at").fetchall()
+        return [_decode(r) for r in rows]
+
     def get_delivery(self, product_id: str, request_id: str) -> dict | None:
         row = self._db.execute(
             "SELECT * FROM deliveries WHERE product_id = ? AND request_id = ?", (product_id, request_id)
