@@ -58,9 +58,16 @@ def from_gateway(
              [routes[s][0] for s in dict.fromkeys(seats)])  # fmt: skip
 
     # the effort each model is run at elsewhere, so a reasoning model does not think its answer away
-    efforts = {
-        name(t.model): t.effort for ts in cfg["routes"].values() for t in map(parse_target, ts) if t.effort
+    # a role's own route sets it first: gpt-oss-120b reads at low effort but examines at its default
+    by_role = {
+        role: {name(t.model): t.effort for t in map(parse_target, ts)} for role, ts in cfg["routes"].items()
     }
+    anywhere = {m: e for efforts in by_role.values() for m, e in efforts.items() if e}
+
+    def effort(role: str, model: str) -> str | None:
+        own = by_role.get(role, {})
+        return own[name(model)] if name(model) in own else anywhere.get(name(model))
+
     known = {t.split("/", 1)[1]: v for t, v in cfg.get("prices", {}).items()}
     prices = {
         ("gateway", m): next((v for k, v in known.items() if m.endswith(k)), UNKNOWN_PRICE) for m in offered
@@ -74,9 +81,7 @@ def from_gateway(
     return ModelPool(
         transports={"gateway": transport},
         scopes=[Scope("gateway", key)],
-        routes={
-            role: [Target("gateway", m, efforts.get(name(m))) for m in ms] for role, ms in routes.items()
-        },
+        routes={role: [Target("gateway", m, effort(role, m)) for m in ms] for role, ms in routes.items()},
         prices=prices,
         cap_usd=float(env.get("SIMHOURS_BUDGET_USD") or 1.0) / 2,
         patience_s=cfg.get("patience_s"),

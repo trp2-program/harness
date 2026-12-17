@@ -82,7 +82,10 @@ def test_each_model_reasons_as_much_as_it_does_on_the_routes_outside_the_sandbox
     pool = from_gateway(ENV, offered=OFFERED)
 
     assert pool.routes["implement"][0].effort == "none"
-    assert pool.routes["read"][0].effort == "low"
+    assert pool.routes["read"][0].effort is None
+    assert pool.routes["discover_small"][0].effort == "low"
+    assert pool.routes["examine"][0].model == "openai/gpt-oss-120b"
+    assert pool.routes["examine"][0].effort is None
 
 
 def test_a_listed_model_is_not_refused_for_costing_more_than_the_default_ceiling():
