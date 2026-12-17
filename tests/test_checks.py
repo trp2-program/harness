@@ -412,3 +412,26 @@ async def test_builds_from_two_models_that_agree_settle_a_case(tmp_path):
     assert "day30" in gate.agreed
     votes = json.loads((tmp_path / "gate" / "votes.json").read_text(encoding="utf-8"))
     assert votes["models"] == ["a", "a", "b", "b"]
+
+
+ALWAYS_HANDS_OFF = (
+    "def decide(event, facts, reading) -> Decision:\n",
+    'def decide(event, facts, reading) -> Decision:\n    return on_error(event, "gave up")\n',
+)
+
+
+async def test_builds_that_answer_every_case_the_same_way_have_no_vote(tmp_path):
+    """Four builds that hand everything to a person must not outvote three that read the cases."""
+    builds = [tmp_path / f"{i}.py" for i in range(7)]
+    for i, build in enumerate(builds):
+        source = SOURCE if i < 3 else SOURCE.replace(*ALWAYS_HANDS_OFF)
+        build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
+    gate = Gate(None, None, wrong_day30(check_set()), tmp_path / "gate")
+    await gate.convene(builds, models=["a", "b", "c", "a", "b", "c", "a"])
+
+    day30 = next(c for c in gate.checks.checks if c.id == "day30")
+    assert "day30" in gate.agreed
+    assert [c.tool for c in day30.first if c.tool == "payments_refund"] == ["payments_refund"]
+    votes = json.loads((tmp_path / "gate" / "votes.json").read_text(encoding="utf-8"))
+    assert votes["models"] == ["a", "b", "c"]
+    assert votes["ignored"] == 4

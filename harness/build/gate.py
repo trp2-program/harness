@@ -69,6 +69,16 @@ def _sound_answers(ran: dict) -> dict:
     return {case: did for case, did in ran["did"].items() if case not in stumbled}
 
 
+def _reads_the_cases(answers: dict, cases: int, kinds: dict[str, str]) -> bool:
+    """A build that stumbles on most cases, or answers nearly all of them alike, is not reading them.
+
+    Builds that read the cases gave their most common answer to 23-38% of them; those that did not, 80-100%."""
+    if 2 * len(answers) < cases:
+        return False
+    same = Counter(_calls_made(did, kinds) for did in answers.values()).most_common(1)[0][1]
+    return len(answers) < 10 or same <= 0.6 * len(answers)
+
+
 def _calls_made(did: dict, kinds: dict[str, str]) -> str:
     """The calls that matter in one case, as text that compares equal when two modules did the same."""
     said = []
@@ -144,16 +154,16 @@ class Gate:
         )
         ran = await asyncio.gather(*(run_apart(m, trial, 400) for m, _ in distinct))
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
-        sound = [
+        working = [
             (_sound_answers(r), name)
             for r, (_, name) in zip(ran, distinct, strict=True)
             if not r["broken"] and not _structural(r["failures"])
         ]
+        sound = [(did, name) for did, name in working if _reads_the_cases(did, len(cases), kinds)]
         voters = [did for did, _ in sound]
         mixed = len({name for _, name in sound}) > 1
-        (self.folder / "votes.json").write_text(
-            json.dumps({"models": [name for _, name in sound], "mixed": mixed}), encoding="utf-8"
-        )
+        votes = {"models": [name for _, name in sound], "mixed": mixed, "ignored": len(working) - len(sound)}
+        (self.folder / "votes.json").write_text(json.dumps(votes), encoding="utf-8")
         kept = []
         for case in cases:
             said = [
