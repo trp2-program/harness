@@ -10,6 +10,11 @@ routes:
   # D52: DeepSeek V4.1 Flash builds, thinking off; OpenRouter blocked this key for Anthropic and OpenAI on 16 Dec
   plan: [openrouter/deepseek/deepseek-v4.1-flash@none, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
   implement: [openrouter/deepseek/deepseek-v4.1-flash@none, gemini/gemini-4-hydrogen, gemini/gemini-3.8-flash, groq/openai/gpt-oss-120b]
+  # D57: round-1 seats of other open-weight families plan and build too, so one model cannot settle a vote alone
+  plan_mimo: [openrouter/xiaomi/mimo-v2.6-flash@none, openrouter/qwen/qwen4-35b-a3b@none]
+  implement_mimo: [openrouter/xiaomi/mimo-v2.6-flash@none, openrouter/qwen/qwen4-35b-a3b@none]
+  plan_qwen: [openrouter/qwen/qwen4-35b-a3b@none, openrouter/xiaomi/mimo-v2.6-flash@none]
+  implement_qwen: [openrouter/qwen/qwen4-35b-a3b@none, openrouter/xiaomi/mimo-v2.6-flash@none]
   # checks come from another family than the builder's first; Haiku only when they fail
   examine: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
   examine_change: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, openrouter/deepseek/deepseek-v4.1-flash@none]
@@ -17,6 +22,8 @@ routes:
   # settles a check the product fails: neither the builder's nor the examiner's model comes first
   referee: [groq/qwen/qwen3.8-27b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
   read: [groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, groq/openai/gpt-oss-20b, gemini/gemini-3.8-flash, openrouter/deepseek/deepseek-v4.1-flash@none]
+# the seven round-1 builds: 3 DeepSeek, 2 MiMo, 2 Qwen (E5)
+panel: [implement, implement_mimo, implement_qwen, implement, implement_mimo, implement_qwen, implement]
 limits:
   gemini/gemini-4-hydrogen: {rpm: 5, rpd: 20}
   gemini/gemini-3.8-flash: {rpm: 10, rpd: 250}
@@ -26,11 +33,14 @@ limits:
   groq/openai/gpt-oss-20b: {rpm: 10, rpd: 100, tpm: 8000, rolling: true}
   openrouter/nvidia/nemotron-3-ultra-550b-a55b:free: {rpm: 20, rpd: 50}
 # seconds a role will wait for a better model before moving on; building can wait, customers cannot
-patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60}
+patience_s: {discover: 60, discover_small: 60, plan: 60, implement: 60, examine: 60, plan_mimo: 60, implement_mimo: 60,
+  plan_qwen: 60, implement_qwen: 60}
 # seconds one call may take; long files need more, a waiting customer less
-timeout_s: {plan: 300, implement: 420, examine: 120, examine_change: 60, examine_last: 120, referee: 90, read: 20}
-# US dollars per million tokens (OpenRouter list price, 16 Dec 2026)
+timeout_s: {plan: 300, implement: 420, plan_mimo: 300, implement_mimo: 420, plan_qwen: 300, implement_qwen: 420, examine: 120, examine_change: 60, examine_last: 120, referee: 90, read: 20}
+# US dollars per million tokens (OpenRouter list price, 16-17 Dec 2026); also the most a provider may charge
 prices:
   openrouter/deepseek/deepseek-v4.1-flash: {input: 0.10, output: 0.60}
+  openrouter/xiaomi/mimo-v2.6-flash: {input: 0.14, output: 0.28}
+  openrouter/qwen/qwen4-35b-a3b: {input: 0.03, output: 0.18}
 # hard cap for the whole project; a call that could pass it is refused (D50)
 cap_usd: 4.0

@@ -109,12 +109,24 @@ team chat channel only when a rule names that channel.
 - Find the item with reading.items, never with the raw message. When the customer returns one part of a kit, match them against the part names first, then the line names."""
 
 
-async def write_plan(models, mold: Mold, tools: list[dict]) -> str:
+class Written(str):
+    """A plan or module, and the model that wrote it."""
+
+    model: str = ""
+
+    def __new__(cls, text: str, model: str = ""):
+        written = super().__new__(cls, text)
+        written.model = model
+        return written
+
+
+async def write_plan(models, mold: Mold, tools: list[dict], role: str = "plan") -> Written:
     messages = [
         {"role": "system", "content": PLANNER},
         {"role": "user", "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools)}"},
     ]
-    return (await patient.complete(models, "plan", messages, max_tokens=24000)).text.strip()
+    out = await patient.complete(models, role, messages, max_tokens=24000)
+    return Written(out.text.strip(), out.model)
 
 
 class BuildError(Exception):
@@ -137,7 +149,8 @@ async def write_module(
     previous: str = "",
     feedback: list[str] | None = None,
     plan: str = "",
-) -> str:
+    role: str = "implement",
+) -> Written:
     """The module's source. Code that breaks the guard's rules goes back to the model twice."""
     ask = f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools)}"
     if plan:
@@ -151,11 +164,11 @@ async def write_module(
     messages = [{"role": "system", "content": PROMPT}, {"role": "user", "content": ask}]
     problems: list[str] = []
     for _ in range(3):
-        out = await patient.complete(models, "implement", messages, max_tokens=32000)
+        out = await patient.complete(models, role, messages, max_tokens=32000)
         source = _code_in(out.text)
         problems = problems_in(source)
         if not problems:
-            return source
+            return Written(source, out.model)
         messages = [
             *messages[:2],
             {"role": "assistant", "content": f"```python\n{source}\n```"},

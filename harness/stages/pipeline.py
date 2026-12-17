@@ -53,6 +53,9 @@ class Pipeline:
         rounds: int = 6,
         candidates: int = 3,
         panel: int = 7,
+        seats: list[str] | None = None,
+        panel_wait_s: float = 300,
+        change_wait_s: float = 150,
     ):
         self.store = store
         self.models = models
@@ -64,6 +67,9 @@ class Pipeline:
         self.supervisor = supervisor
         self.state_dir = state_dir or workdir.parent / "state"
         self.rounds = rounds
+        self.seats = seats
+        self.panel_wait_s = panel_wait_s
+        self.change_wait_s = change_wait_s
         self.retry_wait_s = 3.0
         self._running: set[asyncio.Task] = set()
         self._live: dict[str, object] = {}
@@ -175,13 +181,16 @@ class Pipeline:
             if previous:
                 return [""]
             with self.ledger.stage(product_id, "plan", run_id, self.models) as stage:
-                # every blind build gets its own plan, or they would all share one plan's mistakes
-                wanted = (write_plan(stage.models, mold, tools) for _ in range(self.panel))
-                written = await asyncio.gather(*wanted, return_exceptions=True)
-                plans = [p for p in written if isinstance(p, str)]
-                if not plans:
+                # each blind build plans with its own model, or they would share one plan's mistakes
+                wanted = [
+                    write_plan(stage.models, mold, tools, role=self._seat(i).replace("implement", "plan", 1))
+                    for i in range(self.panel)
+                ]
+                written = await _by_deadline(wanted, self.panel_wait_s)
+                good = [p for p in written if isinstance(p, str)]
+                if not good:
                     raise written[0]
-                return plans
+                return [p if isinstance(p, str) else good[i % len(good)] for i, p in enumerate(written)]
 
         async def examine():
             with self.ledger.stage(product_id, "examine", run_id, self.models) as stage:
@@ -248,13 +257,12 @@ class Pipeline:
     ) -> tuple[str, int, str]:
         """Write several candidates at once; returns the one failing the fewest checks, how many, its plan."""
         wanted = self.panel if attempt == 1 else self.candidates
-        written = await asyncio.gather(
-            *(
-                write_module(models, mold, tools, previous, feedback, plans[i % len(plans)])
-                for i in range(wanted)
-            ),
-            return_exceptions=True,
-        )
+        role = self._seat if attempt == 1 else (lambda _i: "implement")
+        builds = [
+            write_module(models, mold, tools, previous, feedback, plans[i % len(plans)], role=role(i))
+            for i in range(wanted)
+        ]
+        written = await _by_deadline(builds, self.change_wait_s if previous else self.panel_wait_s)
         sources = [w for w in written if isinstance(w, str)]
         used = [plans[i % len(plans)] for i, w in enumerate(written) if isinstance(w, str)]
         if not sources:
@@ -267,11 +275,15 @@ class Pipeline:
             path.write_text(source, encoding="utf-8", newline="\n")
             paths.append(path)
         if attempt == 1 and len(paths) >= 3:
-            await gate.convene(paths)
+            await gate.convene(paths, models=[getattr(w, "model", "") for w in sources])
         ranks = await asyncio.gather(*(gate.rank(p) for p in paths))
         log.info("round %s candidates rank %s", attempt, ranks)
         chosen = min(range(len(sources)), key=ranks.__getitem__)
         return sources[chosen], ranks[chosen], used[chosen]
+
+    def _seat(self, i: int) -> str:
+        """The role seat i of the round-1 panel builds with (D57)."""
+        return self.seats[i] if self.seats and i < len(self.seats) else "implement"
 
     async def _release_safe(self, order, repo, issue, mold, last, source, verdict, attempt) -> str:
         """D53: the safe round with the fewest failing rule checks goes out, its failures filed."""
@@ -379,3 +391,20 @@ def _readme(mold: Mold) -> str:
         "`app/module.py` the decision module it wrote. `runtime/` is the harness's fixed runtime, copied "
         "unchanged (`runtime/PIN`). Serve a version with `python -m runtime` from this folder.\n"
     )
+
+
+async def _by_deadline(coros: list, wait_s: float, at_least: int = 3) -> list:
+    """Results or errors in order; past wait_s, slow ones are dropped once at_least have answered."""
+    tasks = [asyncio.ensure_future(c) for c in coros]
+    done, pending = await asyncio.wait(tasks, timeout=wait_s)
+
+    def answered():
+        return sum(1 for t in done if t.exception() is None)
+
+    while pending and answered() < at_least:
+        more, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+        done |= more
+    for t in pending:
+        t.cancel()
+    late = TimeoutError(f"still writing after {wait_s:.0f} s")
+    return [(t.exception() or t.result()) if t in done else late for t in tasks]

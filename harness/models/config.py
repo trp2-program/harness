@@ -60,6 +60,11 @@ def build_pool(env=os.environ, path: Path = DEFAULT_CONFIG, spent_usd: float = 0
     )
 
 
+def panel_seats(path: Path = DEFAULT_CONFIG) -> list[str]:
+    """The role each round-1 build is written with (D57)."""
+    return yaml.safe_load(path.read_text()).get("panel", [])
+
+
 def routed_models(path: Path = DEFAULT_CONFIG) -> list[str]:
     routes = yaml.safe_load(path.read_text())["routes"]
     return sorted({parse_target(spec).model for specs in routes.values() for spec in specs})

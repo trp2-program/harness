@@ -130,30 +130,52 @@ class Gate:
         others = len({f["check_id"] for f in ran["failures"]} - failed)
         return 10**6 if ran["broken"] else 1000 * len(failed) + others
 
-    async def convene(self, modules: list[Path]) -> None:
-        """Blind builds vote on every case: what most of them do becomes what the case requires (D54)."""
+    async def convene(self, modules: list[Path], models: list[str] | None = None) -> None:
+        """Blind builds vote on every case: what most of them do becomes what the case requires (D54).
+
+        When builds come from more than one model, the agreeing builds must too (D57)."""
         cases = [*self.checks.checks, *common_cases(self.checks.situation)]
         trial = self.folder / "cases.json"
         trial.write_text(self.checks.model_copy(update={"checks": cases}).model_dump_json(), encoding="utf-8")
         # the same file twice is one opinion, not two
-        distinct = {m.read_text(encoding="utf-8"): m for m in modules}.values()
-        ran = await asyncio.gather(*(run_apart(m, trial, 400) for m in distinct))
+        named = models or [""] * len(modules)
+        distinct = list(
+            {m.read_text(encoding="utf-8"): (m, n) for m, n in zip(modules, named, strict=True)}.values()
+        )
+        ran = await asyncio.gather(*(run_apart(m, trial, 400) for m, _ in distinct))
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
-        voters = [_sound_answers(r) for r in ran if not r["broken"] and not _structural(r["failures"])]
+        sound = [
+            (_sound_answers(r), name)
+            for r, (_, name) in zip(ran, distinct, strict=True)
+            if not r["broken"] and not _structural(r["failures"])
+        ]
+        voters = [did for did, _ in sound]
+        mixed = len({name for _, name in sound}) > 1
+        (self.folder / "votes.json").write_text(
+            json.dumps({"models": [name for _, name in sound], "mixed": mixed}), encoding="utf-8"
+        )
         kept = []
         for case in cases:
-            said = Counter(
-                a
-                for did in voters
+            said = [
+                (a, name)
+                for did, name in sound
                 if case.id in did
                 for a in stated(did[case.id]["first"] + did[case.id]["after"], kinds)
+            ]
+            counts = Counter(a for a, _ in said)
+            told = sorted(
+                a
+                for a, n in counts.items()
+                if n >= 3 and 2 * n > len(voters) and (not mixed or len({m for b, m in said if b == a}) > 1)
             )
-            told = sorted(a for a, n in said.items() if n >= 3 and 2 * n > len(voters))
             if told:
                 case = case.model_copy(update={"states": told})
             votes = Counter(_calls_made(did[case.id], kinds) for did in voters if case.id in did)
             calls, count = votes.most_common(1)[0] if votes else (None, 0)
-            if count >= 3 and 2 * count > len(voters):
+            backers = {
+                name for did, name in sound if case.id in did and _calls_made(did[case.id], kinds) == calls
+            }
+            if count >= 3 and 2 * count > len(voters) and (not mixed or len(backers) > 1):
                 first, after = json.loads(calls)
                 agreed = {"first": first, "after_approval": after, "never": []}
                 self.opinions[case.id] = case = Check.model_validate({**case.model_dump(), **agreed})

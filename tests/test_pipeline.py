@@ -348,3 +348,25 @@ async def test_the_candidate_that_fails_fewest_checks_is_the_one_built(factory):
     module = in_remote(factory, stored["product_id"], "show", "main:app/module.py")
     assert 'if line["final_sale"]:' in module
     assert "Revise" not in in_remote(factory, stored["product_id"], "log", "--format=%s", "main")
+
+
+class SeatModels(Models):
+    def __init__(self):
+        self.roles = []
+
+    async def complete(self, role, messages, schema=None, max_tokens=1024):
+        self.roles.append(role)
+        return await super().complete(role.replace("_b", ""), messages, schema, max_tokens)
+
+
+async def test_each_seat_plans_and_builds_with_its_own_model(factory):
+    models = SeatModels()
+    factory.models = models
+    factory.seats = ["implement", "implement_b", "implement", "implement_b"]
+    factory.panel = len(factory.seats)
+    factory.orders.submit(halden())
+    await factory.settled()
+
+    assert models.roles.count("plan_b") == 2
+    assert models.roles.count("implement_b") >= 2
+    assert models.roles.count("plan") == 2

@@ -382,3 +382,18 @@ def test_openrouter_is_asked_for_no_more_than_a_models_listed_price():
 
     assert transport.ceiling("qwen/qwen4-35b-a3b") == {"prompt": 0.02, "completion": 0.15}
     assert transport.ceiling("deepseek/deepseek-v4.1-flash") == {"prompt": 0.1, "completion": 0.6}
+
+
+def test_every_seat_of_the_panel_can_plan_and_build_with_a_priced_model():
+    import yaml
+
+    from harness.models.config import DEFAULT_CONFIG, panel_seats
+
+    cfg = yaml.safe_load(DEFAULT_CONFIG.read_text())
+    seats = panel_seats()
+    firsts = {cfg["routes"][s][0].split("@")[0] for s in seats}
+
+    assert len(seats) == 7
+    assert all(s.replace("implement", "plan", 1) in cfg["routes"] for s in seats)
+    assert len(firsts) == 3
+    assert firsts <= set(cfg["prices"])

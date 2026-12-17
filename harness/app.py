@@ -14,7 +14,7 @@ from harness.deploy.supervisor import ModelDesk, Supervisor
 from harness.frontdoor.auth import SignatureVerifier
 from harness.frontdoor.middleware import SignedCallsOnly
 from harness.frontdoor.tools import build_server
-from harness.models.config import build_pool, openrouter_spent
+from harness.models.config import build_pool, openrouter_spent, panel_seats
 from harness.orders import Orders
 from harness.records.ledger import Ledger
 from harness.relay import RelayLoop
@@ -56,7 +56,7 @@ def build_services(settings: Settings) -> HarnessServices:
         supervisor = Supervisor(ModelDesk(models, settings.state_dir / "readings.jsonl"), settings.state_dir)
         pipeline = Pipeline(
             store, models, ledger, settings.workdir, choose_home(settings),
-            traffic=traffic, supervisor=supervisor, state_dir=settings.state_dir,
+            traffic=traffic, supervisor=supervisor, state_dir=settings.state_dir, seats=panel_seats(),
         )  # fmt: skip
     orders = Orders(store, start_pipeline=pipeline and pipeline.start)
     server = build_server(settings, orders, traffic)

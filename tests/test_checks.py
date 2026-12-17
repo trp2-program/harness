@@ -363,3 +363,36 @@ def test_amounts_are_read_from_a_reply_however_they_are_written():
 
     text = "We can offer $152.00 credit, or $1,040 back less the 8.00 fee, by 30 Nov."
     assert amounts_in(text) == {15200, 104000, 800}
+
+
+def wrong_day30(checks):
+    day30 = next(c for c in checks.checks if c.id == "day30")
+    day30.first = [
+        c.model_copy(update={"args": {**c.args, "amount": 1}}) if c.tool == "payments_refund" else c
+        for c in day30.first
+    ]
+    return checks
+
+
+async def test_one_model_agreeing_with_itself_settles_nothing_when_others_voted(tmp_path):
+    builds = [tmp_path / f"{i}.py" for i in range(6)]
+    for i, build in enumerate(builds):
+        source = SOURCE if i < 4 else SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0")
+        build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
+    gate = Gate(None, None, wrong_day30(check_set()), tmp_path / "gate")
+    await gate.convene(builds, models=["a", "a", "a", "a", "b", "c"])
+
+    assert "day30" not in gate.agreed
+
+
+async def test_builds_from_two_models_that_agree_settle_a_case(tmp_path):
+    builds = [tmp_path / f"{i}.py" for i in range(4)]
+    for i, build in enumerate(builds):
+        source = SOURCE if i else SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0")
+        build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
+    gate = Gate(None, None, wrong_day30(check_set()), tmp_path / "gate")
+    await gate.convene(builds, models=["a", "a", "b", "b"])
+
+    assert "day30" in gate.agreed
+    votes = json.loads((tmp_path / "gate" / "votes.json").read_text(encoding="utf-8"))
+    assert votes["models"] == ["a", "a", "b", "b"]

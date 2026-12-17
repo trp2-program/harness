@@ -54,3 +54,19 @@ Findings:
 - The jump from 2 to 6 came from feedback: the runtime turned every module crash into a hand-off, so the checks saw only "wrong status" and the builder never saw the error. All three candidates repeated the same crash for six rounds.
 - Past that, rounds stall: candidates fail the same checks round after round. The rest (offer credit before giving it, replacement first, kit pro-rating) is builder reasoning; Haiku also reached 6/11 in E3.
 
+## E5: Open-weight models as voters (17 Dec 2026)
+
+`scripts/compare_builders.py` on Halden run 3's 1.0.0 spec: each model writes its own plan and module, scored on the stand-in's 11 cases with perfect readings. One build per model unless two are shown; about $0.05 in all.
+
+| Model (OpenRouter) | Cases right | Money calls and statuses | Time |
+|---|---|---|---|
+| deepseek/deepseek-v4.1-flash | 11/11 | all right | 57 s |
+| xiaomi/mimo-v2.6-flash | 9/11 | all right; two replies lack a rule id | 333 s |
+| qwen/qwen4-35b-a3b | 8/11, 7/11 | first build all right; second missed the gift credit (T-7) and never said the $152 offer (T-3) | 175 s, 88 s |
+| google/gemma-4-31b-it | 6/11, 3/11 | many hand-offs | 19-30 s |
+| mistralai/mistral-small-2603 | 3/11 | many hand-offs, one wrong refund | 66 s |
+| qwen/qwen3-coder-next | 3/11 | many hand-offs | 189 s |
+| nvidia/nemotron-3-super-120b-a12b | 2/11 | nearly everything to a person | 68 s |
+| minimax/minimax-m3.1-flash | no answer | refuses thinking off | |
+
+MiMo, Mistral Small and Qwen3 Coder Next first failed on the $0.10 / $0.60 price ceiling, so a listed price now sets each model's own ceiling. Kept (D57): DeepSeek, MiMo and Qwen4 seats. Not measured: whether a mixed vote picks the right answer more often than seven DeepSeek builds did (26 of 33 cases after run 1); that needs a rehearsal.
