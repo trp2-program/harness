@@ -105,6 +105,8 @@ Earlier open point: in sandbox mode the examiner's checks were weaker (many drop
 | Run | Policy v1 | Change live | Policy v2 | Blind builds agreed | Questions | Cost |
 |---|---|---|---|---|---|---|
 | Corvo 1 | 1/9 | 484 s | 0/2 | 0 of 31 (all 7 ignored) | 49 | $0.14 |
+| Corvo 2 (fixes 1-4) | 8/9 | 327 s | 1/2 | 0 of 22 (1.0.0), 18 of 22 (1.1.0) | 52 | $0.10 |
+| Corvo 3 (+ schedule events kept, empty ids refused) | 7/9 | n/a | 1/2 | 0 of 25 (1.0.0), 28 of 28 (1.1.0) | 52 | $0.04 |
 
 What worked: discovery wrote C1-C6 and the operating facts (renewals at 06:00 UTC, may arrive twice, idempotency keys) from the people's answers; both releases and the records reached the git remote.
 
@@ -113,3 +115,13 @@ What broke, in the harness:
 2. The gate's starting situation is Halden's (order H-900, a trail lamp, a returns reading), so every case was meaningless; every build failed nearly every case alike and none could vote.
 3. No case is a `schedule.*` delivery; the released module crashed on `schedule.renewals` (AttributeError), so nothing was charged and no summary posted.
 4. Discovery never asked finance about yearly plans, so C7 was missed.
+
+The fixes, each in its own commit: read tools the service notes do not know are probed on the practice copy (ids taken from earlier answers, starting from today's date), and a model writes what the probe cannot reach; the starting situation is written in that client's own data; each `schedule.*` delivery named in the interview gets a case, where an error blocks; each person is asked for a rule only they apply.
+
+After them:
+- Corvo 2 and 3 answered every ticket right (all 8 in run 2) and both heard C7 from finance.
+- The renewal job still failed in both. In run 2 it wrote its note on an empty ticket id, which the live service refuses, and nothing was charged. The spec had paraphrased `schedule.renewals`, so there was no schedule case. In run 3 the module read nothing for scheduled work and charged nobody; its case passed because the builds did not settle it.
+- Both are now blocked: the bench refuses an empty id, and scheduled work that reads nothing fails as `idle`. Re-judged, both released modules fail their schedule case and would not be released.
+- The vote on Corvo's first build still settles nothing: every first-round build is ignored. The change-order round settles nearly all cases.
+- Halden as a regression check: 7/11 and 2/3 ($0.08). It has no schedule cases, and its only change was the closing question to each person. T-2 and T-7 failed as in run 6, and T-3 and T-9 replies missed a figure and a rule id. Runs 4-6 ranged from 7/11 to 9/11.
+
