@@ -32,7 +32,8 @@ class FakeTransport:
             raise RateLimited(retry_after=30)
         if self.behaviour.get(key) == "refuses":
             raise ModelUnavailable(f"{model}: refused by the provider's filter", refused=True)
-        return Completion(text='{"ok": true}', model=model, input_tokens=100, output_tokens=20)
+        text = "0.5" if self.behaviour.get(key) == "number" else '{"ok": true}'
+        return Completion(text=text, model=model, input_tokens=100, output_tokens=20)
 
 
 def pool(transports, scopes, routes, clock=None, **kw):
@@ -397,3 +398,19 @@ def test_every_seat_of_the_panel_can_plan_and_build_with_a_priced_model():
     assert all(s.replace("implement", "plan", 1) in cfg["routes"] for s in seats)
     assert len(firsts) == 3
     assert firsts <= set(cfg["prices"])
+
+
+async def test_an_answer_that_is_not_the_json_object_asked_for_goes_to_the_next_model():
+    """Through Sim Hours' gateway gpt-oss once answered a schema'd question with a bare 0.5."""
+    t = FakeTransport({"k1": "number", "k2": "ok"})
+    p = pool(
+        {"a": t, "b": t},
+        [Scope("a", "k1"), Scope("b", "k2")],
+        {"discover_small": [Target("a", "m1"), Target("b", "m2")]},
+        prices={("a", "m1"): {"input": 1.0, "output": 1.0}},
+    )
+
+    out = await p.complete("discover_small", MSG, schema={"type": "object"})
+
+    assert out.model == "m2"
+    assert p.spent_usd > 0

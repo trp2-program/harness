@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import time
 from collections import deque
@@ -28,6 +29,14 @@ class ModelUnavailable(Exception):
         super().__init__(reason)
         self.rest = rest
         self.refused = refused
+
+
+def _an_object(text: str) -> bool:
+    try:
+        return isinstance(json.loads(text), dict)
+    except ValueError:
+        # a model may wrap JSON in prose; the caller's own retry handles that
+        return True
 
 
 class NoCapacity(Exception):
@@ -154,6 +163,10 @@ class ModelPool:
             listed = self._cost(target, out.input_tokens, out.output_tokens)
             out.cost_usd = listed if out.charged_usd is None else float(out.charged_usd)
             self.spent_usd += out.cost_usd
+            if schema and not _an_object(out.text):
+                log.warning("%s skipped %s: the answer is not a JSON object", role, target.model)
+                last = scope.name
+                continue
             return out
         raise NoCapacity(f"no model available for role {role} (last tried {last})")
 
