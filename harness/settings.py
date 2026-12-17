@@ -23,10 +23,15 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        sandbox = os.environ.get("SIMHOURS_WORKDIR")
         return cls(
             signing_secret=os.environ.get("SIMHOURS_SIGNING_SECRET", ""),
-            state_dir=Path(os.environ.get("HARNESS_STATE_DIR", "./state")),
-            workdir=Path(os.environ.get("HARNESS_WORKDIR", "./work")),
+            state_dir=Path(sandbox) / "state"
+            if sandbox
+            else Path(os.environ.get("HARNESS_STATE_DIR", "./state")),
+            workdir=Path(sandbox) / "products"
+            if sandbox
+            else Path(os.environ.get("HARNESS_WORKDIR", "./work")),
             work_on_orders=True,
             git_remote=os.environ.get("SIMHOURS_GIT_REMOTE", ""),
             github_org=os.environ.get("GITHUB_ORG", ""),

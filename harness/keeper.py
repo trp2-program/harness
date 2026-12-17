@@ -17,6 +17,7 @@ def keep_running(
     give_up_after: int = 5,
     window_s: float = 600,
     sleep=time.sleep,
+    echo: bool = False,
 ) -> int:
     """Gives up when the harness stops give_up_after times inside window_s: that is a bug, not bad luck."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -24,8 +25,16 @@ def keep_running(
     while True:
         started = time.time()
         with log_path.open("ab") as out:
-            child = subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            pipe = subprocess.PIPE if echo else out
+            child = subprocess.Popen(command, stdout=pipe, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
             try:
+                if echo:
+                    # the container's log is graded evidence in the sandbox, so every line goes there too
+                    for line in child.stdout:
+                        out.write(line)
+                        out.flush()
+                        sys.stdout.buffer.write(line)
+                        sys.stdout.flush()
                 code = child.wait()
             except KeyboardInterrupt:
                 child.terminate()
@@ -50,8 +59,10 @@ def keep_running(
 
 
 def _note(log_path: Path, text: str) -> None:
+    line = f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} harness.keeper {text}\n"
     with log_path.open("a", encoding="utf-8") as f:
-        f.write(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} harness.keeper {text}\n")
+        f.write(line)
+    print(line, end="", flush=True)
 
 
 def _now() -> str:
@@ -59,5 +70,9 @@ def _now() -> str:
 
 
 if __name__ == "__main__":
-    state = Path(os.environ.get("HARNESS_STATE_DIR", "./state"))
-    sys.exit(keep_running([sys.executable, "-m", "harness"], state / "harness.log", state / "stops.jsonl"))
+    from harness.settings import Settings
+
+    state = Settings.from_env().state_dir
+    echo = os.environ.get("HARNESS_ECHO") == "1"
+    command = [sys.executable, "-m", "harness"]
+    sys.exit(keep_running(command, state / "harness.log", state / "stops.jsonl", echo=echo))

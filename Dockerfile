@@ -9,7 +9,7 @@ COPY harness ./harness
 COPY runtime ./runtime
 COPY standin ./standin
 RUN uv sync --frozen --no-dev
-ENV PORT=8080 HARNESS_STATE_DIR=/data/state HARNESS_WORKDIR=/data/work PATH="/app/.venv/bin:$PATH"
+ENV PORT=8080 HARNESS_STATE_DIR=/data/state HARNESS_WORKDIR=/data/work HARNESS_ECHO=1 PATH="/app/.venv/bin:$PATH"
 VOLUME /data
 EXPOSE 8080
-ENTRYPOINT ["python", "-m", "harness"]
+ENTRYPOINT ["python", "-m", "harness.keeper"]
