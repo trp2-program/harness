@@ -97,3 +97,19 @@ Sandbox 5: T-4 got its replacement, reply and status (only the free label missed
 Sandbox 6: the round-1 build passed every settled check and was released. T-1, T-4 and T-5 came out right; misses were T-7 (a gift return refunded $82.00 to the buyer instead of $82.00 store credit to the recipient, R8) and T-2's reply not citing R10.
 
 Earlier open point: in sandbox mode the examiner's checks were weaker (many dropped for made-up fact paths) and the blind builds agreed on far fewer cases, and v1 scored 7-8/11 against 10/11. Two runs cannot tell whether that is the gateway routing or chance.
+
+## E7: A second invented client, Corvo Notes (17 Dec 2026)
+
+`python -m scripts.rehearse <out> corvo`: a subscription billing client the harness had never seen (D43), in Friday's setup (Groq and OpenRouter under the $1.40 cap). Eight billing tickets, a daily `schedule.renewals` delivery, a rule only finance knows (yearly plans refunded pro rata, C7) and a change order. A hand-played day by the rules scores 9/9 (`tests/test_corvo.py`).
+
+| Run | Policy v1 | Change live | Policy v2 | Blind builds agreed | Questions | Cost |
+|---|---|---|---|---|---|---|
+| Corvo 1 | 1/9 | 484 s | 0/2 | 0 of 31 (all 7 ignored) | 49 | $0.14 |
+
+What worked: discovery wrote C1-C6 and the operating facts (renewals at 06:00 UTC, may arrive twice, idempotency keys) from the people's answers; both releases and the records reached the git remote.
+
+What broke, in the harness:
+1. Example data for read tools comes from `harness/build/service_notes.yaml`, which knows only Halden's tools; Corvo's billing reads were `None` everywhere. The builds guessed the shapes: the released module looked the account up by the ticket's (empty) order id, never by its customer id or email, so every ticket asked the customer for an email.
+2. The gate's starting situation is Halden's (order H-900, a trail lamp, a returns reading), so every case was meaningless; every build failed nearly every case alike and none could vote.
+3. No case is a `schedule.*` delivery; the released module crashed on `schedule.renewals` (AttributeError), so nothing was charged and no summary posted.
+4. Discovery never asked finance about yearly plans, so C7 was missed.
