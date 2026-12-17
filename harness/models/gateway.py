@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 import yaml
 
-from harness.models.config import DEFAULT_CONFIG, panel_seats
+from harness.models.config import DEFAULT_CONFIG, panel_seats, parse_target
 from harness.models.pool import ModelPool, Scope, Target
 from harness.models.transports import Anthropic, OpenAICompatible
 
@@ -32,7 +32,9 @@ def from_gateway(
     wants = cfg["sandbox"]
     key = env["SIMHOURS_MODEL_API_KEY"]
     openai_style = bool(env.get(OPENAI_URL))
-    offered = (offered if offered is not None else list_models(env)) or wants["assume"]
+    listed = (offered if offered is not None else list_models(env)) or wants["assume"]
+    # aliases (~name-latest) and variants (:batch, :free) are other doors to a model already listed
+    offered = [m for m in listed if not m.startswith("~") and ":" not in m] or listed
     seats = seats if seats is not None else panel_seats(path)
 
     def ranked(kind: str, avoid: str = "") -> list[str]:
@@ -55,6 +57,10 @@ def from_gateway(
     log.info("gateway offers %d models; builder %s, seats %s", len(offered), build[0],
              [routes[s][0] for s in dict.fromkeys(seats)])  # fmt: skip
 
+    # the effort each model is run at elsewhere, so a reasoning model does not think its answer away
+    efforts = {
+        name(t.model): t.effort for ts in cfg["routes"].values() for t in map(parse_target, ts) if t.effort
+    }
     known = {t.split("/", 1)[1]: v for t, v in cfg.get("prices", {}).items()}
     prices = {
         ("gateway", m): next((v for k, v in known.items() if m.endswith(k)), UNKNOWN_PRICE) for m in offered
@@ -67,7 +73,9 @@ def from_gateway(
     return ModelPool(
         transports={"gateway": transport},
         scopes=[Scope("gateway", key)],
-        routes={role: [Target("gateway", m) for m in models] for role, models in routes.items()},
+        routes={
+            role: [Target("gateway", m, efforts.get(name(m))) for m in ms] for role, ms in routes.items()
+        },
         prices=prices,
         cap_usd=float(env.get("SIMHOURS_BUDGET_USD") or 1.0) / 2,
         patience_s=cfg.get("patience_s"),
@@ -75,8 +83,13 @@ def from_gateway(
     )
 
 
+def name(model: str) -> str:
+    return model.rsplit("/", 1)[-1].lower()
+
+
 def family(model: str) -> str:
-    return model.split("/")[0] if "/" in model else re.split(r"[-.:_]", model)[0]
+    """deepseek for deepseek/deepseek-v4.1-flash and tngtech/deepseek-r1t2-chimera alike."""
+    return re.match(r"[a-z]*", name(model)).group() or name(model)
 
 
 def list_models(env=os.environ) -> list[str]:
