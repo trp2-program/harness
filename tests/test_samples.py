@@ -137,3 +137,52 @@ async def test_the_bench_refuses_a_call_naming_no_ticket_as_the_real_services_do
     with pytest.raises(WorldError, match="ticket_id"):
         await world.call("helpdesk_note", ticket_id="", text="renewals done", idempotency_key="k")
     assert await world.call("helpdesk_note", ticket_id="T-1", text="ok", idempotency_key="k2")
+
+
+RENEWALS = """
+from runtime.contract import Action, Decision
+
+def customer_text(event, read):
+    return None
+
+
+def fetch(event, reading, read):
+    if event["kind"] == "ticket.created":
+        return {}
+    return READ
+
+
+def decide(event, facts, reading):
+    actions = [
+        Action(tool="billing_charge_renewal", args={"account_id": r["account_id"], "amount": r["price"]},
+               key=["renewal", r["account_id"]])
+        for r in facts.get("renewals", [])
+    ]
+    return Decision(status="handled", summary="renewals run", actions=actions)
+
+
+def on_error(event, error):
+    return None
+"""
+
+
+async def test_scheduled_work_that_reads_nothing_has_done_nothing():
+    """Corvo run 3 read nothing for the renewal job, charged nobody, and its open case passed it (E7)."""
+    from harness.verify.checks import CheckSet, run_checks
+    from tests.test_checks import module_from
+
+    tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
+    reads = {t["name"]: read_example(t) for t in tools if t["name"].startswith(("billing_", "helpdesk_get"))}
+    situation = {"event": {"kind": "schedule.renewals", "payload": {}}, "reading": None, "reads": reads,
+                 "virtual_now": TODAY}  # fmt: skip
+    mold = corvo_mold().model_copy(update={"events": ["schedule.renewals"]})
+    checks = CheckSet(situation=situation, tools=tools, checks=[c.model_copy(update={"open": True})
+                                                                for c in schedule_cases(mold)])  # fmt: skip
+
+    blind = await run_checks(module_from(RENEWALS.replace("READ", "{}")), checks)
+    looked = await run_checks(
+        module_from(RENEWALS.replace("READ", 'read("billing_due_renewals", date="x")')), checks
+    )
+
+    assert [(f.check_id, f.kind) for f in blind] == [("S1", "idle")]
+    assert looked == []

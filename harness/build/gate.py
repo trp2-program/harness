@@ -69,7 +69,9 @@ def _structural(failures: list[dict]) -> bool:
 
 def _sound_answers(ran: dict) -> dict:
     """What a build did in the cases it did not stumble over."""
-    stumbled = {f["check_id"] for f in ran["failures"] if f["kind"] in ("caught", "crash", "misstated")}
+    stumbled = {
+        f["check_id"] for f in ran["failures"] if f["kind"] in ("caught", "crash", "misstated", "idle")
+    }
     return {case: did for case, did in ran["did"].items() if case not in stumbled}
 
 

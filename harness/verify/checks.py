@@ -113,6 +113,7 @@ class FakeWorld:
         self.situation = situation
         self.effects: list[Call] = []
         self.keyless: list[str] = []
+        self.read: list[str] = []
         self._kinds = {t["name"]: kind_of(t) for t in tools}
         self._schemas = {t["name"]: t["inputSchema"] for t in tools}
         self._done: dict[str, dict] = {}
@@ -134,6 +135,7 @@ class FakeWorld:
                 raise WorldError(f"{code}: {tool} unavailable")
             refusal = None
         if self._kinds[tool] == "read":
+            self.read.append(tool)
             if tool not in self.situation["reads"]:
                 raise WorldError(f"not_found: {tool}")
             answer = self.situation["reads"][tool]
@@ -262,7 +264,11 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
         return [_failure(check, "crash", summary, f"the module raised an error: {summary[:200]}")]
 
     found = [] if check.open else compare(check, first, after, bench.kinds)
-    if _left_open(first + after, bench.kinds):
+    scheduled = not str(bench.situation["event"]["kind"]).startswith("ticket.")
+    if scheduled and not bench.world.read:
+        hint = "scheduled work must read what is due from the services; it read nothing, so it did nothing"
+        found.append(_failure(check, "idle", "no reads", hint))
+    if not scheduled and _left_open(first + after, bench.kinds):
         hint = "the module acted on the order but never set the ticket's status; reply and close it"
         found.append(_failure(check, "left_open", str(first + after)[:300], hint))
     if missing := sorted(set(check.states) - stated(first + after, bench.kinds)):
