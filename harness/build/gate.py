@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from harness.build.examiner import second_opinion
 from harness.build.services import common_cases
 from harness.discovery.mold import Mold
-from harness.verify.checks import Call, Check, CheckSet, Failure, compare, kind_of
+from harness.verify.checks import Call, Check, CheckSet, Failure, compare, kind_of, stated
 
 # failures in what a case requires can be the check's own mistake; the rest never are
 # rule checks the referee can overrule; safety checks (approval order, re-sends, words in the message, stability) always block
@@ -37,7 +37,10 @@ class Verdict(BaseModel):
         """Only rule checks failed: no safety check, no approval check, no crash (D53).
 
         A caught error is safe: the ticket went to a person and nothing else happened."""
-        return all((f.kind in ARGUABLE and f.kind != "approval") or f.kind == "caught" for f in self.failures)
+        return all(
+            (f.kind in ARGUABLE and f.kind != "approval") or f.kind in ("caught", "unstated")
+            for f in self.failures
+        )
 
     def hints(self, mold: Mold) -> list[str]:
         texts = {r.id: r.text for r in mold.rules}
@@ -139,6 +142,15 @@ class Gate:
         voters = [_sound_answers(r) for r in ran if not r["broken"] and not _structural(r["failures"])]
         kept = []
         for case in cases:
+            said = Counter(
+                a
+                for did in voters
+                if case.id in did
+                for a in stated(did[case.id]["first"] + did[case.id]["after"], kinds)
+            )
+            told = sorted(a for a, n in said.items() if n >= 3 and 2 * n > len(voters))
+            if told:
+                case = case.model_copy(update={"states": told})
             votes = Counter(_calls_made(did[case.id], kinds) for did in voters if case.id in did)
             calls, count = votes.most_common(1)[0] if votes else (None, 0)
             if count >= 3 and 2 * count > len(voters):

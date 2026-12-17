@@ -333,3 +333,33 @@ async def test_the_same_file_three_times_is_one_vote(tmp_path):
     await gate.convene(builds)
 
     assert not gate.agreed
+
+
+SILENT_OFFER = ("we can offer {usd(amount)} in store credit ", "we can offer store credit ")
+
+
+async def test_an_offer_most_blind_builds_state_must_be_stated(tmp_path):
+    """A credit offered moves no money, so only the reply shows whether the customer is told how much."""
+    builds = [tmp_path / f"{i}.py" for i in range(4)]
+    for i, build in enumerate(builds):
+        source = SOURCE if i else SOURCE.replace(*SILENT_OFFER)
+        build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
+    gate = Gate(None, None, check_set(), tmp_path / "gate")
+    await gate.convene(builds)
+
+    day31 = next(c for c in gate.checks.checks if c.id == "day31")
+    verdict = await gate.judge(builds[0])
+
+    assert day31.states == [17200]
+    assert {f.kind for f in verdict.failures} == {"unstated"}
+    assert "day31" in {f.check_id for f in verdict.failures}
+    assert verdict.safe
+    assert (await gate.judge(builds[1])).passed
+    assert await gate.rank(builds[1]) < await gate.rank(builds[0])
+
+
+def test_amounts_are_read_from_a_reply_however_they_are_written():
+    from harness.verify.checks import amounts_in
+
+    text = "We can offer $152.00 credit, or $1,040 back less the 8.00 fee, by 30 Nov."
+    assert amounts_in(text) == {15200, 104000, 800}

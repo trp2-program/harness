@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 import tempfile
 import types
 from pathlib import Path
@@ -35,6 +36,8 @@ class Check(BaseModel):
     first: list[Call] = Field(default_factory=list)
     after_approval: list[Call] = Field(default_factory=list)
     never: list[str] = Field(default_factory=list)
+    # cents the customer must be told, such as a credit only offered: no call carries it (D55)
+    states: list[int] = Field(default_factory=list)
 
 
 class CheckSet(BaseModel):
@@ -64,6 +67,29 @@ def kind_of(tool: dict) -> str:
     if "status" in args:
         return "status"
     return "text" if "text" in args else "other"
+
+
+AMOUNT = re.compile(r"\$\s?(\d[\d,]*)(?:\.(\d{2}))?|(?<![\d.,])(\d[\d,]*)\.(\d{2})(?!\d)")
+
+
+def amounts_in(text: str) -> set[int]:
+    """Money figures in a text, in cents: $152, $152.00, $1,040 or 152.00."""
+    found = set()
+    for dollars, cents, bare, bare_cents in AMOUNT.findall(text or ""):
+        whole = (dollars or bare).replace(",", "")
+        found.add(int(whole) * 100 + int(cents or bare_cents or 0))
+    return found
+
+
+def stated(calls: list, kinds: dict[str, str]) -> set[int]:
+    """Every amount the module's texts to the customer give."""
+    said = set()
+    for call in calls:
+        args = call["args"] if isinstance(call, dict) else call.args
+        tool = call["tool"] if isinstance(call, dict) else call.tool
+        if kinds.get(tool) == "text":
+            said |= {a for v in args.values() if isinstance(v, str) for a in amounts_in(v)}
+    return said
 
 
 def situation_for(base: dict, changes: list[Change]) -> dict:
@@ -231,6 +257,10 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
         return [_failure(check, "crash", summary, f"the module raised an error: {summary[:200]}")]
 
     found = compare(check, first, after, bench.kinds)
+    if missing := sorted(set(check.states) - stated(first + after, bench.kinds)):
+        told = ", ".join(f"${m / 100:,.2f}" for m in missing)
+        found.append(_failure(check, "unstated", f"not stated: {told}",
+                              "the reply must tell the customer the amount it offers or gives"))  # fmt: skip
     if bench.runtime.caught:
         error = bench.runtime.caught[0]
         hint = f"the module raised an error and the ticket went to a person: {error[:300]}"
