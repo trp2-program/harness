@@ -1,0 +1,114 @@
+import inspect
+import json
+
+from harness.build.gate import Verdict
+from harness.build.samples import client_situation, probe, schedule_cases, with_examples
+from harness.build.services import as_text, read_example
+from harness.discovery.mold import Mold, Rule
+from harness.models.pool import Completion
+from harness.verify.checks import Failure
+from standin import corvo
+
+TODAY = "2026-12-14T09:00:00Z"
+
+
+def corvo_tools() -> list[dict]:
+    tools = []
+    for name in corvo.TOOLS:
+        params = [
+            p
+            for p in inspect.signature(getattr(corvo.CorvoWorld, name)).parameters.values()
+            if p.name != "self"
+        ]
+        tools.append({
+            "name": name,
+            "description": (getattr(corvo.CorvoWorld, name).__doc__ or "").strip(),
+            "inputSchema": {"properties": {p.name: {"type": "string"} for p in params},
+                            "required": [p.name for p in params if p.default is inspect.Parameter.empty]},
+        })  # fmt: skip
+    return tools
+
+
+class PracticeCopy:
+    def __init__(self):
+        self.world, self.called = corvo.CorvoWorld(), []
+
+    async def call(self, tool, **args):
+        self.called.append(tool)
+        return getattr(self.world, tool)(**args)
+
+
+def corvo_mold() -> Mold:
+    rules = [Rule(id=r, text=t, quote=t, params={}) for r, t in corvo.RULES.items()]
+    return Mold(product_id="corvo", version="1.0.0", client_name=corvo.NAME, brief=corvo.REQUEST, rules=rules)
+
+
+async def test_the_practice_copy_answers_every_unknown_read_starting_from_the_date_alone():
+    """Renewals due today give account ids, an account gives an email, and the email finds the account."""
+    practice = PracticeCopy()
+
+    found = await probe(practice, corvo_tools(), TODAY)
+
+    assert set(found) == {"billing_due_renewals", "billing_get_account", "billing_find_accounts"}
+    assert found["billing_due_renewals"]["renewals"][0]["card_expires"]
+    assert found["billing_find_accounts"]["accounts"]
+    assert not {c for c in practice.called if not c.startswith("billing_")}
+
+
+async def test_a_real_answer_is_what_the_builders_are_shown():
+    tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
+    due = next(t for t in tools if t["name"] == "billing_due_renewals")
+
+    assert read_example(due)["renewals"][0]["account_id"].startswith("CN-")
+    assert '"card_expires"' in as_text(tools)
+
+
+def test_a_scheduled_delivery_the_spec_names_gets_a_case_and_a_line_for_the_builders():
+    mold = corvo_mold()
+    mold.rules.append(
+        Rule(id="R10", text="The renewal job arrives as schedule.renewals at 06:00.", quote="x", params={})
+    )
+
+    cases = schedule_cases(mold)
+
+    assert [(c.id, c.changes[0].value["kind"]) for c in cases] == [("S1", "schedule.renewals")]
+    assert 'event["kind"] == "schedule.renewals"' in as_text(corvo_tools(), ["schedule.renewals"])
+
+
+def test_a_crash_on_scheduled_work_is_not_safe_but_one_on_a_ticket_is():
+    def crashed(check_id):
+        failure = Failure(check_id=check_id, rule_ids=[], kind="caught", detail="x", hint="x")
+        return Verdict(passed=False, checks=1, failures=[failure])
+
+    assert crashed("C1").safe
+    assert not crashed("S1").safe
+
+
+class Writes:
+    def __init__(self, answer):
+        self.answer = answer
+
+    async def complete(self, role, messages, schema, max_tokens=0):
+        return Completion(text=json.dumps(self.answer), model="m", input_tokens=1, output_tokens=1)
+
+
+async def test_the_starting_case_is_this_clients_own_and_keeps_every_example_shape():
+    tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
+    account = read_example(next(t for t in tools if t["name"] == "billing_get_account"))
+    mine = {**account, "account": {**account["account"], "account_id": "CN-7", "email": "zoe@example.com"}}
+    answer = {
+        "event_payload_json": json.dumps({"ticket_id": "T-7", "order_id": ""}),
+        "reading_json": json.dumps({"intent": "refund", "email": "zoe@example.com"}),
+        "reads": [
+            {"tool": "billing_get_account", "answer_json": json.dumps(mine)},
+            {"tool": "billing_due_renewals", "answer_json": json.dumps({"wrong": "shape"})},
+        ],
+    }
+
+    situation = await client_situation(Writes(answer), corvo_mold(), tools, TODAY)
+
+    assert situation["reads"]["billing_get_account"]["account"]["account_id"] == "CN-7"
+    assert "renewals" in situation["reads"]["billing_due_renewals"]
+    assert situation["event"]["payload"] == {"ticket_id": "T-7", "order_id": ""}
+    assert situation["reading"]["email"] == "zoe@example.com"
+    assert situation["virtual_now"] == TODAY

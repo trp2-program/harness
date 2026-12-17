@@ -8,6 +8,7 @@ import re
 from pydantic import ValidationError
 
 from harness.build.builder import mold_as_text
+from harness.build.samples import schedule_kinds
 from harness.build.services import as_text, starting_situation
 from harness.discovery.mold import Mold
 from harness.models import patient
@@ -60,7 +61,9 @@ change paid, remaining and list_price together. changes must hold every fact you
 speaks of that differs from the starting situation. Each change is a path into the starting situation, such as \
 reads.payments_get_order.order.delivered_on or reading.claims.defective, and the new value as JSON. To make a service \
 refuse, use the path refuse.<tool> with a code such as "out_of_stock". The software sees the customer's words only \
-through the reading, so a case about what the customer says sets reading.claims or reading.intent too. All the rules apply to every case, not only \
+through the reading, so a case about what the customer says sets reading.claims or reading.intent too. \
+A case about scheduled work (an EVENT that is not a customer message) changes event to \
+{{"kind": "<that kind>", "payload": {{}}}} and reading to null. All the rules apply to every case, not only \
 the rule you are testing, so work out each case against the full list.
 {CALLS_GUIDE}
 never: tools that must not be called in this case."""
@@ -70,10 +73,15 @@ Work through the rules one by one, then give the service calls they require.
 
 
 async def write_checks(
-    models, mold: Mold, tools: list[dict], role: str = "examine", sleep=asyncio.sleep
+    models,
+    mold: Mold,
+    tools: list[dict],
+    role: str = "examine",
+    sleep=asyncio.sleep,
+    situation: dict | None = None,
 ) -> CheckSet:
     """At least one valid check for every rule that can be checked by its calls."""
-    checks = CheckSet(situation=starting_situation(tools), tools=tools, checks=[])
+    checks = CheckSet(situation=situation or starting_situation(tools), tools=tools, checks=[])
     wanted = [r.id for r in mold.rules]
     batches = [wanted[start : start + RULES_PER_CALL] for start in range(0, len(wanted), RULES_PER_CALL)]
     answers = await asyncio.gather(*(_ask_for(models, mold, checks, b, role, sleep) for b in batches))
@@ -108,7 +116,7 @@ async def _ask_for(
         {"role": "system", "content": EXAMINER},
         {
             "role": "user",
-            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools)}\n\nSTARTING SITUATION:\n"
+            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools, schedule_kinds(mold))}\n\nSTARTING SITUATION:\n"
             f"{_compact(checks.situation)}\n\nWrite checks for: {', '.join(rule_ids)}{again}",
         },
     ]
@@ -229,7 +237,7 @@ async def second_opinion(models, mold: Mold, checks: CheckSet, check: Check, sle
         {"role": "system", "content": REFEREE},
         {
             "role": "user",
-            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools)}\n\nCASE:\n{_compact(situation)}",
+            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools, schedule_kinds(mold))}\n\nCASE:\n{_compact(situation)}",
         },
     ]
     raw = await ask(models, "referee", messages, VERDICT_SCHEMA, sleep)

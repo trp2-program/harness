@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from harness.build.examiner import second_opinion
+from harness.build.samples import schedule_cases
 from harness.build.services import common_cases
 from harness.discovery.mold import Mold
 from harness.verify.checks import Call, Check, CheckSet, Failure, compare, kind_of, stated
@@ -36,9 +37,12 @@ class Verdict(BaseModel):
     def safe(self) -> bool:
         """Only rule checks failed: no safety check, no approval check, no crash (D53).
 
-        A caught error is safe: the ticket went to a person and nothing else happened."""
+        A caught error is safe: the ticket went to a person and nothing else happened. Scheduled work has no
+        ticket, so an error there means the work was not done."""
         return all(
-            (f.kind in ARGUABLE and f.kind != "approval") or f.kind in ("caught", "unstated")
+            (f.kind in ARGUABLE and f.kind != "approval")
+            or f.kind == "unstated"
+            or (f.kind == "caught" and not f.check_id.startswith("S"))
             for f in self.failures
         )
 
@@ -144,7 +148,7 @@ class Gate:
         """Blind builds vote on every case: what most of them do becomes what the case requires (D54).
 
         When builds come from more than one model, the agreeing builds must too (D57)."""
-        cases = [*self.checks.checks, *common_cases(self.checks.situation)]
+        cases = [*self.checks.checks, *common_cases(self.checks.situation), *schedule_cases(self.mold)]
         trial = self.folder / "cases.json"
         trial.write_text(self.checks.model_copy(update={"checks": cases}).model_dump_json(), encoding="utf-8")
         # the same file twice is one opinion, not two
@@ -189,7 +193,7 @@ class Gate:
                 first, after = json.loads(calls)
                 agreed = {"first": first, "after_approval": after, "never": []}
                 self.opinions[case.id] = case = Check.model_validate({**case.model_dump(), **agreed})
-            elif case.id.startswith("P"):
+            elif case.id.startswith(("P", "S")):
                 case = case.model_copy(update={"first": [], "after_approval": [], "never": [], "open": True})
             elif 2 * votes.total() < len(voters):
                 continue

@@ -11,7 +11,8 @@ import yaml
 from harness.build.builder import BuildError, write_module, write_plan
 from harness.build.examiner import write_checks
 from harness.build.gate import Gate
-from harness.build.services import service_tools
+from harness.build.samples import client_situation, probe, unknown_reads, with_examples, written_examples
+from harness.build.services import NOTES, service_tools
 from harness.deploy.supervisor import release_folder, runtime_pin, vendor_runtime
 from harness.discovery.interview import Interview
 from harness.discovery.mold import Mold, amend_mold, write_mold
@@ -175,7 +176,17 @@ class Pipeline:
     async def _build(self, order, repo, issue, mold, role, previous="", change="") -> str:
         """Write, check and fix the module until the gate passes; returns the commit that passed."""
         product_id, run_id = order["product_id"], order["run_id"]
-        tools = service_tools(await self.connect(order["world"]).list_tools())
+        world = self.connect(order["world"])
+        tools = service_tools(await world.list_tools())
+        situation = None
+        if unknown_reads(tools):
+            # tools the service notes do not describe: learn their answers, so checks use this client's data
+            with self.ledger.stage(product_id, "samples", run_id, self.models) as stage:
+                today = order.get("virtual_now") or NOTES["virtual_now"]
+                found = await probe(world, tools, today)
+                found |= await written_examples(stage.models, mold, tools, found)
+                tools = with_examples(tools, found)
+                situation = await client_situation(stage.models, mold, tools, today)
         (repo.path / "app").mkdir(parents=True, exist_ok=True)
         (repo.path / "app" / "services.json").write_text(json.dumps(tools, indent=1), encoding="utf-8")
 
@@ -196,7 +207,7 @@ class Pipeline:
 
         async def examine():
             with self.ledger.stage(product_id, "examine", run_id, self.models) as stage:
-                return await write_checks(stage.models, mold, tools, role=role)
+                return await write_checks(stage.models, mold, tools, role=role, situation=situation)
 
         self._show(order, stage="plan")
         plans, checks = await asyncio.gather(plan(), examine())

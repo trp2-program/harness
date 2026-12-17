@@ -22,10 +22,15 @@ def service_tools(listed: list[dict]) -> list[dict]:
     ]  # fmt: skip
 
 
-def as_text(tools: list[dict]) -> str:
+def as_text(tools: list[dict], schedules: list[str] | tuple = ()) -> str:
     lines = [NOTES["general"].strip()]
     for kind, payload in NOTES["events"].items():
         lines.append(f'EVENT event["kind"] == "{kind}", event["payload"] like {json.dumps(payload)}')
+    for kind in schedules:
+        lines.append(
+            f'EVENT event["kind"] == "{kind}": scheduled work, not a customer message; there is no ticket and no '
+            'reading, the payload may be empty, and event["virtual_now"] gives the day'
+        )
     for tool in tools:
         kind, name = kind_of(tool), tool["name"]
         schema = tool["inputSchema"]
@@ -51,7 +56,11 @@ def _own_words(tool: dict) -> str:
 
 def read_example(tool: dict):
     known = NOTES["reads"].get(tool["name"])
-    return copy.deepcopy(known["example"]) if known else _sample(tool.get("outputSchema") or {})
+    if known:
+        return copy.deepcopy(known["example"])
+    if tool.get("example") is not None:
+        return copy.deepcopy(tool["example"])
+    return _sample(tool.get("outputSchema") or {})
 
 
 def _sample(schema: dict):

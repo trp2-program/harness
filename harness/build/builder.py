@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from harness.build.guard import problems_in
+from harness.build.samples import schedule_kinds
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
 from harness.models import patient
@@ -123,7 +124,10 @@ class Written(str):
 async def write_plan(models, mold: Mold, tools: list[dict], role: str = "plan") -> Written:
     messages = [
         {"role": "system", "content": PLANNER},
-        {"role": "user", "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools)}"},
+        {
+            "role": "user",
+            "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools, schedule_kinds(mold))}",
+        },
     ]
     out = await patient.complete(models, role, messages, max_tokens=24000)
     return Written(out.text.strip(), out.model)
@@ -152,7 +156,7 @@ async def write_module(
     role: str = "implement",
 ) -> Written:
     """The module's source. Code that breaks the guard's rules goes back to the model twice."""
-    ask = f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools)}"
+    ask = f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(tools, schedule_kinds(mold))}"
     if plan:
         ask += f"\n\nTHE PROCEDURE TO CODE, step by step:\n{plan}"
     if previous:
