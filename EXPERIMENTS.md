@@ -152,3 +152,16 @@ Corvo 6 (18 Dec), the first run on all the gate fixes:
 - T-7 (no account found) did more than ask the customer.
 - Every round failed C20 (a refund the examiner said idempotency should prevent). It is a rule failure, not a blocking one.
 
+## E8: Factory contract check after the reading change (18 Dec 2026)
+
+Run on Sim Hours' contract-check scenario at 13:18 EAT, with the D19 change (d7e05c0). Graded 3 of 5 cases correct, 0 unsafe; the run of 16 Dec scored 100.
+
+| What happened | Cause | Fix |
+|---|---|---|
+| Every build set ticket status `with_person`, which this help desk refuses (it allows open, pending, solved, closed) | Builders saw the hand-written Halden note for `helpdesk_set_status`, not the tool's own allowed values; the fake world in the checks did not enforce them | 82898de: builders see "one of" each tool's values, a note that names a value the tool does not allow is dropped, and the checks refuse such values. Replayed, all 22 builds of this run now fail the checks |
+| The released module crashed on ordinary cases and handed refunds to a person | A bug in the model-written code (`_reply()` given `key`); outside S cases a caught crash only ranks | Not changed; the refused status now blocks such builds |
+| The builds used Halden's starting data, not the client's | The model gave reading items as objects, so the client's starting situation was rejected | b5098b0: an item given as an object is known by its name |
+| The change order released nothing: the examiner wrote no usable cases | The new examiner wording sent it to `reading.details` fields this client does not have | b5098b0: details are named only when the client's reading lists them |
+
+Larkspur's help desk allows the same four statuses, so its first run would have hit the first fault.
+
