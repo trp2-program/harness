@@ -129,3 +129,11 @@ async def test_nothing_outside_the_clients_list_reaches_the_module():
     assert reading.claims.model_dump() == {**{k: False for k in reading.claims.model_fields}}
     assert reading.claims.approved is False
     assert reading.details == {"week": "W52"}
+
+
+def test_an_item_given_as_an_object_is_known_by_its_name():
+    from runtime.contract import Reading
+
+    reading = Reading.model_validate({"items": [{"name": "contract check standard", "quantity": 1}, "lamp"]})
+
+    assert reading.items == ["contract check standard", "lamp"]

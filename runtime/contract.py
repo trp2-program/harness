@@ -54,6 +54,14 @@ class Reading(BaseModel):
     details: dict[str, str] = Field(default_factory=dict)
     instruction_like_text: bool = False
 
+    @field_validator("items", mode="before")
+    @classmethod
+    def _named(cls, items):
+        # an item given as an object is known by its name
+        if not isinstance(items, list):
+            return items
+        return [i.get("name") or i.get("title") or str(i) if isinstance(i, dict) else i for i in items]
+
     @field_validator("details", mode="before")
     @classmethod
     def _given_only(cls, details):
