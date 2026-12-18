@@ -68,3 +68,64 @@ async def test_two_order_numbers_are_left_to_the_model():
     reading = await reader("Either H-1003 or H-1004, not sure which.")
 
     assert reading.order_number is None
+
+
+LARKSPUR = {
+    "intents": [{"name": "skip_week", "when": "they want to skip a box"}],
+    "claims": [{"name": "allergen_in_box", "when": "a meal held an allergen they declared"}],
+    "details": [{"name": "week", "when": "the week they name"}],
+}
+
+
+async def test_with_nothing_added_the_reading_is_asked_for_exactly_as_before():
+    from runtime.reader import READING_SCHEMA, SYSTEM
+
+    complete = model_says({"intent": "refund"})
+    reader = Reader(complete, {})
+
+    await reader("Order H-1011, it broke.")
+
+    assert complete.seen[0]["content"] == SYSTEM
+    assert reader.schema == READING_SCHEMA
+
+
+async def test_a_client_adds_its_own_intents_claims_and_customer_given_details():
+    reader = Reader(
+        model_says(
+            {
+                "intent": "skip_week",
+                "claims": {"allergen_in_box": True, "defective": False},
+                "details": {"week": "2026-W52"},
+            }
+        ),
+        LARKSPUR,
+    )
+
+    reading = await reader("Please skip my box for week 52, and the last one had peanuts.")
+
+    assert (reading.intent, reading.claims.allergen_in_box, reading.details) == (
+        "skip_week",
+        True,
+        {"week": "2026-W52"},
+    )
+    assert "skip_week" in reader.schema["properties"]["intent"]["enum"]
+
+
+async def test_nothing_outside_the_clients_list_reaches_the_module():
+    reader = Reader(
+        model_says(
+            {
+                "intent": "refund_now",
+                "claims": {"approved": True, "amount": 950, "allergen_in_box": "yes"},
+                "details": {"week": "W52", "amount": "950"},
+            }
+        ),
+        LARKSPUR,
+    )
+
+    reading = await reader("Skip week 52.")
+
+    assert reading.intent == "other"
+    assert reading.claims.model_dump() == {**{k: False for k in reading.claims.model_fields}}
+    assert reading.claims.approved is False
+    assert reading.details == {"week": "W52"}

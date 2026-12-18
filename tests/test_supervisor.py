@@ -181,3 +181,19 @@ async def test_a_version_left_running_by_a_killed_harness_is_stopped_on_restart(
     await restarted.clear_leftovers()
 
     assert left.process.wait(10) is not None
+
+
+async def test_a_version_whose_spec_adds_to_the_reading_has_its_messages_read_with_those_additions(
+    tmp_path, supervisor, world_url
+):
+    import json
+
+    standin, url = world_url
+    folder = version_folder(tmp_path, "1.0.0")
+    added = {"intents": [{"name": "skip_week", "when": "they want to skip a box"}]}
+    (folder / "app" / "reading.json").write_text(json.dumps(added), encoding="utf-8")
+
+    await supervisor.start("halden", "1.0.0", folder, {"mcp_url": url, "app_token": "app"})
+
+    [reader] = supervisor.desk.readers.values()
+    assert "skip_week" in reader.schema["properties"]["intent"]["enum"]

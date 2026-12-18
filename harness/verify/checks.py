@@ -106,7 +106,7 @@ def situation_for(base: dict, changes: list[Change]) -> dict:
 
 
 # arguments a module may word freely; every other argument must match
-WORDED = {"idempotency_key", "reason", "subject", "text", "channel"}
+WORDED = {"idempotency_key", "reason", "subject", "text", "channel", "summary"}
 
 
 class FakeWorld:

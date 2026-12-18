@@ -67,6 +67,8 @@ unless a rule says so.
 - A reply names every rule that shaped the result, such as the fee, the kit share and the approval limit. Post to a \
 team chat channel only when a rule names that channel.
 - Find the item with reading.items, never with the raw message. When the customer returns one part of a kit, match them against the part names first, then the line names.
+- Values the customer gives, such as a week, a choice or an address, come from reading.details, never from the raw \
+message. When a rule needs one the reading does not hold, ask the customer for it.
 - Allowed imports: datetime, math, re, decimal, runtime.contract, runtime.helpers, WorldError.
 
 A complete example for a different client, a library, to show the form only:
@@ -143,6 +145,16 @@ def mold_as_text(mold: Mold) -> str:
     if mold.decisions:
         lines.append("DECISIONS:")
         lines += [f"- {d['decision']} ({', '.join(d['rule_ids'])}): {d['reason']}" for d in mold.decisions]
+    if extra := mold.reading:
+        lines.append("THE READING ALSO HOLDS, for this client:")
+        lines += [f"- reading.intent {i['name']}: {i['when']}" for i in extra.get("intents", [])]
+        lines += [
+            f"- reading.claims.{c['name']} (true or false): {c['when']}" for c in extra.get("claims", [])
+        ]
+        lines += [
+            f'- reading.details.get("{d["name"]}") (text, or None when not given): {d["when"]}'
+            for d in extra.get("details", [])
+        ]
     return "\n".join(lines)
 
 

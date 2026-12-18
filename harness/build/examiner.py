@@ -61,12 +61,14 @@ change paid, remaining and list_price together. changes must hold every fact you
 speaks of that differs from the starting situation. Each change is a path into the starting situation, such as \
 reads.payments_get_order.order.delivered_on or reading.claims.defective, and the new value as JSON. To make a service \
 refuse, use the path refuse.<tool> with a code such as "out_of_stock". The software sees the customer's words only \
-through the reading, so a case about what the customer says sets reading.claims or reading.intent too. \
+through the reading, so a case about what the customer says sets reading.claims, reading.intent or \
+reading.details too. \
 A case about scheduled work (an EVENT that is not a customer message) changes event to \
 {{"kind": "<that kind>", "payload": {{}}}} and reading to null. All the rules apply to every case, not only \
 the rule you are testing, so work out each case against the full list.
 {CALLS_GUIDE}
-never: tools that must not be called in this case."""
+never: tools that must not be called in this case. Name every write tool that changes an order, account or \
+subscription and that the rules forbid here, such as a cancel when the customer asked only to pause."""
 REFEREE = f"""You settle what a client's rules require in one case. You are given all the rules and the facts. \
 Work through the rules one by one, then give the service calls they require.
 {CALLS_GUIDE}"""
@@ -214,7 +216,7 @@ def wrong_with(check: Check, checks: CheckSet) -> str | None:
     ):
         return (
             f"{check.title}: only the message's words change, but the software sees them only through the "
-            "reading; set the reading.claims or reading.intent that the words imply"
+            "reading; set the reading.claims, reading.intent or reading.details that the words imply"
         )
     situation_for(checks.situation, check.changes)
     return None

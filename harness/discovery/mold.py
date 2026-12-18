@@ -66,6 +66,8 @@ class Mold(BaseModel):
     findings: list[Finding] = Field(default_factory=list)
     # scheduled deliveries named in the interview, kept even when the rules paraphrase them
     events: list[str] = Field(default_factory=list)
+    # intents, claims and details this client adds to the reading (D19); None until worked out
+    reading: dict | None = None
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

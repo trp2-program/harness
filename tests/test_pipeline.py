@@ -135,9 +135,9 @@ async def test_an_order_becomes_a_conversation_a_mold_and_ledger_rows(factory):
     assert mold["rules"][0]["source"]["person"] == "ivy"
     assert (product / "conversations" / "o-1.jsonl").exists()
     stages = [r["stage"] for r in factory.ledger.rows()]
-    assert stages[:2] == ["discover", "mold"]
-    assert sorted(stages[2:4]) == ["examine", "plan"]
-    assert stages[4:] == ["implement", "gate", "deploy", "release"]
+    assert stages[:3] == ["discover", "mold", "reading"]
+    assert sorted(stages[3:5]) == ["examine", "plan"]
+    assert stages[5:] == ["implement", "gate", "deploy", "release"]
     assert factory.store.get_order("o-1")["state"] == "live"
 
 

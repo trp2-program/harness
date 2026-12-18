@@ -90,7 +90,9 @@ class ModelDesk:
                        "output_tokens": out.output_tokens, "cost_usd": out.cost_usd})  # fmt: skip
             return out.text
 
+        self.complete = complete
         self.reader = Reader(complete)
+        self.readers: dict[str, Reader] = {}
 
     async def start(self) -> None:
         if self._server:
@@ -101,8 +103,9 @@ class ModelDesk:
             if product is None:
                 return JSONResponse({"error": "unknown version"}, status_code=403)
             text = (await request.json())["text"]
+            reader = self.readers.get(request.headers["authorization"].removeprefix("Bearer "), self.reader)
             try:
-                reading = await self.reader(text)
+                reading = await reader(text)
             except Exception as e:  # noqa: BLE001 - an unread message goes to a person
                 log.warning("reading for %s failed: %s", product, e)
                 reading = None
@@ -172,6 +175,8 @@ class Supervisor:
         await self.desk.start()
         token = secrets.token_urlsafe(24)
         self.desk.tokens[token] = product_id
+        if extra := _reading_of(folder):
+            self.desk.readers[token] = Reader(self.desk.complete, extra)
         port = _free_port()
         env = clean_env(
             PORT=str(port), VERSION=version, PRODUCT_ID=product_id, MODULE="app/module.py",
@@ -240,6 +245,14 @@ class Supervisor:
         for running in list(self.running.values()):
             self.stop(running)
         self.desk.stop()
+
+
+def _reading_of(folder: Path) -> dict:
+    """What the client's spec adds to the reading, saved with the release (D19)."""
+    try:
+        return json.loads((folder / "app" / "reading.json").read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        return {}
 
 
 def release_folder(state_dir: Path, product_id: str, version: str, repo_path: Path) -> Path:

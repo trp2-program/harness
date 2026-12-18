@@ -17,6 +17,7 @@ from harness.build.services import NOTES, service_tools
 from harness.deploy.supervisor import release_folder, runtime_pin, vendor_runtime
 from harness.discovery.interview import Interview
 from harness.discovery.mold import Mold, amend_mold, write_mold
+from harness.discovery.vocabulary import reading_for
 from harness.records.ledger import Ledger
 from harness.repos.git import GitError
 from harness.repos.homes import HomeError
@@ -237,6 +238,11 @@ class Pipeline:
         product_id, run_id = order["product_id"], order["run_id"]
         world = self.connect(order["world"])
         tools = service_tools(await world.list_tools())
+        if mold.reading is None:
+            with self.ledger.stage(product_id, "reading", run_id, self.models) as stage:
+                mold.reading = await reading_for(stage.models, mold, tools)
+            mold.save(repo.path / "mold" / "mold.yaml")
+            log.info("%s reading adds %s", product_id, mold.reading or "nothing")
         situation = None
         if unknown_reads(tools):
             # tools the service notes do not describe: learn their answers, so checks use this client's data
@@ -248,6 +254,7 @@ class Pipeline:
                 situation = await client_situation(stage.models, mold, tools, today)
         (repo.path / "app").mkdir(parents=True, exist_ok=True)
         (repo.path / "app" / "services.json").write_text(json.dumps(tools, indent=1), encoding="utf-8")
+        (repo.path / "app" / "reading.json").write_text(json.dumps(mold.reading, indent=1), encoding="utf-8")
 
         async def plan():
             if previous:

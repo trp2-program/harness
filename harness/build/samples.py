@@ -18,6 +18,15 @@ log = logging.getLogger("harness.samples")
 QUERY_ARGS = ("query", "q", "search")
 
 
+def blank_reading(mold: Mold) -> dict:
+    """Every field the reading holds for this client, unset."""
+    reading = Reading().model_dump()
+    extra = mold.reading or {}
+    reading["claims"] |= {c["name"]: False for c in extra.get("claims", [])}
+    reading["details"] = {d["name"]: None for d in extra.get("details", [])}
+    return reading
+
+
 def unknown_reads(tools: list[dict]) -> list[dict]:
     return [t for t in tools if kind_of(t) == "read" and t["name"] not in NOTES["reads"]]
 
@@ -158,7 +167,7 @@ async def client_situation(
     shown = "\n".join(f"{name} -> {json.dumps(example)}" for name, example in reads.items())
     ask = (
         f"{mold_as_text(mold)}\n\nDELIVERY: {base['event']['kind']}, payload like {json.dumps(base['event']['payload'])}"
-        f"\n\nREADING fields: {json.dumps(Reading().model_dump())}\n\nREAD TOOLS AND THEIR EXAMPLES:\n{shown}"
+        f"\n\nREADING fields: {json.dumps(blank_reading(mold))}\n\nREAD TOOLS AND THEIR EXAMPLES:\n{shown}"
     )
     messages = [
         {"role": "system", "content": SITUATION_PROMPT.format(today=today[:10])},

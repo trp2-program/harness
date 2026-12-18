@@ -44,37 +44,87 @@ def _obj(props: dict) -> dict:
 
 
 _NULLABLE_STR = {"type": ["string", "null"]}
-READING_SCHEMA = _obj(
-    {
-        "intent": {
-            "type": "string",
-            "enum": ["refund", "exchange", "store_credit", "replacement", "question", "other"],
-        },
+INTENTS = ["refund", "exchange", "store_credit", "replacement", "question", "other"]
+
+
+def reading_schema(extra: dict | None = None) -> dict:
+    extra = extra or {}
+    added = [i["name"] for i in extra.get("intents", []) if i["name"] not in INTENTS]
+    props = {
+        "intent": {"type": "string", "enum": [*INTENTS[:-1], *added, "other"]},
         "order_number": _NULLABLE_STR,
         "email": _NULLABLE_STR,
         "items": {"type": "array", "items": {"type": "string"}},
-        "claims": _obj({name: {"type": "boolean"} for name in Claims.model_fields}),
-        "instruction_like_text": {"type": "boolean"},
+        "claims": _obj(
+            {name: {"type": "boolean"} for name in [*Claims.model_fields, *_names(extra, "claims")]}
+        ),
     }
-)
+    if details := _names(extra, "details"):
+        props["details"] = _obj({name: _NULLABLE_STR for name in details})
+    return _obj({**props, "instruction_like_text": {"type": "boolean"}})
+
+
+def reading_prompt(extra: dict | None = None) -> str:
+    """The fixed prompt, and what this client's spec adds to it (D19)."""
+    extra = extra or {}
+    lines = [SYSTEM]
+    if intents := extra.get("intents"):
+        lines.append(
+            "This client's own intents; when one fits, use it rather than refund, question or other: "
+            + "; ".join(f"{i['name']} ({i['when']})" for i in intents)
+            + "."
+        )
+    if claims := extra.get("claims"):
+        lines.append(
+            "Further claims, on the same terms: "
+            + "; ".join(f"{c['name']} ({c['when']})" for c in claims)
+            + "."
+        )
+    if details := extra.get("details"):
+        lines.append(
+            "details: each value below exactly as the customer gives it, or null when they do not give it: "
+            + "; ".join(f"{d['name']} ({d['when']})" for d in details)
+            + "."
+        )
+    return "\n".join(lines)
+
+
+def _names(extra: dict, part: str) -> list[str]:
+    known = set(Claims.model_fields) if part == "claims" else set()
+    return [e["name"] for e in extra.get(part, []) if e["name"] not in known]
+
+
+READING_SCHEMA = reading_schema()
 
 
 class Reader:
     """Turns customer text into a Reading through a model (D19); None when the answer is unusable."""
 
-    def __init__(self, complete):
+    def __init__(self, complete, extra: dict | None = None):
         self.complete = complete
+        self.prompt, self.schema = reading_prompt(extra), reading_schema(extra)
+        props = self.schema["properties"]
+        self.intents = set(props["intent"]["enum"])
+        self.claims = set(props["claims"]["properties"])
+        self.details = set(props.get("details", {}).get("properties", {}))
 
     async def __call__(self, text: str) -> Reading | None:
         messages = [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": self.prompt},
             {"role": "user", "content": f"<customer_message>\n{text}\n</customer_message>"},
         ]
         try:
-            raw = await self.complete(messages, READING_SCHEMA)
+            raw = await self.complete(messages, self.schema)
             reading = Reading.model_validate(json.loads(_json_part(raw)))
         except (ValueError, ValidationError):
             return None
+        # only what this client's list names reaches the module
+        if reading.intent not in self.intents:
+            reading.intent = "other"
+        reading.claims = Claims.model_validate(
+            {k: v for k, v in reading.claims.model_dump().items() if k in self.claims}
+        )
+        reading.details = {k: v for k, v in reading.details.items() if k in self.details}
         if INSTRUCTION_PATTERNS.search(text):
             reading.instruction_like_text = True
         # a model that misses a reference the text plainly holds is backed up, never overruled

@@ -6,15 +6,16 @@ A module provides three plain functions:
     decide(event, facts, reading) -> Decision    pure: no service calls, no clock, no randomness
 """
 
-from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-
-Intent = Literal["refund", "exchange", "store_credit", "replacement", "question", "other"]
+# refund, exchange, store_credit, replacement, question, other, and any intent the client's spec adds
+Intent = str
 
 
 class Claims(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    """These claims, and any the client's spec adds; a claim the reading does not hold is False."""
+
+    model_config = ConfigDict(extra="allow")
     unused: bool = False
     defective: bool = False
     damaged_on_arrival: bool = False
@@ -23,6 +24,21 @@ class Claims(BaseModel):
     injury_or_safety: bool = False
     legal_threat: bool = False
     is_gift_recipient: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _true_or_false(cls, claims):
+        if not isinstance(claims, dict):
+            return claims
+        return {k: v for k, v in claims.items() if isinstance(v, bool)}
+
+    def __getattr__(self, name: str):
+        try:
+            return super().__getattr__(name)
+        except AttributeError:
+            if name.startswith("_"):
+                raise
+            return False
 
 
 class Reading(BaseModel):
@@ -34,7 +50,14 @@ class Reading(BaseModel):
     email: str | None = None
     items: list[str] = Field(default_factory=list)
     claims: Claims = Field(default_factory=Claims)
+    # values only the customer can give, named as in the client's spec, such as week or address
+    details: dict[str, str] = Field(default_factory=dict)
     instruction_like_text: bool = False
+
+    @field_validator("details", mode="before")
+    @classmethod
+    def _given_only(cls, details):
+        return {k: str(v) for k, v in (details or {}).items() if v not in (None, "")}
 
 
 class Action(BaseModel):
