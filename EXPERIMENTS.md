@@ -165,3 +165,14 @@ Run on Sim Hours' contract-check scenario at 13:18 EAT, with the D19 change (d7e
 
 Larkspur's help desk allows the same four statuses, so its first run would have hit the first fault.
 
+## E9: Halden and Corvo rehearsals on the generalised reading (18 Dec 2026)
+
+Both on the stand-ins, through the real harness and models, after d7e05c0 (D19 change) and the fixes in 82898de, b5098b0 and 4efad03. Halden started before eb80500 (timeouts rest a model), so its build waited out Gemini timeouts.
+
+| Run | Reading adds | Policy v1 | Change live | Policy v2 | Blind builds agreed (v1) | Cost |
+|---|---|---|---|---|---|---|
+| Halden 18 Dec | intents change_order, cancel_order; detail sku | 8/11 | 247 s | 3/3 | 36 of 48 | $0.107 |
+| Corvo 7 | intent cancel_subscription; claim charged_twice | 9/9 | 247 s | 2/2 | 21 of 23 | $0.052 |
+
+Earlier best: Halden 10/11 and 3/3 (Friday setup), Corvo 8/9 and 2/2 (rehearsal 3). Halden's misses are three replies without a rule id and T-7, a gift recipient's credit left waiting on the customer. Corvo 7 is the first run to get every case right on both policies, renewals included.
+
