@@ -147,7 +147,8 @@ Re-ranked on the saved candidates, run 4's rounds 3-6 are safe (3 rule failures 
 Corvo 6 (18 Dec), the first run on all the gate fixes:
 - Both versions were released. The first-round vote settled 25 of 31 cases (it had settled none before), and the change-order vote settled 15 of 15.
 - The renewals were charged end to end for the first time. On 14 Dec the right accounts were charged and the ended and past-due ones were skipped, and the summary was posted, though without the $156.00 total. Release 1.1.0 passed the 15 Dec renewals in full, including naming the failed card.
-- T-5 (yearly plan, C7): the released round-1 module took the account's yearly price ($144) as the monthly price. It computed $1,137 and asked finance to approve it, so the approval step stopped the wrong amount from being refunded. Later rounds prorated correctly, but every round ranked 4, so round 1 stayed released. No case had a yearly account.
+- T-5 (yearly plan, C7): the released round-1 module took the account's yearly price ($144) as the monthly price. It computed $1,137 and asked finance to approve it, so the approval step stopped the wrong amount from being refunded. There were yearly cases (C12-C14, C18), but the vote did not settle them. The released module and round 6's correct one failed the same 4 checks and ranked equal, so round 1 stayed (F-MONEY2).
+- Fixed afterwards, at no cost: a new blocking check, `excess`, and the scheduled summary must give its total. Replayed, the released module and 15 of 18 later candidates are unsafe, and three correct ones (rounds 2-3, 5-3, 6-1) remain safe.
 - T-7 (no account found) did more than ask the customer.
 - Every round failed C20 (a refund the examiner said idempotency should prevent). It is a rule failure, not a blocking one.
 
