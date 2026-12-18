@@ -441,3 +441,25 @@ def test_the_cap_counts_only_what_was_spent_after_it_was_set():
     assert p.cap_usd == 1.30
     assert round(p.spent_usd, 3) == round(9.0 - 8.671, 3)
     assert build_pool(env={}, spent_usd=2.0).spent_usd == 0.0
+
+
+async def test_a_model_that_times_out_twice_in_a_row_is_rested():
+    from harness.models.pool import ModelUnavailable
+
+    class TimesOut(FakeTransport):
+        calls = 0
+
+        async def complete(self, key, model, messages, schema, max_tokens):
+            TimesOut.calls += 1
+            raise ModelUnavailable("APITimeoutError", rest=False)
+
+    p = pool(
+        {"gemini": TimesOut({}), "groq": FakeTransport({})},
+        [Scope("gemini", "g"), Scope("groq", "q")],
+        {"discover": [Target("gemini", "flash"), Target("groq", "oss")]},
+    )
+
+    for _ in range(4):
+        assert (await p.complete("discover", MSG)).provider == "groq"
+
+    assert TimesOut.calls == 2

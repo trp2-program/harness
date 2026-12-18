@@ -120,6 +120,7 @@ class ModelPool:
             group.append(s)
         self.switches: list[dict] = []
         self._cool_until: dict[tuple[str, str], float] = {}
+        self._misses: dict[tuple[str, str], int] = {}
 
     async def complete(
         self, role: str, messages: list[dict], schema: dict | None = None, max_tokens: int = 1024
@@ -166,10 +167,19 @@ class ModelPool:
                     self._cool_until[(scope.name, target.model)] = self.clock() + REFUSED_REST_S
                 elif e.rest:
                     self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
+                else:
+                    # one timeout may be a long answer; two in a row is the service
+                    misses = self._misses[(scope.name, target.model)] = (
+                        self._misses.get((scope.name, target.model), 0) + 1
+                    )
+                    if misses >= 2:
+                        self._cool_until[(scope.name, target.model)] = self.clock() + UNAVAILABLE_REST_S
+                        self._misses[(scope.name, target.model)] = 0
                 last = scope.name
                 self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
                 log.warning("%s skipped %s: %s", role, target.model, e)
                 continue
+            self._misses.pop((scope.name, target.model), None)
             out.provider, out.scope = target.provider, scope.name
             # the provider's own charge when it reports one; a list price can be 5x too low
             listed = self._cost(target, out.input_tokens, out.output_tokens)
