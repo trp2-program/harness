@@ -24,7 +24,19 @@ def blank_reading(mold: Mold) -> dict:
     extra = mold.reading or {}
     reading["claims"] |= {c["name"]: False for c in extra.get("claims", [])}
     reading["details"] = {d["name"]: None for d in extra.get("details", [])}
+    if not reading["details"]:
+        del reading["details"]
     return reading
+
+
+def within_reading(reading: dict, mold: Mold) -> dict:
+    """Only the claims and details this client's reading holds, as the reader would give them (D19)."""
+    blank = blank_reading(mold)
+    kept = {k: v for k, v in reading.items() if k not in ("claims", "details")}
+    kept["claims"] = {k: v for k, v in reading.get("claims", {}).items() if k in blank["claims"]}
+    if "details" in blank:
+        kept["details"] = {k: v for k, v in (reading.get("details") or {}).items() if k in blank["details"]}
+    return kept
 
 
 def unknown_reads(tools: list[dict]) -> list[dict]:
@@ -176,7 +188,7 @@ async def client_situation(
     try:
         raw = await _ask(models, messages, SITUATION_SCHEMA, 4000, sleep)
         payload = from_json(raw["event_payload_json"])
-        reading = Reading.model_validate(from_json(raw["reading_json"])).model_dump()
+        reading = within_reading(Reading.model_validate(from_json(raw["reading_json"])).model_dump(), mold)
         written = {e["tool"]: from_json(e["answer_json"]) for e in raw["reads"]}
     except Exception as e:  # noqa: BLE001 - the notes' situation is still a usable start
         log.warning("no starting situation for this client: %s", e)

@@ -73,3 +73,27 @@ def test_builders_are_told_what_the_reading_adds_for_this_client():
 
     assert 'reading.details.get("week")' in mold_as_text(mold)
     assert "READING" not in mold_as_text(MOLD)
+
+
+def test_a_starting_reading_holds_no_amount_or_field_the_clients_reading_lacks():
+    from harness.build.samples import within_reading
+
+    written = {
+        "intent": "refund",
+        "claims": {"defective": True, "angry": True},
+        "details": {"requested_amount": "5000"},
+    }
+
+    kept = within_reading(written, MOLD)
+
+    assert "details" not in kept
+    assert kept["claims"] == {"defective": True}
+
+
+def test_only_a_client_with_details_has_builders_ask_the_customer_for_a_missing_one():
+    from harness.build.builder import PROMPT, mold_as_text
+
+    with_details = MOLD.model_copy(update={"reading": {"details": [{"name": "week", "when": "the week"}]}})
+
+    assert "ask the customer for it" in mold_as_text(with_details)
+    assert "ask the customer for it" not in mold_as_text(MOLD) + PROMPT
