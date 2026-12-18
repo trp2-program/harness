@@ -86,9 +86,11 @@ def create_app(settings: Settings):
         async def with_products(app):
             async with serving(app):
                 await services.pipeline.restore()
+                watching = asyncio.create_task(services.pipeline.watch())
                 try:
                     yield
                 finally:
+                    watching.cancel()
                     if services.pipeline.records:
                         last_run = next(reversed(services.store.runs().values()), "none")
                         await services.pipeline.records.publish(last_run, "the shutdown")

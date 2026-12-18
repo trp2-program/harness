@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from harness.repos.homes import HomeError
 from harness.repos.product import ProductRepo
 from harness.store import Store
 from harness.verify.mutation import record
+from harness.watch import file_failures, group_failures
 from runtime.world import WorldClient
 
 log = logging.getLogger("harness.pipeline")
@@ -100,6 +102,35 @@ class Pipeline:
     async def planted(self) -> None:
         while self._planting:
             await asyncio.gather(*self._planting)
+
+    async def watch(self, every_s: float = 300, quiet_s: float = 1200) -> None:
+        while True:
+            await asyncio.sleep(every_s)
+            try:
+                await self.watch_once(quiet_s)
+            except Exception:  # noqa: BLE001 - watching never stops the harness
+                log.exception("filing a shift's failures failed")
+
+    async def watch_once(self, quiet_s: float = 1200) -> None:
+        """D40: once a product's deliveries stop for a while, each version's failures are filed as issues."""
+        if self._running:
+            return
+        deliveries = self.store.deliveries()
+        last: dict[str, float] = {}
+        for d in deliveries:
+            last[d["product_id"]] = max(last.get(d["product_id"], 0.0), d["received_at"])
+        for product_id in [p for p, at in last.items() if time.time() - at > quiet_s]:
+            versions = {d["served_by_version"] for d in deliveries if d["product_id"] == product_id}
+            for version in sorted(v for v in versions if v):
+                seen = self.state_dir / "watch" / f"{product_id}-{version}.json"
+                known = json.loads(seen.read_text(encoding="utf-8")) if seen.exists() else []
+                if not set(group_failures(deliveries, product_id, version)) - set(known):
+                    continue
+                repo = await ProductRepo.open(self.home, product_id, self.workdir / product_id, "")
+                filed = await file_failures(deliveries, repo, product_id, version, seen)
+                if filed and not self.home.keeps_issues:
+                    run_id = self.store.runs().get(product_id, "")
+                    await repo.commit(f"File the failures of the {version} shift", None, run_id)
 
     def _plant_bugs(self, product_id: str, version: str, module: Path) -> None:
         """D23: after a release, bugs planted in its module show which the checks catch; never blocks it."""

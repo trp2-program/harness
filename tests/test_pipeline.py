@@ -163,6 +163,25 @@ async def test_after_a_release_bugs_are_planted_in_it_and_which_were_caught_is_r
     assert json.loads(record.read_text(encoding="utf-8"))["planted"] == 2
 
 
+async def test_a_shift_that_has_gone_quiet_has_its_failures_filed_on_the_product_repo(factory):
+    stored, _ = factory.orders.submit(halden())
+    await factory.settled()
+    product = stored["product_id"]
+    answer = {"product_id": product, "kind": "ticket.created", "virtual_now": None, "payload": {},
+              "status": "rejected", "served_by_version": "1.0.0", "summary": "could not handle: KeyError",
+              "received_at": 1.0, "answered_at": 2.0}  # fmt: skip
+    factory.store.add_delivery({**answer, "request_id": "r-1"})
+
+    await factory.watch_once(quiet_s=60)
+    await factory.watch_once(quiet_s=60)
+
+    filed = in_remote(factory, product, "ls-tree", "-r", "--name-only", "main").splitlines()
+    issues = [f for f in filed if f.startswith("issues/")]
+    last = in_remote(factory, product, "show", f"main:{issues[-1]}")
+    assert "1.0.0: 1 deliveries rejected" in last and "r-1" in last
+    assert len(issues) == len({*issues})
+
+
 async def test_a_change_order_releases_a_new_version_beside_the_old_and_reports_it(factory):
     stored, _ = factory.orders.submit(halden())
     await factory.settled()
