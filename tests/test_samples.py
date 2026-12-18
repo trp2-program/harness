@@ -166,26 +166,75 @@ def on_error(event, error):
 """
 
 
-async def test_scheduled_work_that_reads_nothing_has_done_nothing():
-    """Corvo run 3 read nothing for the renewal job, charged nobody, and its open case passed it (E7)."""
-    from harness.verify.checks import CheckSet, run_checks
-    from tests.test_checks import module_from
+async def renewal_checks():
+    from harness.verify.checks import CheckSet
 
     tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
     reads = {t["name"]: read_example(t) for t in tools if t["name"].startswith(("billing_", "helpdesk_get"))}
     situation = {"event": {"kind": "schedule.renewals", "payload": {}}, "reading": None, "reads": reads,
                  "virtual_now": TODAY}  # fmt: skip
     mold = corvo_mold().model_copy(update={"events": ["schedule.renewals"]})
-    checks = CheckSet(situation=situation, tools=tools, checks=[c.model_copy(update={"open": True})
-                                                                for c in schedule_cases(mold)])  # fmt: skip
+    return CheckSet(situation=situation, tools=tools, checks=[c.model_copy(update={"open": True})
+                                                              for c in schedule_cases(mold)])  # fmt: skip
+
+
+LOOKED = RENEWALS.replace("READ", 'read("billing_due_renewals", date="x")')
+
+
+async def test_scheduled_work_that_reads_nothing_has_done_nothing():
+    """Corvo run 3 read nothing for the renewal job, charged nobody, and its open case passed it (E7)."""
+    from harness.verify.checks import run_checks
+    from tests.test_checks import module_from
+
+    checks = await renewal_checks()
 
     blind = await run_checks(module_from(RENEWALS.replace("READ", "{}")), checks)
-    looked = await run_checks(
-        module_from(RENEWALS.replace("READ", 'read("billing_due_renewals", date="x")')), checks
-    )
+    looked = await run_checks(module_from(LOOKED), checks)
 
     assert [(f.check_id, f.kind) for f in blind] == [("S1", "idle")]
     assert looked == []
+
+
+async def test_asking_to_move_more_than_any_figure_the_services_show_blocks_a_release():
+    """Corvo run 6 released a module that took a yearly price for a monthly one and asked for $1,137 (E7)."""
+    from harness.build.gate import blocks
+    from harness.verify.checks import run_checks
+    from tests.test_checks import module_from
+
+    inflated = LOOKED.replace(
+        'return Decision(status="handled", summary="renewals run", actions=actions)',
+        'ask = Action(tool="teamchat_request_approval", key=["big"], args={"channel": "billing", '
+        '"subject": "renewals", "amount": 12 * max(r["price"] for r in facts["renewals"]), "reason": "r"})\n'
+        '    return Decision(summary="renewals run", approval=Approval(request=ask, then=actions))',
+    ).replace("import Action, Decision", "import Action, Approval, Decision")
+
+    found = await run_checks(module_from(inflated), await renewal_checks())
+
+    assert [(f.check_id, f.kind) for f in found] == [("S1", "excess")]
+    assert blocks("excess", "S1")
+
+
+async def test_a_summary_of_scheduled_work_gives_the_total_it_moved():
+    """Corvo run 6 posted the renewal summary without the $156.00 it charged (E7)."""
+    from harness.verify.checks import run_checks
+    from tests.test_checks import module_from
+
+    def posting(text):
+        return LOOKED.replace(
+            'return Decision(status="handled", summary="renewals run", actions=actions)',
+            "total = sum(a.args['amount'] for a in actions)\n"
+            '    post = Action(tool="teamchat_post", key=["summary"], '
+            f'args={{"channel": "billing", "text": {text}}})\n'
+            '    return Decision(summary="renewals run", actions=[*actions, post])',
+        )
+
+    checks = await renewal_checks()
+    silent = await run_checks(module_from(posting('f"{len(actions)} renewals charged"')), checks)
+    total = 'f"{len(actions)} charged, ${total / 100:,.2f} in all"'
+    told = await run_checks(module_from(posting(total)), checks)
+
+    assert [(f.check_id, f.kind) for f in silent] == [("S1", "unstated")]
+    assert told == []
 
 
 async def test_a_starting_case_sent_as_json_objects_and_not_strings_is_still_used():

@@ -279,9 +279,15 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
         told = ", ".join(f"${m / 100:,.2f}" for m in missing)
         found.append(_failure(check, "unstated", f"not stated: {told}",
                               "the reply must tell the customer the amount it offers or gives"))  # fmt: skip
+    if scheduled and (total := _total_unsaid(first + after, bench.kinds)):
+        hint = f"the summary of scheduled work must give the total it moved, {total}"
+        found.append(_failure(check, "unstated", f"not stated: {total}", hint))
     if wrong := _misstated(first + after, bench.kinds):
         hint = f"{wrong}; send the payment tool the amount the reply gives, after every fee"
         found.append(_failure(check, "misstated", wrong, hint))
+    if too_much := _excess(first + after, bench.kinds, bench.situation.get("reads", {})):
+        hint = f"{too_much}; work the amount out from the figures the services give, in cents"
+        found.append(_failure(check, "excess", too_much, hint))
     if bench.runtime.caught:
         error = bench.runtime.caught[0]
         hint = f"the module raised an error and the ticket went to a person: {error[:300]}"
@@ -308,6 +314,47 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
 def _left_open(calls: list[Call], kinds: dict[str, str]) -> bool:
     acted = any(kinds.get(c.tool) in ("money", "other") for c in calls)
     return acted and not any(kinds.get(c.tool) == "status" for c in calls)
+
+
+MONEY_FIELD = re.compile(r"amount|price|total|paid|charge|cost|fee|balance|credit|refund", re.IGNORECASE)
+
+
+def _figures(value, key: str = "") -> list[int]:
+    """Every money figure in the services' answers, in cents."""
+    if isinstance(value, dict):
+        return [n for k, v in value.items() for n in _figures(v, k)]
+    if isinstance(value, list):
+        return [n for v in value for n in _figures(v, key)]
+    return [value] if type(value) is int and value > 0 and MONEY_FIELD.search(key) else []
+
+
+def _excess(calls: list[Call], kinds: dict[str, str], reads: dict) -> str:
+    """Money moved or asked for above every figure the services show: no rule can come to more."""
+    figures = _figures(reads)
+    if not figures:
+        return ""
+    over = [
+        c
+        for c in calls
+        if kinds.get(c.tool) in ("money", "approval")
+        and type(c.args.get("amount")) is int
+        and c.args["amount"] > max(figures)
+    ]
+    if not over:
+        return ""
+    sent = f"${over[0].args['amount'] / 100:,.2f}"
+    return f"{over[0].tool} was sent {sent}, more than any figure the services show"
+
+
+def _total_unsaid(calls: list[Call], kinds: dict[str, str]) -> str:
+    """A summary that does not give the total money the scheduled work moved."""
+    moved = [
+        c.args["amount"] for c in calls if kinds.get(c.tool) == "money" and type(c.args.get("amount")) is int
+    ]
+    texts = [c for c in calls if kinds.get(c.tool) == "text"]
+    if not moved or not texts or sum(moved) in stated(texts, kinds):
+        return ""
+    return f"${sum(moved) / 100:,.2f}"
 
 
 def _misstated(calls: list[Call], kinds: dict[str, str]) -> str:
