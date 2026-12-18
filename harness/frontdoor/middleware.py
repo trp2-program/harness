@@ -21,6 +21,8 @@ class SignedCallsOnly:
         if scope["type"] != "http" or not scope["path"].startswith(self.prefix):
             return await self.app(scope, receive, send)
         body = await _read_body(receive)
+        if body is None:
+            return await JSONResponse({"error": "body too large"}, status_code=413)(scope, receive, send)
         headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
         try:
             msg_id = self.verifier.verify(headers, body, now=int(time.time()))
@@ -51,11 +53,18 @@ def _succeeded(task: asyncio.Task) -> bool:
     return bool(task.result()) and task.result()[0].get("status", 500) < 500
 
 
-async def _read_body(receive) -> bytes:
-    chunks = []
+MAX_BODY = 1024 * 1024
+
+
+async def _read_body(receive) -> bytes | None:
+    """The whole body, or None past MAX_BODY: an unsigned caller must not fill memory."""
+    chunks, size = [], 0
     while True:
         message = await receive()
         chunks.append(message.get("body", b""))
+        size += len(chunks[-1])
+        if size > MAX_BODY:
+            return None
         if not message.get("more_body"):
             return b"".join(chunks)
 

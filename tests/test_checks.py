@@ -90,6 +90,7 @@ def test_the_guard_lets_a_plain_module_through():
         ("x = open('checks.json')", "open"),
         ("from runtime.world import WorldClient", "WorldClient"),
         ("x = (1).__class__", "__class__"),
+        ("x = __builtins__['open']('../.env')", "__builtins__"),
         ("from datetime import date\nx = date.today()", "clock"),
     ],
 )

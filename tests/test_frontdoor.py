@@ -10,6 +10,12 @@ async def test_describe_answers_contract_v1(frontdoor):
     assert d["harnesses"] and d["models"]
 
 
+async def test_an_oversized_call_is_refused_before_its_signature_is_checked(frontdoor):
+    r = await frontdoor.client.post("/mcp", content=b"x" * (2 * 1024 * 1024))
+
+    assert r.status_code == 413
+
+
 async def test_unsigned_call_is_refused(frontdoor):
     payload = {
         "jsonrpc": "2.0",

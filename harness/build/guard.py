@@ -31,7 +31,7 @@ def problems_in(source: str) -> list[str]:
             found.append(f"import from {node.module} is not allowed")
         elif isinstance(node, ast.ImportFrom) and node.module == "runtime.world":
             found += [f"{a.name} is not allowed" for a in node.names if a.name != "WorldError"]
-        elif isinstance(node, ast.Name) and node.id in BANNED_NAMES:
+        elif isinstance(node, ast.Name) and (node.id in BANNED_NAMES or node.id.startswith("__")):
             found.append(f"line {node.lineno}: {node.id} is not allowed")
         elif isinstance(node, ast.Attribute) and node.attr.startswith("_"):
             found.append(f"line {node.lineno}: {node.attr} is not allowed")
