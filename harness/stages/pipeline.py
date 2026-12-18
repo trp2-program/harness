@@ -21,6 +21,7 @@ from harness.repos.git import GitError
 from harness.repos.homes import HomeError
 from harness.repos.product import ProductRepo
 from harness.store import Store
+from harness.verify.mutation import record
 from runtime.world import WorldClient
 
 log = logging.getLogger("harness.pipeline")
@@ -58,6 +59,7 @@ class Pipeline:
         panel_wait_s: float = 300,
         change_wait_s: float = 150,
         records=None,
+        mutants: int = 0,
     ):
         self.store = store
         self.models = models
@@ -73,6 +75,8 @@ class Pipeline:
         self.panel_wait_s = panel_wait_s
         self.change_wait_s = change_wait_s
         self.records = records
+        self.mutants = mutants
+        self._planting: set[asyncio.Task] = set()
         self.retry_wait_s = 3.0
         self._running: set[asyncio.Task] = set()
         self._live: dict[str, object] = {}
@@ -93,6 +97,28 @@ class Pipeline:
         while self._running:
             await asyncio.gather(*self._running)
 
+    async def planted(self) -> None:
+        while self._planting:
+            await asyncio.gather(*self._planting)
+
+    def _plant_bugs(self, product_id: str, version: str, module: Path) -> None:
+        """D23: after a release, bugs planted in its module show which the checks catch; never blocks it."""
+        if not self.mutants:
+            return
+        folder, source = self.state_dir / "checks" / product_id / version, module.read_text(encoding="utf-8")
+
+        async def plant():
+            try:
+                found = await record(source, folder, self.mutants)
+                log.info("%s %s: the checks caught %s of %s planted bugs",
+                         product_id, version, found["caught"], found["planted"])  # fmt: skip
+            except Exception:  # noqa: BLE001 - a record that fails changes nothing live
+                log.exception("planting bugs in %s %s failed", product_id, version)
+
+        task = asyncio.get_running_loop().create_task(plant())
+        self._planting.add(task)
+        task.add_done_callback(self._planting.discard)
+
     async def _guarded(self, order: dict, work) -> None:
         try:
             await work
@@ -109,6 +135,7 @@ class Pipeline:
                    f"{len(mold.findings)} findings")  # fmt: skip
         sha = await self._build(order, repo, issue, mold, role="examine")
         await self._release(order, repo, mold.version, sha)
+        self._plant_bugs(order["product_id"], mold.version, repo.path / "app" / "module.py")
 
     async def _change(self, order: dict) -> None:
         product_id, run_id = order["product_id"], order["run_id"]
@@ -151,6 +178,7 @@ class Pipeline:
             order, repo, issue, mold, role="examine_change", previous=previous, change=change
         )
         await self._release(order, repo, mold.version, sha)
+        self._plant_bugs(product_id, mold.version, repo.path / "app" / "module.py")
 
     async def _specify(self, order: dict):
         product_id, run_id = order["product_id"], order["run_id"]

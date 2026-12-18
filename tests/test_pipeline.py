@@ -153,6 +153,16 @@ async def test_a_release_goes_live_and_starts_the_shift_with_its_commit(factory)
     assert answer["served_by_version"] == "1.0.0"
 
 
+async def test_after_a_release_bugs_are_planted_in_it_and_which_were_caught_is_recorded(factory):
+    factory.mutants = 2
+    stored, _ = factory.orders.submit(halden())
+    await factory.settled()
+    await factory.planted()
+
+    record = factory.tmp / "state" / "checks" / stored["product_id"] / "1.0.0" / "mutations.json"
+    assert json.loads(record.read_text(encoding="utf-8"))["planted"] == 2
+
+
 async def test_a_change_order_releases_a_new_version_beside_the_old_and_reports_it(factory):
     stored, _ = factory.orders.submit(halden())
     await factory.settled()

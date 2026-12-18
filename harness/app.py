@@ -63,7 +63,7 @@ def build_services(settings: Settings) -> HarnessServices:
             records = RecordsRepo(store, ledger.path, settings.workdir, home, settings.state_dir / "records")
         pipeline = Pipeline(
             store, models, ledger, settings.workdir, home, traffic=traffic, supervisor=supervisor,
-            state_dir=settings.state_dir, seats=panel_seats(), records=records,
+            state_dir=settings.state_dir, seats=panel_seats(), records=records, mutants=10,
         )  # fmt: skip
     orders = Orders(store, start_pipeline=pipeline and pipeline.start)
     server = build_server(settings, orders, traffic)
