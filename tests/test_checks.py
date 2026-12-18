@@ -596,3 +596,20 @@ def test_a_bonus_on_top_of_what_was_paid_is_not_too_much_but_many_times_it_is():
 
     assert _excess([Call(tool="payments_credit", args={"amount": 15840})], kinds, reads) == ""
     assert _excess([Call(tool="payments_credit", args={"amount": 142500})], kinds, reads)
+
+
+async def test_a_value_a_tool_does_not_allow_is_refused_as_the_service_would():
+    import pytest
+
+    from harness.verify.checks import FakeWorld
+    from runtime.world import WorldError
+
+    status = {"type": "string", "enum": ["open", "pending", "solved", "closed"]}
+    tool = {
+        "name": "helpdesk_set_status",
+        "inputSchema": {"properties": {"ticket_id": {}, "status": status, "idempotency_key": {}}},
+    }
+    world = FakeWorld([tool], {"reads": {}})
+
+    with pytest.raises(WorldError, match="invalid_args"):
+        await world.call("helpdesk_set_status", ticket_id="T-1", status="with_person", idempotency_key="k")

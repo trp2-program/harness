@@ -267,3 +267,21 @@ async def test_scheduled_work_that_charges_is_checked_without_a_reading_to_rewor
     charges = module_from(RENEWALS.replace("READ", 'read("billing_due_renewals", date="x")'))
 
     assert [(f.check_id, f.kind) for f in await run_checks(charges, checks) if f.check_id == "S1"] == []
+
+
+def test_builders_see_the_values_a_clients_tool_allows_and_no_note_that_contradicts_them():
+    from harness.build.services import as_text
+
+    status = {"type": "string", "enum": ["open", "pending", "solved", "closed"]}
+    tool = {
+        "name": "helpdesk_set_status",
+        "description": "Set a ticket's status: open, pending, solved or closed.",
+        "inputSchema": {
+            "properties": {"ticket_id": {"type": "string"}, "status": status, "idempotency_key": {}}
+        },
+    }
+
+    [line] = [line for line in as_text([tool]).splitlines() if "set_status" in line]
+
+    assert '"pending"' in line
+    assert "with_person" not in line

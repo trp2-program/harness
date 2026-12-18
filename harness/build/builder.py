@@ -69,6 +69,8 @@ team chat channel only when a rule names that channel.
 - Find the item with reading.items, never with the raw message. When the customer returns one part of a kit, match them against the part names first, then the line names.
 - Values the customer gives, such as a week, a choice or an address, come from reading.details, never from the raw \
 message. When a rule needs one the reading does not hold, ask the customer for it.
+- Use only the values a tool's arguments allow ("one of" in SERVICES), such as its statuses; the example's \
+statuses belong to another client.
 - Allowed imports: datetime, math, re, decimal, runtime.contract, runtime.helpers, WorldError.
 
 A complete example for a different client, a library, to show the form only:

@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import yaml
@@ -36,7 +37,7 @@ def as_text(tools: list[dict], schedules: list[str] | tuple = ()) -> str:
         schema = tool["inputSchema"]
         needed = schema.get("required", [])
         args = ", ".join(
-            f"{a}: {spec.get('type', 'any')}{'' if a in needed else ' (optional)'}"
+            f"{a}: {_type_of(spec)}{'' if a in needed else ' (optional)'}"
             for a, spec in schema.get("properties", {}).items()
             if a != "idempotency_key"
         )
@@ -45,8 +46,25 @@ def as_text(tools: list[dict], schedules: list[str] | tuple = ()) -> str:
             note = known.get("note") or _own_words(tool)
             lines.append(f"READ {name}({args}) -> {json.dumps(read_example(tool))}  {note}".strip())
         else:
-            lines.append(f"WRITE {name}({args})  {NOTES['writes'].get(name) or _own_words(tool)}".strip())
+            lines.append(f"WRITE {name}({args})  {_write_note(tool) or _own_words(tool)}".strip())
     return "\n".join(lines)
+
+
+def _type_of(spec: dict) -> str:
+    if allowed := spec.get("enum"):
+        return "one of " + " | ".join(json.dumps(v) for v in allowed)
+    return spec.get("type", "any")
+
+
+def _write_note(tool: dict) -> str:
+    """The hand-written note, unless it names a value this client's tool does not allow."""
+    note = NOTES["writes"].get(tool["name"], "")
+    allowed = {v for s in tool["inputSchema"].get("properties", {}).values() for v in s.get("enum", [])}
+    if allowed and set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", note)) - allowed - set(
+        tool["inputSchema"]["properties"]
+    ):
+        return ""
+    return note
 
 
 def _own_words(tool: dict) -> str:

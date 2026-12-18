@@ -168,6 +168,8 @@ class FakeWorld:
         for name, value in args.items():
             if known[name].get("type") == "integer" and (type(value) is not int or value <= 0):
                 raise WorldError(f"invalid_request: {tool}.{name} must be a whole number above 0")
+            if (allowed := known[name].get("enum")) and value not in allowed:
+                raise WorldError(f"invalid_args: {tool}.{name} must be one of {allowed}")
 
 
 class Bench:
