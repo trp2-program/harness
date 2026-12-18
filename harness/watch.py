@@ -5,6 +5,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from harness.deploy.router import HELD
+
 LATE_S = 60
 # ids and figures differ between deliveries that failed the same way
 VARIES = re.compile(r"'[^']*'|\b[A-Z]{1,5}-[\w-]*\d[\w-]*\b|\$?\d[\d,]*(?:\.\d+)?")
@@ -14,7 +16,8 @@ def trouble(delivery: dict) -> str | None:
     summary = delivery.get("summary") or ""
     if delivery["status"] == "rejected":
         return "rejected"
-    if delivery["status"] == "deferred":
+    # a deferred answer waiting on an approval is finished; only held work can be left waiting
+    if delivery["status"] == "deferred" and summary == HELD:
         return "never finished"
     if "refused an action" in summary:
         return "handed to a person after a service refused"

@@ -21,6 +21,7 @@ class Traffic:
         self._live: dict[str, Callable[[dict], Awaitable[dict]]] = {}
         self._inflight: dict[tuple[str, str], asyncio.Future] = {}
         self._held: set[str] = set()
+        self._limits: dict[str, asyncio.TimerHandle] = {}
         self._draining: set[asyncio.Task] = set()
 
     def go_live(self, product_id: str, handler: Callable[[dict], Awaitable[dict]]) -> None:
@@ -33,10 +34,14 @@ class Traffic:
 
         A change that takes longer than at_most_s gives its held work to the old version after all."""
         self._held.add(product_id)
-        asyncio.get_running_loop().call_later(at_most_s, self.release, product_id)
+        if old := self._limits.pop(product_id, None):
+            old.cancel()
+        self._limits[product_id] = asyncio.get_running_loop().call_later(at_most_s, self.release, product_id)
 
     def release(self, product_id: str) -> None:
         """Serve held work with the version live now: the new one, or the old one if the change failed."""
+        if limit := self._limits.pop(product_id, None):
+            limit.cancel()
         if product_id not in self._held:
             return
         self._held.discard(product_id)

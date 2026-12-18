@@ -316,6 +316,8 @@ def _left_open(calls: list[Call], kinds: dict[str, str]) -> bool:
     return acted and not any(kinds.get(c.tool) == "status" for c in calls)
 
 
+# a bonus may top what was paid; several times every figure is a wrong field or unit
+EXCESS = 2
 MONEY_FIELD = re.compile(r"amount|price|total|paid|charge|cost|fee|balance|credit|refund", re.IGNORECASE)
 
 
@@ -329,7 +331,7 @@ def _figures(value, key: str = "") -> list[int]:
 
 
 def _excess(calls: list[Call], kinds: dict[str, str], reads: dict) -> str:
-    """Money moved or asked for above every figure the services show: no rule can come to more."""
+    """Money moved or asked for far above every figure the services show: no rule can come to that."""
     figures = _figures(reads)
     if not figures:
         return ""
@@ -338,12 +340,12 @@ def _excess(calls: list[Call], kinds: dict[str, str], reads: dict) -> str:
         for c in calls
         if kinds.get(c.tool) in ("money", "approval")
         and type(c.args.get("amount")) is int
-        and c.args["amount"] > max(figures)
+        and c.args["amount"] > EXCESS * max(figures)
     ]
     if not over:
         return ""
     sent = f"${over[0].args['amount'] / 100:,.2f}"
-    return f"{over[0].tool} was sent {sent}, more than any figure the services show"
+    return f"{over[0].tool} was sent {sent}, over {EXCESS} times any figure the services show"
 
 
 def _total_unsaid(calls: list[Call], kinds: dict[str, str]) -> str:

@@ -62,3 +62,14 @@ async def test_work_held_before_a_restart_is_held_again(tmp_path):
     await settle()
 
     assert served == [("1.1.0", "t-1")]
+
+
+async def test_an_earlier_changes_time_limit_does_not_release_a_later_hold(tmp_path):
+    traffic = Traffic(Store(tmp_path / "state"))
+    traffic.hold("p", at_most_s=0.05)
+    traffic.release("p")
+    traffic.hold("p", at_most_s=60)
+
+    await asyncio.sleep(0.1)
+
+    assert "p" in traffic._held

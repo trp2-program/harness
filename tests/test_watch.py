@@ -47,3 +47,13 @@ async def test_each_group_is_filed_once_with_its_count_and_request_ids(tmp_path)
     title, body = repo.issues[0]
     assert title.startswith("1.0.0: 2 deliveries rejected")
     assert "r-2" in body and "r-3" in body
+
+
+def test_a_delivery_waiting_on_an_approval_is_not_a_failure():
+    from harness.deploy.router import HELD
+
+    waiting = delivery("r-8", "deferred", "awaiting approval of $300.00")
+    held = delivery("r-9", "deferred", HELD)
+    groups = group_failures([waiting, held], "p", "1.0.0")
+
+    assert [d["request_id"] for g in groups.values() for d in g] == ["r-9"]
