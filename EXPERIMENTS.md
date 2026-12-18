@@ -109,6 +109,7 @@ Earlier open point: in sandbox mode the examiner's checks were weaker (many drop
 | Corvo 3 (+ schedule events kept, empty ids refused) | 7/9 | n/a | 1/2 | 0 of 25 (1.0.0), 28 of 28 (1.1.0) | 52 | $0.04 |
 | Corvo 4 (+ vote counts acting builds) | not released: every round failed a blocking check | | | 15 of 28 | | ~$0.08 |
 | Corvo 5 (+ worded args, `asked`, rank) | not released: every build crashed on S1 | | | 3 of 19 | | ~$0.08 |
+| Corvo 6 (+ reruns only with a reading) | 6/9 | 414 s | 2/2 | 25 of 31 (1.0.0), 15 of 15 (1.1.0) | 52 | $0.07 |
 
 What worked: discovery wrote C1-C6 and the operating facts (renewals at 06:00 UTC, may arrive twice, idempotency keys) from the people's answers; both releases and the records reached the git remote.
 
@@ -142,4 +143,11 @@ Rehearsals 4 and 5 each released nothing. Each found gate bugs that blocked ever
 5. Run 4's first try also crashed when a model sent a case value as a JSON object instead of a string.
 
 Re-ranked on the saved candidates, run 4's rounds 3-6 are safe (3 rule failures each) and run 5's rounds 2-6 fail nothing. No Corvo run has yet shown the renewals charged end to end.
+
+Corvo 6 (18 Dec), the first run on all the gate fixes:
+- Both versions were released. The first-round vote settled 25 of 31 cases (it had settled none before), and the change-order vote settled 15 of 15.
+- The renewals were charged end to end for the first time. On 14 Dec the right accounts were charged and the ended and past-due ones were skipped, and the summary was posted, though without the $156.00 total. Release 1.1.0 passed the 15 Dec renewals in full, including naming the failed card.
+- T-5 (yearly plan, C7): the released round-1 module took the account's yearly price ($144) as the monthly price. It computed $1,137 and asked finance to approve it, so the approval step stopped the wrong amount from being refunded. Later rounds prorated correctly, but every round ranked 4, so round 1 stayed released. No case had a yearly account.
+- T-7 (no account found) did more than ask the customer.
+- Every round failed C20 (a refund the examiner said idempotency should prevent). It is a rule failure, not a blocking one.
 
