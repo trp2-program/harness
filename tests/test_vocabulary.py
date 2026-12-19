@@ -1,7 +1,7 @@
 import json
 
 from harness.discovery.mold import Mold
-from harness.discovery.vocabulary import reading_for
+from harness.discovery.vocabulary import reading_for, tidy
 from harness.models.pool import Completion
 
 
@@ -97,3 +97,10 @@ def test_only_a_client_with_details_has_builders_ask_the_customer_for_a_missing_
 
     assert "ask the customer for it" in mold_as_text(with_details)
     assert "ask the customer for it" not in mold_as_text(MOLD) + PROMPT
+
+
+def test_a_fact_the_software_looks_up_is_never_asked_of_the_reader():
+    names = ["spoiled", "within_7_days", "after_cutoff", "large_refund", "office_customer", "photo_provided"]
+    raw = {"claims": [{"name": n, "when": ""} for n in names]}
+
+    assert [c["name"] for c in tidy(raw, [])["claims"]] == ["spoiled", "photo_provided"]

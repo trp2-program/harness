@@ -80,6 +80,13 @@ async def reading_for(models, mold: Mold, tools: list[dict], sleep=asyncio.sleep
     return tidy(raw, allowed)
 
 
+# words of facts that the clock, an amount or a record settles; a reader can only guess them, mostly as false
+LOOKED_UP = set(
+    "within after before late cutoff deadline window large over above below limit threshold duplicate repeat "
+    "repeated customer account declared listed".split()
+)
+
+
 def tidy(raw: dict, allowed: list[str]) -> dict:
     taken = {*INTENTS, *Claims.model_fields}
     found: dict[str, list[dict]] = {}
@@ -87,6 +94,9 @@ def tidy(raw: dict, allowed: list[str]) -> dict:
         for entry in raw.get(part, []):
             name = "_".join(str(entry.get("name", "")).lower().split()).strip("_")
             if not name.isidentifier() or name in taken or (keep is not None and name not in keep):
+                continue
+            if part == "claims" and LOOKED_UP & set(name.split("_")):
+                log.info("claim %s dropped: the software looks it up", name)
                 continue
             taken.add(name)
             found.setdefault(part, []).append({"name": name, "when": str(entry.get("when", ""))[:200]})
