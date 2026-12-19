@@ -135,6 +135,7 @@ def _id_name(parent: str) -> str:
     return parent.removesuffix("s") + "_id"
 
 
+EXAMPLE_TRIES = 4
 EXAMPLES_SCHEMA = _obj(examples=_list(_obj(tool=STR, answer_json=STR)))
 EXAMPLES_PROMPT = (
     "You describe a client's software services. For each tool listed, write the JSON it would answer to one ordinary "
@@ -160,21 +161,27 @@ async def written_examples(models, mold: Mold, tools: list[dict], found: dict, s
         {"role": "system", "content": EXAMPLES_PROMPT},
         {"role": "user", "content": f"{mold_as_text(mold)}\n\nREAL ANSWERS:\n{real}\n\nTOOLS:\n{listed}"},
     ]
-    written = {}
-    try:
-        raw = await _ask(models, messages, EXAMPLES_SCHEMA, 3000, sleep)
-    except Exception as e:  # noqa: BLE001 - the tool keeps its schema sample
-        log.warning("no written examples: %s", e)
-        return {}
+    written: dict = {}
     names = {t["name"] for t in wanted}
-    for entry in raw.get("examples", []):
+    for _ in range(EXAMPLE_TRIES):
+        missing = ", ".join(sorted(names - set(written)))
+        ask = [*messages, {"role": "user", "content": f"Write one example for each of: {missing}"}]
         try:
-            answer = from_json(entry["answer_json"])
-        except (ValueError, KeyError, TypeError):
+            raw = await _ask(models, ask, EXAMPLES_SCHEMA, 3000, sleep)
+        except Exception as e:  # noqa: BLE001 - asked again below
+            log.warning("no written examples: %s", e)
             continue
-        if entry.get("tool") in names and isinstance(answer, dict):
-            written[entry["tool"]] = answer
-    return written
+        for entry in raw.get("examples", []):
+            try:
+                answer = from_json(entry["answer_json"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            if entry.get("tool") in names and isinstance(answer, dict) and answer:
+                written[entry["tool"]] = answer
+        if names <= set(written):
+            return written
+    # builds that read nothing all fail the same way, so the order stops here and is taken up again
+    raise RuntimeError(f"no example answer for {', '.join(sorted(names - set(written)))}")
 
 
 def with_examples(tools: list[dict], examples: dict) -> list[dict]:

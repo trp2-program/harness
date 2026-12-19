@@ -132,6 +132,8 @@ async def _ask_for(
 def _path(path: str, situation: dict) -> str:
     """A fact path in the bench's dotted form: lines[0] becomes lines.0, a bare read gets its reads. prefix."""
     path = re.sub(r"\[(\d+)\]", r".\1", path.strip()).strip(".")
+    if path == "event.virtual_now":
+        return "virtual_now"
     reads = situation.get("reads", {})
     first, _, rest = path.partition(".")
     if first in ("read", "reading") and rest.split(".")[0] in reads:

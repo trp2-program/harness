@@ -1,8 +1,14 @@
 """What an unseen client's services and times need from the harness (E11)."""
 
-from harness.build.samples import guessed, learned, probe, within_reading
+import json
+
+import pytest
+
+from harness.build.examiner import _path
+from harness.build.samples import guessed, learned, probe, within_reading, written_examples
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
+from harness.models.pool import Completion
 from runtime.contract import Reading
 from runtime.executor import Services
 from runtime.helpers import find, flat, moment, next_weekly
@@ -95,3 +101,38 @@ async def test_the_next_build_knows_what_a_running_product_was_answered(tmp_path
     assert known == {"orders_get": {"order": order}}
     assert "Ann" not in said and "4599" not in said
     assert learned(tmp_path, [{**_read("orders_get", "order_id"), "description": "Another order."}]) == {}
+
+
+class Forgetful:
+    """Answers with no examples the first times it is asked."""
+
+    def __init__(self, empty: int):
+        self.empty = empty
+
+    async def complete(self, role, messages, schema=None, max_tokens=None):
+        self.empty -= 1
+        found = [] if self.empty >= 0 else [{"tool": "orders_get", "answer_json": json.dumps({"total": 5})}]
+        return Completion(text=json.dumps({"examples": found}), model="m", input_tokens=1, output_tokens=1)
+
+
+async def test_a_forgotten_example_is_asked_for_again_and_never_left_empty():
+    mold = Mold.model_construct(
+        client_name="Shop",
+        brief="",
+        rules=[],
+        money=[],
+        services=[],
+        decisions=[],
+        success=[],
+        findings=[],
+        reading=None,
+    )
+    tools = [_read("orders_get", "order_id")]
+
+    assert await written_examples(Forgetful(2), mold, tools, {}) == {"orders_get": {"total": 5}}
+    with pytest.raises(RuntimeError, match="orders_get"):
+        await written_examples(Forgetful(9), mold, tools, {})
+
+
+def test_a_case_may_set_the_time_as_the_modules_see_it():
+    assert _path("event.virtual_now", {"reads": {}}) == "virtual_now"

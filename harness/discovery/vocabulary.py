@@ -30,7 +30,9 @@ PROMPT = (
     + ". From the client's rules and the services' write tools, list only what is "
     "missing. intents: each other kind of customer request that the rules or a write tool treat differently, such "
     "as cancelling or changing something, as a short snake_case name and when it applies. claims: each other fact "
-    "a customer states that a rule turns on, true or false, such as a symptom or a circumstance. details: which of "
+    "a customer states that a rule turns on, true or false, such as a symptom or a circumstance. Never a fact the "
+    "software looks up or works out: whether a request is in time, an amount or a limit, what kind of customer or "
+    "order it is, what an account lists. details: which of "
     "the listed arguments only the customer can give, such as a date, choice or address they name, and what it "
     "holds. Add nothing the existing ones already cover: an empty list is the right answer when nothing is missing."
 )
