@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from harness.models.pool import (
@@ -466,3 +468,19 @@ async def test_a_model_that_times_out_twice_in_a_row_is_rested():
         assert (await p.complete("discover", MSG)).provider == "groq"
 
     assert TimesOut.calls == 2
+
+
+async def test_a_call_kept_alive_without_an_answer_is_given_up():
+    from types import SimpleNamespace
+
+    from harness.models.transports import OpenAICompatible
+
+    async def never(**_):
+        await asyncio.sleep(30)
+
+    transport = OpenAICompatible("openrouter", timeout_s=0.05)
+    completions = SimpleNamespace(create=never)
+    transport._client = lambda key: SimpleNamespace(chat=SimpleNamespace(completions=completions))
+
+    with pytest.raises(ModelUnavailable, match="no full answer"):
+        await transport.complete("k", "m", [], None, 10)

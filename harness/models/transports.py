@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import anthropic
@@ -67,14 +68,19 @@ class OpenAICompatible:
                 "type": "json_schema",
                 "json_schema": {"name": "answer", "schema": schema, "strict": True},
             }
+        limit = timeout_s or self.timeout_s
         try:
-            r = await self._client(key).chat.completions.create(
-                model=model,
-                messages=messages,
-                max_completion_tokens=max_tokens,
-                timeout=timeout_s or self.timeout_s,
-                **kwargs,
-            )
+            # a busy provider sends keep-alive bytes, which a wait between bytes never notices
+            async with asyncio.timeout(2 * limit):
+                r = await self._client(key).chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    max_completion_tokens=max_tokens,
+                    timeout=limit,
+                    **kwargs,
+                )
+        except TimeoutError as e:
+            raise ModelUnavailable(f"{model}: no full answer in {2 * limit:.0f} s", rest=False) from e
         except openai.RateLimitError as e:
             raise RateLimited(_retry_after(e)) from e
         except openai.PermissionDeniedError as e:
