@@ -1,4 +1,4 @@
-"""Writes the spec, the cases and one round of builds from a saved interview, with the real models.
+"""Writes the spec, the cases and the builds from a saved interview, with the real models.
 
 python scripts/try_spec.py <interview.jsonl> <cases.json> <product logs> <output folder>
 cases.json is one the gate wrote for this client: it holds the client's tools.
@@ -18,6 +18,8 @@ from harness.discovery.interview import Conversation
 from harness.discovery.mold import write_mold
 from harness.discovery.vocabulary import reading_for
 from harness.models.config import build_pool, panel_seats
+
+ROUNDS = 6
 
 
 async def main(interview: Path, cases: Path, logs: Path, out: Path) -> None:
@@ -59,12 +61,28 @@ async def main(interview: Path, cases: Path, logs: Path, out: Path) -> None:
     await gate.convene(paths, models=[getattr(s, "model", "") for s in built if isinstance(s, str)])
     ranks = await asyncio.gather(*(gate.rank(p) for p in paths))
     print("RANKS", ranks)
-    verdict = await gate.judge(paths[ranks.index(min(ranks))])
-    print(f"passed={verdict.passed} safe={verdict.safe}")
-    for f in verdict.failures:
-        print("  FAIL", f.check_id, f.rule_ids, f.kind, f.detail[:300])
-    for d in verdict.disputed:
-        print("  DISPUTED", d["check_id"], d["title"])
+    best = paths[ranks.index(min(ranks))]
+    for number in range(1, ROUNDS + 1):
+        verdict = await gate.judge(best)
+        print(f"round {number}: passed={verdict.passed} safe={verdict.safe}")
+        for f in verdict.failures:
+            print("  FAIL", f.check_id, f.rule_ids, f.kind, f.detail[:300])
+        for d in verdict.disputed:
+            print("  DISPUTED", d["check_id"], d["title"])
+        if verdict.passed or number == ROUNDS:
+            break
+        source = best.read_text(encoding="utf-8")
+        tries = [write_module(models, mold, tools, source, verdict.hints(mold)) for _ in range(3)]
+        fixed = [s for s in await asyncio.gather(*tries, return_exceptions=True) if isinstance(s, str)]
+        again = [out / f"round{number + 1}-{i}.py" for i in range(len(fixed))]
+        for path, text in zip(again, fixed, strict=True):
+            path.write_text(text, encoding="utf-8", newline="\n")
+        ranks = await asyncio.gather(*(gate.rank(p) for p in again))
+        print("RANKS", ranks)
+        if not again:
+            break
+        best = again[ranks.index(min(ranks))]
+    print("DONE, spent", round(models.spent_usd, 3))
 
 
 if __name__ == "__main__":
