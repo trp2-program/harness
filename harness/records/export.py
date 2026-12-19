@@ -10,7 +10,8 @@ from harness.store import Store
 
 
 def export_records(store: Store, ledger_path: Path, workdir: Path, out: Path) -> Path:
-    runs = store.runs()
+    # a later run can reuse an order id, so a released product's run comes from its release
+    runs = store.runs() | {r["product_id"]: r["run_id"] for r in store.releases()}
     by_run: dict[str, list[str]] = defaultdict(list)
     for d in store.deliveries():
         by_run[runs.get(d["product_id"], "unknown")].append(json.dumps(d, sort_keys=True))
