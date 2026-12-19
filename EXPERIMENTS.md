@@ -246,3 +246,7 @@ What the 27 wrong tickets had in common, from our own delivery log:
 Every skip, pause and swap also failed (the subscription is not found by customer or order id), but the debrief lists none of them as graded.
 
 Changes after the run (369bc18 to c615c83): an approval with nothing waiting for it blocks a release; the stand-in refuses replies to a merged ticket; one helper prices what a customer means by "a meal", "2 x curry" or "the whole box"; new voted cases in customers' words; a change order must rewrite every rule it contradicts (R3 still said store credit after the change, though the build followed the new rule).
+
+### Offline trial on run 3's saved spec (20 Dec, 01:05, $0.06)
+
+Seven new builds from the spec of run 3, with the changes above. The gate passed a build in round 2 that answered every refund request with a holding reply. The cause was ours: the cases about items could not run and had been dropped (F-ITEMS1). With that fixed, the vote was replayed on the same seven builds without calling a model. They agreed on 15 of 28 cases instead of 8, and the amounts they agreed on are right: one missing of three at EUR 10.00 pays 10.00, an unnamed one pays 10.00, the whole box pays 30.00. The build that had passed now fails four agreed cases. No build was repaired against the new cases, so we do not know yet how many rounds that takes.
