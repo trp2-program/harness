@@ -214,13 +214,15 @@ class Gate:
             backers = {
                 name for did, name in sound if case.id in did and _calls_made(did[case.id], kinds) == calls
             }
-            if count >= 3 and 2 * count > len(voters) and (not mixed or len(backers) > 1):
+            # a build that breaks on a case has no opinion on it
+            if count >= 3 and 2 * count > votes.total() and (not mixed or len(backers) > 1):
                 first, after = json.loads(calls)
                 agreed = {"first": first, "after_approval": after, "never": []}
                 self.opinions[case.id] = case = Check.model_validate({**case.model_dump(), **agreed})
             elif case.id.startswith(("P", "S")):
                 case = case.model_copy(update={"first": [], "after_approval": [], "never": [], "open": True})
             elif 2 * votes.total() < len(voters):
+                log.warning("case %s (%s) was dropped: most builds broke on it", case.id, case.title)
                 continue
             kept.append(case)
         log.info("%s blind builds agreed on %s of %s cases", len(voters), len(self.opinions), len(cases))

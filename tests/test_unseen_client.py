@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from harness.build.examiner import _item_named, _path, _value
+from harness.build.examiner import _args, _change, _item_named, _path, _value
 from harness.build.guard import unknown_tools
 from harness.build.samples import (
     guessed,
@@ -405,3 +405,20 @@ def test_an_order_with_quantities_is_tried_with_one_none_and_all_of_it_reported(
     }
     assert case["reads"]["payments_get"] == {"paid": 3000, "refunded": 0, "remaining": 3000}
     assert line_cases({"reading": {}, "reads": {}}) == []
+
+
+def test_a_calls_arguments_are_read_however_the_model_brackets_them():
+    asked = {"order_id": "H-1", "amount": 900}
+
+    assert _args('{"order_id": "H-1", "amount": 900}') == asked
+    assert _args('order_id": "H-1", "amount": 900}') == asked
+    assert _args('order_id="H-1", amount=900') == asked
+    with pytest.raises(ValueError, match="not a call's arguments"):
+        _args("order_id")
+
+
+def test_items_a_model_wrote_as_one_text_still_make_a_list():
+    assert _change("reading.items", "Curry, Bread").value == ["Curry", "Bread"]
+    assert _change("reading.items", ["Curry"]).value == ["Curry"]
+    assert _change("reading.items", None).value == []
+    assert _change("reading.intent", "refund").value == "refund"

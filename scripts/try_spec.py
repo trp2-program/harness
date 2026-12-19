@@ -1,7 +1,8 @@
 """Writes the spec, the cases and the builds from a saved interview, with the real models.
 
 python scripts/try_spec.py <interview.jsonl> <cases.json> <product logs> <output folder> [mold.yaml]
-cases.json is one the gate wrote for this client: it holds the client's tools. With a mold, no new spec is written.
+cases.json is one the gate wrote for this client: it holds the client's tools.
+With a mold, no new spec is written.
 """
 
 import asyncio

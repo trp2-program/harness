@@ -1,5 +1,6 @@
 """Has models that did not build the product turn its rules into checks, and settle disputed ones (D9)."""
 
+import ast
 import asyncio
 import json
 import logging
@@ -182,6 +183,13 @@ def _value(text):
     return words.get(text, text.strip("'\""))
 
 
+def _change(path: str, value) -> Change:
+    """The items a customer names are a list, though a model may write them as one text."""
+    if path == "reading.items" and not isinstance(value, list):
+        value = [x for x in re.split(r"\s*[,;]\s*", str(value or "")) if x]
+    return Change(path=path, value=value)
+
+
 def _fact_paths(value, prefix: str = "") -> list[str]:
     if isinstance(value, dict) and value:
         items = value.items()
@@ -202,7 +210,7 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
                 rule_ids=[r for r in raw["rule_ids"] if any(r == m.id for m in mold.rules)] or rule_ids[:1],
                 title=raw["title"],
                 changes=[
-                    Change(path=_path(c["path"], checks.situation), value=_value(c["value_json"]))
+                    _change(_path(c["path"], checks.situation), _value(c["value_json"]))
                     for c in raw["changes"]
                 ],
                 first=_calls(raw["first"]),
@@ -298,9 +306,29 @@ async def second_opinion(models, mold: Mold, checks: CheckSet, check: Check, sle
 def _calls(raw: list[dict]) -> list[Call]:
     calls = []
     for c in raw:
-        args = from_json(c.get("args_json") or "{}")
+        args = _args(c.get("args_json") or "{}")
         calls.append(Call(tool=c["tool"], args=args if isinstance(args, dict) else {}))
     return calls
+
+
+def _args(text):
+    """A call's arguments; some models leave out the opening bracket, or write order_id="H-1", amount=900."""
+    try:
+        return from_json(text)
+    except ValueError:
+        pass
+    for start in ('{"', "{"):
+        try:
+            return json.JSONDecoder().raw_decode(start + text.lstrip(' "{'))[0]
+        except ValueError:
+            pass
+    try:
+        call = ast.parse(f"f({text.strip()})", mode="eval").body
+        if not call.args:
+            return {k.arg: ast.literal_eval(k.value) for k in call.keywords if k.arg}
+    except (SyntaxError, ValueError, AttributeError):
+        pass
+    raise ValueError(f"not a call's arguments: {text[:80]}")
 
 
 def _compact(value) -> str:
