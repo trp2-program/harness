@@ -65,6 +65,10 @@ class Conversation:
         return "\n\n".join(parts)
 
 
+# one person may be out of reach; more lost questions are an outage, and the order is taken up again later
+MAX_LOST = 2
+
+
 class Interview:
     def __init__(
         self,
@@ -84,6 +88,7 @@ class Interview:
         self.limit = limit
         self._slots = asyncio.Semaphore(parallel)
         self._asked = 0
+        self._lost = 0
         self._answers: dict[tuple[str, str], str] = {}
 
     async def run(self) -> Conversation:
@@ -181,6 +186,9 @@ class Interview:
                     log.warning("question to %s failed (attempt %d): %s", person["id"], attempt + 1, e)
                     if attempt == 2 or transient(e):
                         del self._answers[key]
+                        self._lost += transient(e)
+                        if self._lost > MAX_LOST:
+                            raise
                         return ""
                     await asyncio.sleep(attempt)
         answer = _text(reply.get("answer") or reply.get("reply"))

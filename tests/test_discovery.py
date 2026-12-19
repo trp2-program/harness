@@ -132,3 +132,14 @@ async def test_a_world_without_policy_pages_is_still_interviewed(client_side):
     talk = await Interview(cut, FollowUps(empty=True), client_side.log).run()
 
     assert [e for e in talk.entries if e["kind"] == "person"]
+
+
+async def test_an_outage_during_the_interview_stops_the_order_and_keeps_what_was_heard(client_side):
+    cut = Cut(client_side.world, "ask_person", "HTTP 503: server is busy; retry shortly")
+
+    with pytest.raises(WorldError):
+        await Interview(cut, FollowUps(empty=True), client_side.log).run()
+
+    talk = await Interview(client_side.world, FollowUps(empty=True), client_side.log).run()
+    assert len([e for e in talk.entries if e["kind"] == "policy"]) == 1
+    assert [e for e in talk.entries if e["kind"] == "person"]
