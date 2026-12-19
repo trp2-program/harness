@@ -1,0 +1,40 @@
+{
+ "passed": true,
+ "checks": 23,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Saturday subscription: skip this week after Thursday 18:00 packing cut-off — too late, refuse",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {}
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-910",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "larkspur-0001",
+       "week": "this week"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  }
+ ]
+}

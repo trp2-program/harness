@@ -1,0 +1,73 @@
+{
+ "planted": 8,
+ "caught": 0,
+ "released_fails": [
+  "C1"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "boundary",
+   "line": 224,
+   "what": "created >= cutoff -> created > cutoff",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "boundary",
+   "line": 424,
+   "what": "base <= 0 -> base < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "boundary",
+   "line": 428,
+   "what": "remaining <= 0 -> remaining < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 518,
+   "what": "amount >= 30000 -> amount > 30000",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 490,
+   "what": "amount >= 30000 -> amount > 30000",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 435,
+   "what": "days_between(delivered, ticket.get('created_at') or delivered[:10]) <= 7 -> days_between(delivered, ticket.get('created_at') or delivered[:10]) < 7",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 469,
+   "what": "amount >= 30000 -> amount > 30000",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 453,
+   "what": "amount >= 30000 -> amount > 30000",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

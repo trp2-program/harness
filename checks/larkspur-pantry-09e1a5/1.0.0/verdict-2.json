@@ -1,0 +1,367 @@
+{
+ "passed": false,
+ "checks": 25,
+ "failures": [
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'sub_4021', 'week': '2026-W08'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-101', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Non-office customer skip does not trigger #office-orders approval"
+  },
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'ticket_id': 'T-101', 'status': 'solved'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-101', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Non-office customer skip does not trigger #office-orders approval"
+  },
+  {
+   "check_id": "C14",
+   "rule_ids": [
+    "R8"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'sub_4021', 'week': '2026-W08'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-101', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Reply is signed The Larkspur Pantry team and kept short"
+  },
+  {
+   "check_id": "C14",
+   "rule_ids": [
+    "R8"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'ticket_id': 'T-101', 'status': 'solved'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-101', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Reply is signed The Larkspur Pantry team and kept short"
+  },
+  {
+   "check_id": "C5",
+   "rule_ids": [
+    "R4"
+   ],
+   "kind": "other",
+   "detail": "both opinions want subscription_skip",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Skip for Tuesday box requested exactly at cutoff (Sunday 18:00 Irish time = 17:00 UTC in winter) — cutoff not yet passed"
+  },
+  {
+   "check_id": "C6",
+   "rule_ids": [
+    "R4"
+   ],
+   "kind": "other",
+   "detail": "both opinions want subscription_skip",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Skip for Tuesday box requested after cutoff (Sunday 19:00 Irish time = 18:00 UTC) — must defer to following week"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C3",
+   "title": "Swap to meal containing subscription allergen peanuts is refused",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-101",
+       "text": "Unfortunately we cannot swap your meal to Kung Pao Chicken with Peanuts because your subscription has a declared peanut allergy. Please choose a different meal. The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "closed"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C5",
+   "title": "Skip for Tuesday box requested exactly at cutoff (Sunday 18:00 Irish time = 17:00 UTC in winter) — cutoff not yet passed",
+   "examiner": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_4021",
+       "week": "2026-W10"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_4021",
+       "week": "2026-W08"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C6",
+   "title": "Skip for Tuesday box requested after cutoff (Sunday 19:00 Irish time = 18:00 UTC) — must defer to following week",
+   "examiner": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_4021",
+       "week": "2026-W11"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_4021",
+       "week": "2026-W10"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C8",
+   "title": "Missing item refund — meal price refunded to card at 1250 cents",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "ord_10294",
+       "amount": 1250,
+       "reason": "missing item refund"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "pending",
+       "ticket_id": "T-101"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C9",
+   "title": "Missing item where meal is Lentil Shepherd's Pie at 1100 cents",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "ord_10294",
+       "amount": 1100,
+       "reason": "missing item refund"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C10",
+   "title": "Spoiled item with photo — store credit for the meal only",
+   "examiner": [
+    [
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "ord_10294",
+       "amount": 1250,
+       "reason": "spoiled item store credit"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-101",
+       "text": "Hi Pat! Thanks for reaching out. We'd be happy to help you skip a box. Could you please confirm which week you'd like to skip? We just need to confirm the specific week for you. Warmly, The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C13",
+   "title": "Not Monday schedule does not fire packing report",
+   "examiner": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_4021",
+       "week": "2026-W08"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C16",
+   "title": "Refund of exactly 30000 cents requires approval in accounts first",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "subject": "T-101",
+       "amount": 30000,
+       "reason": "Refund for spoiled meal Thai Green Curry with photo - ticket T-101"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "ord_10294",
+       "amount": 30000,
+       "reason": "Store credit for spoiled meal Thai Green Curry"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_4021",
+       "week": "2026-W08"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C17",
+   "title": "Refund of 29999 cents does not require approval",
+   "examiner": [
+    [
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "ord_10294",
+       "amount": 29999,
+       "reason": "Store credit for spoiled meal Thai Green Curry"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-101",
+       "text": "Thanks for sending the photo! We've issued store credit for the spoiled item.\n\nThe Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-101",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [],
+    []
+   ],
+   "product_agrees_with_second": true
+  }
+ ]
+}

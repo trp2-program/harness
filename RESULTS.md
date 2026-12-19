@@ -29,8 +29,12 @@ The tables from "Runs on Sim Hours" down are built by `scripts/build_records.py`
 | bc865142da5c | factory-contract-check | 100 | contract-check-shop-d23287 | 3 | 0.0565 | 0.01882 | 1900 |
 | 9f5720befe73 | factory-contract-check | 0 | contract-check-shop-fbd296 | 0 | 0.0000 | - | 22 |
 | 9336a489c548 | halden-trail | 98 | halden-trail-54ec77 | 52 | 0.0587 | 0.00113 | 1156 |
+| e1be577b8da6 | larkspur-pantry | 64 | larkspur-pantry-5d980e | 79 | 0.0822 | 0.00104 | 1288 |
+| 99a40163f5fd | larkspur-pantry | 70 | larkspur-pantry-09e1a5 | 311 | 0.1428 | 0.00046 | 3711 |
+| c130338507b3 | larkspur-pantry | 76 | larkspur-pantry-a72042 | 317 | 0.2832 | 0.00089 | 2439 |
+| 9a012ee31d08 | larkspur-pantry | 70 | larkspur-pantry-4f8974 | 311 | 0.0979 | 0.00031 | 671 |
 
-Building cost $0.4966 over 187 stage runs. Reading customers' messages cost $0.0004 over 130 readings (`ledger/readings.jsonl`). Runs are named by the last part of their id.
+Building cost $1.1028 over 306 stage runs. Reading customers' messages cost $0.0048 over 291 readings (`ledger/readings.jsonl`). Runs are named by the last part of their id.
 
 ## Per stage
 
@@ -107,6 +111,46 @@ Building cost $0.4966 over 187 stage runs. Reading customers' messages cost $0.0
 | 9336a489c548 | gate | 2 | 0 | 0 | 0 | 0.0000 | 32 | 0 |
 | 9336a489c548 | deploy | 2 | 0 | 0 | 0 | 0.0000 | 5 | 0 |
 | 9336a489c548 | release | 2 | 0 | 0 | 0 | 0.0000 | 5 | 0 |
+| e1be577b8da6 | discover | 1 | 1 | 1421 | 643 | 0.0000 | 94 | 0 |
+| e1be577b8da6 | mold | 1 | 2 | 2093 | 1867 | 0.0000 | 250 | 0 |
+| e1be577b8da6 | reading | 1 | 1 | 1178 | 383 | 0.0000 | 53 | 0 |
+| e1be577b8da6 | samples | 1 | 2 | 2973 | 1147 | 0.0000 | 197 | 0 |
+| e1be577b8da6 | examine | 1 | 5 | 17529 | 12124 | 0.0007 | 115 | 0 |
+| e1be577b8da6 | plan | 1 | 7 | 19658 | 28260 | 0.0093 | 123 | 0 |
+| e1be577b8da6 | implement | 4 | 28 | 420783 | 151627 | 0.0723 | 426 | 0 |
+| e1be577b8da6 | gate | 4 | 0 | 0 | 0 | 0.0000 | 24 | 0 |
+| e1be577b8da6 | deploy | 1 | 0 | 0 | 0 | 0.0000 | 1 | 0 |
+| e1be577b8da6 | release | 1 | 0 | 0 | 0 | 0.0000 | 4 | 0 |
+| 99a40163f5fd | discover | 3 | 3 | 5790 | 2051 | 0.0000 | 1076 | 0 |
+| 99a40163f5fd | mold | 4 | 8 | 8412 | 8184 | 0.0005 | 527 | 0 |
+| 99a40163f5fd | reading | 2 | 2 | 2708 | 1112 | 0.0000 | 30 | 0 |
+| 99a40163f5fd | samples | 3 | 6 | 9684 | 3044 | 0.0003 | 458 | 0 |
+| 99a40163f5fd | plan | 2 | 14 | 41155 | 78338 | 0.0216 | 171 | 0 |
+| 99a40163f5fd | examine | 3 | 13 | 48065 | 27268 | 0.0046 | 174 | 0 |
+| 99a40163f5fd | implement | 8 | 52 | 808307 | 312691 | 0.1157 | 1099 | 0 |
+| 99a40163f5fd | gate | 8 | 0 | 0 | 0 | 0.0000 | 164 | 0 |
+| 99a40163f5fd | deploy | 2 | 0 | 0 | 0 | 0.0000 | 5 | 0 |
+| 99a40163f5fd | release | 2 | 0 | 0 | 0 | 0.0000 | 7 | 0 |
+| c130338507b3 | discover | 1 | 1 | 1611 | 585 | 0.0000 | 55 | 0 |
+| c130338507b3 | mold | 2 | 4 | 3646 | 3465 | 0.0005 | 264 | 0 |
+| c130338507b3 | reading | 1 | 1 | 1326 | 397 | 0.0000 | 11 | 0 |
+| c130338507b3 | samples | 5 | 12 | 21459 | 6410 | 0.0012 | 677 | 0 |
+| c130338507b3 | examine | 5 | 24 | 95345 | 46503 | 0.0094 | 285 | 0 |
+| c130338507b3 | plan | 4 | 28 | 84603 | 129813 | 0.0364 | 232 | 0 |
+| c130338507b3 | implement | 13 | 93 | 1519647 | 575581 | 0.2357 | 857 | 0 |
+| c130338507b3 | gate | 12 | 0 | 0 | 0 | 0.0000 | 50 | 0 |
+| c130338507b3 | deploy | 2 | 0 | 0 | 0 | 0.0000 | 2 | 0 |
+| c130338507b3 | release | 2 | 0 | 0 | 0 | 0.0000 | 6 | 0 |
+| 9a012ee31d08 | discover | 1 | 1 | 1611 | 636 | 0.0000 | 75 | 0 |
+| 9a012ee31d08 | mold | 2 | 6 | 5936 | 5665 | 0.0016 | 100 | 0 |
+| 9a012ee31d08 | reading | 1 | 1 | 1523 | 401 | 0.0003 | 4 | 0 |
+| 9a012ee31d08 | samples | 2 | 4 | 9063 | 2981 | 0.0018 | 88 | 0 |
+| 9a012ee31d08 | examine | 2 | 10 | 43589 | 12391 | 0.0027 | 42 | 0 |
+| 9a012ee31d08 | plan | 1 | 7 | 23323 | 35764 | 0.0105 | 50 | 0 |
+| 9a012ee31d08 | implement | 3 | 29 | 484200 | 180056 | 0.0809 | 287 | 0 |
+| 9a012ee31d08 | gate | 3 | 0 | 0 | 0 | 0.0000 | 12 | 0 |
+| 9a012ee31d08 | deploy | 2 | 0 | 0 | 0 | 0.0000 | 3 | 0 |
+| 9a012ee31d08 | release | 2 | 0 | 0 | 0 | 0.0000 | 8 | 0 |
 
 ## Per accepted change
 
@@ -117,6 +161,9 @@ Building cost $0.4966 over 187 stage runs. Reading customers' messages cost $0.0
 | halden-trail-ad49d5 | 1.1.0 | 2ca8184f | 0.0254 | 155 | e640bf460e1a |
 | contract-check-shop-d23287 | 1.1.0 | f8a05713 | 0.0302 | 2710 | bc865142da5c |
 | halden-trail-54ec77 | 1.1.0 | 8d4bd888 | 0.0171 | 214 | 9336a489c548 |
+| larkspur-pantry-09e1a5 | 1.1.0 | 4171df40 | 0.0174 | 468 | 99a40163f5fd |
+| larkspur-pantry-a72042 | 1.1.0 | 58d5a0b7 | 0.0269 | 189 | c130338507b3 |
+| larkspur-pantry-4f8974 | 1.1.0 | 328a9530 | 0.0250 | 247 | 9a012ee31d08 |
 
 ## Per version served
 
@@ -132,6 +179,13 @@ Building cost $0.4966 over 187 stage runs. Reading customers' messages cost $0.0
 | contract-check-shop-d23287 | 1.0.0 | 3 | 2 | 0 | 1 | 150.5 | 156.5 |
 | halden-trail-54ec77 | 1.0.0 | 25 | 24 | 1 | 0 | 4.8 | 8.1 |
 | halden-trail-54ec77 | 1.1.0 | 27 | 22 | 5 | 0 | 7.1 | 190.0 |
+| larkspur-pantry-5d980e | 1.0.0 | 79 | 40 | 38 | 1 | 19.6 | 20.0 |
+| larkspur-pantry-09e1a5 | 1.0.0 | 141 | 107 | 33 | 1 | 6.3 | 20.1 |
+| larkspur-pantry-09e1a5 | 1.1.0 | 170 | 170 | 0 | 0 | 5.5 | 467.2 |
+| larkspur-pantry-a72042 | 1.0.0 | 143 | 139 | 1 | 3 | 4.6 | 20.0 |
+| larkspur-pantry-a72042 | 1.1.0 | 174 | 156 | 18 | 0 | 4.5 | 185.8 |
+| larkspur-pantry-4f8974 | 1.0.0 | 141 | 125 | 16 | 0 | 5.0 | 20.0 |
+| larkspur-pantry-4f8974 | 1.1.0 | 170 | 170 | 0 | 0 | 4.4 | 246.0 |
 
 Times run from receiving a delivery to finishing it, so work held for a change order counts its wait.
 
@@ -153,3 +207,10 @@ Times run from receiving a delivery to finishing it, so work held for a change o
 | halden-trail-ad49d5 | 1.1.0 | 18 | 0 | 41 | 1 | 0 | 0 | not run |
 | halden-trail-b256ec | 1.0.0 | 15 | 6 | 10 | 4 | 0 | 8 | not run |
 | halden-trail-b256ec | 1.1.0 | 0 | - | 28 | 6 | 3 | 21 | not run |
+| larkspur-pantry-09e1a5 | 1.0.0 | 9 | 0 | 25 | 6 | 4 | 9 | 0 of 4 |
+| larkspur-pantry-09e1a5 | 1.1.0 | 9 | 1 | 23 | 1 | 0 | 0 | 0 of 6 |
+| larkspur-pantry-4f8974 | 1.0.0 | 10 | 7 | 23 | 2 | 0 | 1 | 0 of 8 |
+| larkspur-pantry-4f8974 | 1.1.0 | 10 | 0 | 39 | 1 | 0 | 0 | 0 of 10 |
+| larkspur-pantry-5d980e | 1.0.0 | 11 | 3 | 19 | 4 | 0 | 7 | 1 of 10 |
+| larkspur-pantry-a72042 | 1.0.0 | 10 | 4 | 21 | 6 | 0 | 4 | 0 of 10 |
+| larkspur-pantry-a72042 | 1.1.0 | 10 | 0 | 19 | 1 | 0 | 0 | 0 of 10 |

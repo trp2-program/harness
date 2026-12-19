@@ -1,0 +1,55 @@
+{
+ "planted": 6,
+ "caught": 0,
+ "released_fails": [],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "fee",
+   "line": 9,
+   "what": "AIFEE_THRESHOLD = 2000 -> AIFEE_THRESHOLD = 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "limit",
+   "line": 10,
+   "what": "ACCOUNTS_THRESHOLD = 30000 -> ACCOUNTS_THRESHOLD = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "boundary",
+   "line": 225,
+   "what": "now > cut -> now >= cut",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 397,
+   "what": "refund_amount >= ACCOUNTS_THRESHOLD -> refund_amount > ACCOUNTS_THRESHOLD",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 379,
+   "what": "refund_amount > AIFEE_THRESHOLD -> refund_amount >= AIFEE_THRESHOLD",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 357,
+   "what": "refund_amount > 0 -> refund_amount >= 0",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

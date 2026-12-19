@@ -1,0 +1,98 @@
+{
+ "planted": 10,
+ "caught": 1,
+ "released_fails": [
+  "C2",
+  "C3",
+  "C4",
+  "C6",
+  "C7",
+  "C8",
+  "C9"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 9,
+   "what": "APPROVAL_THRESHOLD = 30000 -> APPROVAL_THRESHOLD = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "limit",
+   "line": 10,
+   "what": "CUTOFF_HOURS = 48 -> CUTOFF_HOURS = 49",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "boundary",
+   "line": 476,
+   "what": "item_price <= 0 -> item_price < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 499,
+   "what": "item_price >= APPROVAL_THRESHOLD -> item_price > APPROVAL_THRESHOLD",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 635,
+   "what": "candidate <= created -> candidate < created",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 645,
+   "what": "order_total <= 0 -> order_total < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 418,
+   "what": "item_price <= 0 -> item_price < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 434,
+   "what": "item_price >= APPROVAL_THRESHOLD -> item_price > APPROVAL_THRESHOLD",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 605,
+   "what": "window - created >= timedelta(hours=CUTOFF_HOURS) -> window - created > timedelta(hours=CUTOFF_HOURS)",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 175,
+   "what": "other_created > created_at -> other_created >= created_at",
+   "caught": true,
+   "by": [
+    "C8",
+    "C9"
+   ]
+  }
+ ]
+}

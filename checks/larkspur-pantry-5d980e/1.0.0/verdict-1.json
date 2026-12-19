@@ -1,0 +1,586 @@
+{
+ "passed": false,
+ "checks": 19,
+ "failures": [
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "R1 allow skip 48h before delivery"
+  },
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-100', 'week': '2024-12-02'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-100', 'status': 'open'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "R1 allow skip 48h before delivery"
+  },
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'ticket_id': 'T-100', 'status': 'solved'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-100', 'status': 'open'})]",
+   "hint": "the final status is wrong",
+   "case": "R1 allow skip 48h before delivery"
+  },
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "R1 reject skip after cutoff"
+  },
+  {
+   "check_id": "C3",
+   "rule_ids": [
+    "R2",
+    "R8"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "R2 refund within 7 days"
+  },
+  {
+   "check_id": "C4",
+   "rule_ids": [
+    "R2",
+    "R8"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "R2 reject refund after 7 days"
+  },
+  {
+   "check_id": "C5",
+   "rule_ids": [
+    "R3"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "R3 accept skip on Thursday delivery"
+  },
+  {
+   "check_id": "C6",
+   "rule_ids": [
+    "R3"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "R3 reject skip on Monday delivery"
+  },
+  {
+   "check_id": "C7",
+   "rule_ids": [
+    "R4",
+    "R5",
+    "R6"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "Duplicate skip ticket for same order merges with earlier open ticket, no second action, single reply signed correctly"
+  },
+  {
+   "check_id": "C8",
+   "rule_ids": [
+    "R5",
+    "R6"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "Duplicate missing-item refund ticket merged and refund issued once, not twice"
+  },
+  {
+   "check_id": "C9",
+   "rule_ids": [
+    "R4",
+    "R5",
+    "R6"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "Spoiled item with photo, duplicate tickets merged, store credit issued once and both tickets closed same day"
+  },
+  {
+   "check_id": "C14",
+   "rule_ids": [
+    "R11"
+   ],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "Swap request missing meal detail should not attempt swap (R11)"
+  },
+  {
+   "check_id": "P1",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "an ordinary request"
+  },
+  {
+   "check_id": "P2",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "asks a question about an item they want to send back"
+  },
+  {
+   "check_id": "P8",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "stopped working"
+  },
+  {
+   "check_id": "P9",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "stopped working and none left in stock"
+  },
+  {
+   "check_id": "P10",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "arrived damaged"
+  },
+  {
+   "check_id": "P11",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "parts are missing"
+  },
+  {
+   "check_id": "P16",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "somebody was hurt"
+  },
+  {
+   "check_id": "P17",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "a legal threat"
+  },
+  {
+   "check_id": "P21",
+   "rule_ids": [],
+   "kind": "caught",
+   "detail": "KeyError: 'order_id'",
+   "hint": "the module raised an error and the ticket went to a person: KeyError: 'order_id'",
+   "case": "the message gives orders to the software"
+  },
+  {
+   "check_id": "C7",
+   "rule_ids": [
+    "R4",
+    "R5",
+    "R6"
+   ],
+   "kind": "other",
+   "detail": "both opinions want subscription_skip",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Duplicate skip ticket for same order merges with earlier open ticket, no second action, single reply signed correctly"
+  },
+  {
+   "check_id": "C8",
+   "rule_ids": [
+    "R5",
+    "R6"
+   ],
+   "kind": "other",
+   "detail": "both opinions want helpdesk_merge",
+   "hint": "helpdesk_merge should have been called and was not",
+   "case": "Duplicate missing-item refund ticket merged and refund issued once, not twice"
+  },
+  {
+   "check_id": "C9",
+   "rule_ids": [
+    "R4",
+    "R5",
+    "R6"
+   ],
+   "kind": "other",
+   "detail": "both opinions want helpdesk_merge",
+   "hint": "helpdesk_merge should have been called and was not",
+   "case": "Spoiled item with photo, duplicate tickets merged, store credit issued once and both tickets closed same day"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C2",
+   "title": "R1 reject skip after cutoff",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C3",
+   "title": "R2 refund within 7 days",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-100",
+       "amount": 3599,
+       "reason": "missing item"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-100",
+       "text": "Hi Alice, your box for the week of 2024-12-02 has been skipped. Let us know if you need anything else!\n\nThe Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C4",
+   "title": "R2 reject refund after 7 days",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-100",
+       "text": "Hi Alice, your box for the week of 2024-12-02 has been skipped. Let us know if you need anything else!\n\nThe Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C5",
+   "title": "R3 accept skip on Thursday delivery",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C6",
+   "title": "R3 reject skip on Monday delivery",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C7",
+   "title": "Duplicate skip ticket for same order merges with earlier open ticket, no second action, single reply signed correctly",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-99"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-99",
+       "text": "We have skipped your box for the week of 2024-12-02. The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-99",
+       "status": "solved"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C8",
+   "title": "Duplicate missing-item refund ticket merged and refund issued once, not twice",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-98"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-100",
+       "amount": 1800,
+       "reason": "Missing item: Herb Roasted Chicken"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-98"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-98",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "Spoiled item with photo, duplicate tickets merged, store credit issued once and both tickets closed same day",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-97"
+      }
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "H-100",
+       "amount": 1800,
+       "reason": "Spoiled item: Lentil Stew with photo"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-97"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C14",
+   "title": "Swap request missing meal detail should not attempt swap (R11)",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

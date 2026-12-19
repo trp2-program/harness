@@ -1,0 +1,332 @@
+{
+ "passed": false,
+ "checks": 19,
+ "failures": [
+  {
+   "check_id": "C8",
+   "rule_ids": [
+    "R5",
+    "R6"
+   ],
+   "kind": "caught",
+   "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
+   "hint": "the module raised an error and the ticket went to a person: AttributeError: 'NoneType' object has no attribute 'get'",
+   "case": "Duplicate missing-item refund ticket merged and refund issued once, not twice"
+  },
+  {
+   "check_id": "C8",
+   "rule_ids": [
+    "R5",
+    "R6"
+   ],
+   "kind": "other",
+   "detail": "both opinions want helpdesk_merge",
+   "hint": "helpdesk_merge should have been called and was not",
+   "case": "Duplicate missing-item refund ticket merged and refund issued once, not twice"
+  },
+  {
+   "check_id": "C9",
+   "rule_ids": [
+    "R4",
+    "R5",
+    "R6"
+   ],
+   "kind": "other",
+   "detail": "both opinions want helpdesk_merge",
+   "hint": "helpdesk_merge should have been called and was not",
+   "case": "Spoiled item with photo, duplicate tickets merged, store credit issued once and both tickets closed same day"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C2",
+   "title": "R1 reject skip after cutoff",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C3",
+   "title": "R2 refund within 7 days",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-100",
+       "amount": 3599,
+       "reason": "missing item"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-100",
+       "text": "Hi Alice, your box for the week of 2024-12-02 has been skipped. Let us know if you need anything else!\n\nThe Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C4",
+   "title": "R2 reject refund after 7 days",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-100",
+       "text": "Hi Alice, your box for the week of 2024-12-02 has been skipped. Let us know if you need anything else!\n\nThe Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C6",
+   "title": "R3 reject skip on Monday delivery",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C7",
+   "title": "Duplicate skip ticket for same order merges with earlier open ticket, no second action, single reply signed correctly",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-99"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-99",
+       "text": "We have skipped your box for the week of 2024-12-02. The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-99",
+       "status": "solved"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-100",
+       "week": "2024-12-02"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C8",
+   "title": "Duplicate missing-item refund ticket merged and refund issued once, not twice",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-98"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-100",
+       "amount": 1800,
+       "reason": "Missing item: Herb Roasted Chicken"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-98"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-98",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "Spoiled item with photo, duplicate tickets merged, store credit issued once and both tickets closed same day",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-97"
+      }
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "H-100",
+       "amount": 1800,
+       "reason": "Spoiled item: Lentil Stew with photo"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-100",
+       "into_ticket_id": "T-97"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-100",
+       "status": "closed"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

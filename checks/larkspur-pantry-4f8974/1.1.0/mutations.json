@@ -1,0 +1,87 @@
+{
+ "planted": 10,
+ "caught": 0,
+ "released_fails": [],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 21,
+   "what": "MISSING_APPROVAL_ABOVE = 2000 -> MISSING_APPROVAL_ABOVE = 2100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "limit",
+   "line": 22,
+   "what": "LARGE_APPROVAL_AT = 30000 -> LARGE_APPROVAL_AT = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "limit",
+   "line": 23,
+   "what": "WINDOW_DAYS = 7 -> WINDOW_DAYS = 8",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 228,
+   "what": "created >= cutoff -> created > cutoff",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 429,
+   "what": "base <= 0 -> base < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 432,
+   "what": "remaining <= 0 -> remaining < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 476,
+   "what": "remaining <= 0 -> remaining < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 518,
+   "what": "amount > MISSING_APPROVAL_ABOVE -> amount >= MISSING_APPROVAL_ABOVE",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 423,
+   "what": "days_between(delivered, ticket.get('created_at') or delivered[:10]) <= WINDOW_DAYS -> days_between(delivered, ticket.get('created_at') or delivered[:10]) < WINDOW_DAYS",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 439,
+   "what": "amount > MISSING_APPROVAL_ABOVE -> amount >= MISSING_APPROVAL_ABOVE",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

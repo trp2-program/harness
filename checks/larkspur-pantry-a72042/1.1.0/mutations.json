@@ -1,0 +1,87 @@
+{
+ "planted": 10,
+ "caught": 0,
+ "released_fails": [],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 21,
+   "what": "MISSING_APPROVAL_ABOVE = 2000 -> MISSING_APPROVAL_ABOVE = 2100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "limit",
+   "line": 22,
+   "what": "HIGH_APPROVAL = 30000 -> HIGH_APPROVAL = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "limit",
+   "line": 23,
+   "what": "MISSING_PARTS_PCT = 10 -> MISSING_PARTS_PCT = 11",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 262,
+   "what": "upcoming <= submitted -> upcoming < submitted",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 288,
+   "what": "submitted > last_cutoff -> submitted >= last_cutoff",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 414,
+   "what": "refund >= HIGH_APPROVAL -> refund > HIGH_APPROVAL",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 436,
+   "what": "refund <= 0 -> refund < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 472,
+   "what": "credit <= 0 -> credit < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 489,
+   "what": "credit > MISSING_APPROVAL_ABOVE -> credit >= MISSING_APPROVAL_ABOVE",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 266,
+   "what": "guard < 60 -> guard <= 60",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

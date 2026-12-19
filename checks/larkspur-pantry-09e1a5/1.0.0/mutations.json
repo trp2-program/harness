@@ -1,0 +1,51 @@
+{
+ "planted": 4,
+ "caught": 0,
+ "released_fails": [
+  "C10",
+  "C13",
+  "C14",
+  "C16",
+  "C17",
+  "C2",
+  "C3",
+  "C5",
+  "C6",
+  "C8",
+  "C9"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 9,
+   "what": "APPROVAL_CENTS = 30000 -> APPROVAL_CENTS = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "boundary",
+   "line": 224,
+   "what": "now > cut -> now >= cut",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "boundary",
+   "line": 379,
+   "what": "refund_amount >= APPROVAL_CENTS -> refund_amount > APPROVAL_CENTS",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 358,
+   "what": "refund_amount > 0 -> refund_amount >= 0",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

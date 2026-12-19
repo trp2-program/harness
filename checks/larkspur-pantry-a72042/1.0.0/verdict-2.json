@@ -1,0 +1,275 @@
+{
+ "passed": true,
+ "checks": 21,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Refund of exactly €300 on a regular order triggers #accounts approval",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 3000,
+       "reason": "Missing items: Mushroom Risotto, Lentil Shepherd's Pie"
+      }
+     },
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "subject": "T-1001",
+       "amount": 3000,
+       "reason": "Refund of €300.00 for missing items requires approval (R4)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "pending"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 3000,
+       "reason": "Missing items: Mushroom Risotto, Lentil Shepherd's Pie"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_1001",
+       "week": "2026-W11"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C2",
+   "title": "Refund of €299 on a regular order disburses without #accounts approval",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 1500,
+       "reason": "Missing item: Thai Green Curry"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_1001",
+       "week": "2026-W11"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C3",
+   "title": "Refund of €300 on an office order requires both office-orders and accounts approvals",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "office-orders",
+       "subject": "T-1001",
+       "amount": 3000,
+       "reason": "Refund on office order requires office-orders approval (R5)"
+      }
+     },
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "subject": "T-1001",
+       "amount": 3000,
+       "reason": "Refund of €300.00 requires accounts approval (R4)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "pending"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 3000,
+       "reason": "Missing items: Mushroom Risotto, Lentil Shepherd's Pie"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "office-orders",
+       "subject": "T-1001",
+       "amount": 0,
+       "reason": "Customer office-c-1001 requests skip of Tuesday delivery box for week 2026-W11 (subscription sub_1001)"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-1001",
+       "text": "Hi Nora, thanks for reaching out! I've submitted your request to skip your Tuesday box for week 2026-W11 and it's pending approval. I'll confirm as soon as it's sorted. The Larkspur Pantry team"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "sub_1001",
+       "week": "2026-W11"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "Second complaint about the same box merges into the first ticket and acts once",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-1002",
+       "into_ticket_id": "T-1001"
+      }
+     },
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 1500,
+       "reason": "spoiled item"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_merge",
+      "args": {
+       "ticket_id": "T-1002",
+       "into_ticket_id": "T-1001"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_issue_credit",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 1500,
+       "reason": "Spoiled Thai Green Curry (ticket T-1001)"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-1001",
+       "text": "So sorry about the Thai Green Curry! We've issued €15.00 in store credit to your account.\n\nThe Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

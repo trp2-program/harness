@@ -1,0 +1,92 @@
+{
+ "planted": 10,
+ "caught": 0,
+ "released_fails": [
+  "C1",
+  "C2",
+  "C3",
+  "C9"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 21,
+   "what": "APPROVAL_LIMIT = 30000 -> APPROVAL_LIMIT = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "limit",
+   "line": 22,
+   "what": "MISSING_PARTS_PCT = 10 -> MISSING_PARTS_PCT = 11",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "boundary",
+   "line": 261,
+   "what": "upcoming <= submitted -> upcoming < submitted",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 269,
+   "what": "anchor <= submitted -> anchor < submitted",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 287,
+   "what": "submitted > last_cutoff -> submitted >= last_cutoff",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 397,
+   "what": "refund >= APPROVAL_LIMIT -> refund > APPROVAL_LIMIT",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 416,
+   "what": "credit <= 0 -> credit < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 433,
+   "what": "credit >= APPROVAL_LIMIT -> credit > APPROVAL_LIMIT",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 265,
+   "what": "guard < 60 -> guard <= 60",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 271,
+   "what": "nxt > submitted -> nxt >= submitted",
+   "caught": false,
+   "by": []
+  }
+ ]
+}
