@@ -98,7 +98,7 @@ async def write_checks(
     # a model that made facts up is told which exist; the last try goes to the paid model
     for retry_role in (role, "examine_last"):
         missed = [r for r in wanted if not any(r in c.rule_ids for c in checks.checks)]
-        if not missed or (retry_role == "examine_last" and checks.checks):
+        if not missed or (retry_role == "examine_last" and 2 * len(missed) <= len(wanted)):
             break
         raw = await _ask_for(models, mold, checks, missed, retry_role, sleep, problems)
         problems = _add(mold, checks, missed, raw)

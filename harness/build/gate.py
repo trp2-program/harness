@@ -67,6 +67,22 @@ def _structural(failures: list[dict]) -> bool:
     return any(f["kind"] == "unread" for f in failures)
 
 
+def _pays(ran: dict, kinds: dict[str, str]) -> bool:
+    return any(
+        kinds.get(c["tool"]) == "money" for did in ran["did"].values() for c in did["first"] + did["after"]
+    )
+
+
+UNPAID = {
+    "check_id": "-",
+    "rule_ids": [],
+    "kind": "unpaid",
+    "detail": "no case led to a payment, though other builds paid in the same cases",
+    "hint": "not one case led to any payment, refund or credit: a reported problem is a claim in reading.claims, "
+    "such as missing_parts or defective, and reading.intent never names it",
+}
+
+
 def _sound_answers(ran: dict) -> dict:
     """What a build did in the cases it did not stumble over."""
     stumbled = {
@@ -140,15 +156,23 @@ class Gate:
         self.opinions: dict[str, object] = {}
         self.agreed: set[str] = set()
         self.hung: set[str] = set()
+        self.someone_pays = False
         self.round = 0
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
+
+    def _paying(self, ran: dict) -> dict:
+        """Where one blind build pays, a build that never pays is missing the money rules, not being careful."""
+        kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        if self.someone_pays and not ran["broken"] and not _pays(ran, kinds):
+            ran["failures"].append(UNPAID)
+        return ran
 
     async def rank(self, module: Path) -> int:
         """Lower is better: blocking failures first, then settled checks failed; a broken module ranks last."""
         if module.read_text(encoding="utf-8") in self.hung:
             return 10**7
-        ran = await run_apart(module, self.folder / "checks.json")
+        ran = self._paying(await run_apart(module, self.folder / "checks.json"))
         settled = self.agreed or {c.id for c in self.checks.checks}
         failed = {
             f["check_id"] for f in ran["failures"] if f["check_id"] in settled or f["kind"] not in ARGUABLE
@@ -156,7 +180,9 @@ class Gate:
         unsafe = {f["check_id"] for f in ran["failures"] if blocks(f["kind"], f["check_id"])}
         # what the builds did not agree on only breaks ties
         others = len({f["check_id"] for f in ran["failures"]} - failed - unsafe)
-        return 10**7 if ran["broken"] else 10**5 * len(unsafe) + 1000 * len(failed - unsafe) + others
+        unpaid = any(f["kind"] == "unpaid" for f in ran["failures"])
+        worst = 10**7 if ran["broken"] else 10**6 * unpaid
+        return worst or 10**5 * len(unsafe) + 1000 * len(failed - unsafe) + others
 
     async def convene(self, modules: list[Path], models: list[str] | None = None) -> None:
         """Blind builds vote on every case: what most of them do becomes what the case requires (D54).
@@ -183,8 +209,10 @@ class Gate:
             if r["broken"] == HUNG
         }
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        self.someone_pays = any(_pays(r, kinds) for r in ran if not r["broken"])
+        ran = [self._paying(r) for r in ran]
         working = [
-            (_sound_answers(r), name)
+            (_sound_answers(r) if UNPAID not in r["failures"] else {}, name)
             for r, (_, name) in zip(ran, distinct, strict=True)
             if not r["broken"] and not _structural(r["failures"])
         ]
@@ -232,7 +260,7 @@ class Gate:
 
     async def judge(self, module: Path) -> Verdict:
         self.round += 1
-        ran = await run_apart(module, self.folder / "checks.json")
+        ran = self._paying(await run_apart(module, self.folder / "checks.json"))
         if ran["broken"]:
             broken = Failure(
                 check_id="-", rule_ids=[], kind="crash", detail=ran["broken"], hint=ran["broken"]

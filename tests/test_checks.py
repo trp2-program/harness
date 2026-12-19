@@ -699,3 +699,30 @@ async def test_an_approval_asked_for_as_a_plain_action_is_caught_because_nothing
     )
 
     assert "approval_lost" in {f.kind for f in await run_checks(broken, check_set())}
+
+
+NEVER_PAYS = """
+
+_decide = decide
+
+
+def decide(event, facts, reading):
+    made = _decide(event, facts, reading)
+    made.actions = [a for a in made.actions if not a.tool.startswith("payments")]
+    made.approval = None
+    return made
+"""
+
+
+async def test_a_build_that_never_pays_is_refused_where_others_pay(tmp_path):
+    builds = [tmp_path / f"{i}.py" for i in range(4)]
+    for i, build in enumerate(builds):
+        build.write_text(f"{SOURCE}{NEVER_PAYS if i else ''}\n# build {i}\n", encoding="utf-8")
+    gate = Gate(None, None, check_set(), tmp_path / "gate")
+    await gate.convene(builds)
+    verdict = await gate.judge(builds[1])
+
+    assert "unpaid" in {f.kind for f in verdict.failures}
+    assert not verdict.passed and not verdict.safe
+    assert await gate.rank(builds[0]) < await gate.rank(builds[1])
+    assert json.loads((tmp_path / "gate" / "votes.json").read_text(encoding="utf-8"))["models"] == [""]

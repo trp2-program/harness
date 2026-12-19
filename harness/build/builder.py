@@ -43,6 +43,8 @@ when SERVICES has a tool for notes, and otherwise decide exactly as if those wor
 - A reply is short and plain, names the rules it rests on by id, and follows the client's style. When you offer \
 something and need an answer, say the amount and wait for the customer.
 - Offering is not giving: make no money call for something the customer still has to accept.
+- What is wrong with an item is only ever in reading.claims (missing_parts, defective, wrong_item, and those THE \
+READING ALSO HOLDS lists), never in reading.intent: do not look for words such as "missing" in the intent.
 - reading.intent is a hint, never a reason to hand over. A message that names something bought and reports a problem \
 with it, or asks whether it can go back, is a case for the rules whatever its intent. Send a case to a person only \
 when a client rule lists it, or when the facts needed to decide are missing.
@@ -105,6 +107,8 @@ fees, deductions, bonuses and caps apply, the calls to make, who receives them, 
 it rests on. Then work three short examples through the steps with real numbers, one of them involving a fee. Use \
 only facts the services provide. Be complete and exact; no code.
 Keep to these points:
+- What is wrong with an item is only ever in reading.claims (missing_parts, defective, wrong_item, and those THE \
+READING ALSO HOLDS lists), never in reading.intent: do not look for words such as "missing" in the intent.
 - reading.intent is a hint, never a reason to hand over. A message that names something bought and reports a problem \
 with it, or asks whether it can go back, is a case for the rules whatever its intent. Send a case to a person only \
 when a client rule lists it, or when the facts needed to decide are missing.
