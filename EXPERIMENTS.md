@@ -176,3 +176,15 @@ Both on the stand-ins, through the real harness and models, after d7e05c0 (D19 c
 
 Earlier best: Halden 10/11 and 3/3 (Friday setup), Corvo 8/9 and 2/2 (rehearsal 3). Halden's misses are three replies without a rule id and T-7, a gift recipient's credit left waiting on the customer. Corvo 7 is the first run to get every case right on both policies, renewals included.
 
+## E10: Halden Trail on Sim Hours with the generalised harness (19 Dec 2026)
+
+Run `01a28ef4-d21a-75ef-bda1-9336a489c548`, on commit 0889ab5. Not submitted: the interim's run 3 (91) stays the marked one.
+
+| Run | Score | Build live | Change live after its order | Cost |
+|---|---|---|---|---|
+| 1, 2, 3 (16 Dec) | 78, 62, 91 | | | |
+| 4 (19 Dec) | 98 | 15 min (9 of them discovery on slow free models) | about 4 min | $0.06 |
+
+- Reading adds for this client: claims `open_payment_dispute` and `returns_over_limit`.
+- 1.0.0 went live with five failed checks, all disputed; one hid a real bug (F-GATE3, D61). 1.1.0 passed all 50 of its checks.
+- No world call needed a retry. One approval webhook took 10.2 s, so its first reply expired; the re-sent one was accepted and the refund was paid once.
