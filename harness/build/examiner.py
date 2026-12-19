@@ -13,6 +13,7 @@ from harness.build.services import as_text, starting_situation
 from harness.discovery.mold import Mold, from_json
 from harness.models import patient
 from harness.verify.checks import Call, Change, Check, CheckSet, kind_of, situation_for
+from runtime.helpers import find
 from runtime.reader import INTENTS
 
 log = logging.getLogger("harness.examiner")
@@ -63,7 +64,9 @@ speaks of that differs from the starting situation. Each change is a path into t
 reads.payments_get_order.order.delivered_on or reading.claims.defective, and the new value as JSON. To make a service \
 refuse, use the path refuse.<tool> with a code such as "out_of_stock". The software sees the customer's words only \
 through the reading, so a case about what the customer says sets reading.claims or reading.intent too, or \
-reading.details when THE READING ALSO HOLDS lists them. \
+reading.details when THE READING ALSO HOLDS lists them. A case about something the customer bought names it in \
+reading.items, as an order line calls it. The software knows only what the reading and the services' answers hold: a \
+case that turns on a fact, such as what an item contains, puts that fact in an answer that has a place for it. \
 A case about scheduled work (an EVENT that is not a customer message) changes event to \
 {{"kind": "<that kind>", "payload": {{}}}} and reading to null. All the rules apply to every case, not only \
 the rule you are testing, so work out each case against the full list.
@@ -166,12 +169,15 @@ def _value(text):
         return json.loads(text)
     except ValueError:
         pass
-    if text[:1] in ("{", "[", '"'):
-        # only these can have trailing words; a bare 2026-03-10T18:00 would be cut to 2026
-        try:
-            return json.JSONDecoder().raw_decode(text)[0]
-        except ValueError:
-            pass
+    try:
+        value, end = json.JSONDecoder().raw_decode(text)
+        # a bare 2026-03-10T18:00 would be cut to 2026, so only brackets may follow a plain value
+        if text[0] in '{["' or not text[end:].strip(" \n}],"):
+            return value
+    except ValueError:
+        pass
+    if text[:1] in ("}", "]", ","):
+        raise ValueError(f"not a value: {text[:40]}")
     words = {"None": None, "True": True, "False": False, "": None}
     return words.get(text, text.strip("'\""))
 
@@ -203,6 +209,7 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
                 after_approval=_calls(raw["after_approval"]),
                 never=raw["never"],
             )
+            check.changes += _item_named(check, checks.situation)
             problem = wrong_with(check, checks)
         except (ValueError, KeyError, TypeError, IndexError, ValidationError) as e:
             problem = f"{type(e).__name__}: {e}"
@@ -212,6 +219,26 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
             continue
         checks.checks.append(check)
     return problems
+
+
+def _item_named(check: Check, base: dict) -> list[Change]:
+    """The item of a reported problem, when the case leaves it out: asking which one would be the right answer."""
+    if any(c.path.startswith("reading.items") for c in check.changes):
+        return []
+    try:
+        case = situation_for(base, check.changes)
+    except (KeyError, TypeError, IndexError, ValueError):
+        return []
+    reading = case.get("reading")
+    if not isinstance(reading, dict) or reading.get("items") or "items" not in reading:
+        return []
+    if not any(c.path.startswith("reading.claims.") and c.value is True for c in check.changes):
+        return []
+    lines = [line for line in find("lines", *case.get("reads", {}).values()) or [] if isinstance(line, dict)]
+    names = [n for line in lines if (n := line.get("item") or line.get("title") or line.get("name"))]
+    told = json.dumps([c.value for c in check.changes if c.path.endswith("text")]).lower()
+    said = [n for n in names if str(n).lower() in told] or names
+    return [Change(path="reading.items", value=said[:1])] if said else []
 
 
 def wrong_with(check: Check, checks: CheckSet) -> str | None:

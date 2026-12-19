@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from harness.build.guard import problems_in
+from harness.build.guard import problems_in, unknown_tools
 from harness.build.samples import schedule_kinds
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
@@ -202,7 +202,7 @@ async def write_module(
     for _ in range(3):
         out = await patient.complete(models, role, messages, max_tokens=32000)
         source = _code_in(out.text)
-        problems = problems_in(source)
+        problems = problems_in(source) or unknown_tools(source, tools)
         if not problems:
             return Written(source, out.model)
         messages = [

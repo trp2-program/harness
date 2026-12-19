@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from harness.build.examiner import _path, _value
+from harness.build.examiner import _item_named, _path, _value
+from harness.build.guard import unknown_tools
 from harness.build.samples import (
     guessed,
     known_answers,
@@ -17,7 +18,7 @@ from harness.build.samples import (
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
 from harness.models.pool import Completion
-from harness.verify.checks import FakeWorld
+from harness.verify.checks import Check, FakeWorld
 from runtime.contract import Reading
 from runtime.executor import Services, shape
 from runtime.helpers import cents, count_said, find, first_found, flat, line_of, moment, next_weekly, week_of
@@ -254,3 +255,35 @@ def test_a_read_whose_id_nothing_gives_is_shown_with_its_exact_call():
     assert 'first_found(read, "get_plan", "plan_id", find("plan_id", ticket, order)' in as_text([plan, order])
     order["example"]["order"]["plan_id"] = "p-1"
     assert "first_found(" not in as_text([plan, order])
+
+
+def test_a_reported_problem_names_its_item_so_the_case_can_be_decided():
+    lines = [{"item": "Curry"}, {"item": "Roast Chicken"}]
+    base = {"reading": {"items": [], "claims": {}}, "reads": {"orders_get": {"order": {"lines": lines}}}}
+    missing = {"path": "reading.claims.missing_parts", "value": True}
+    words = {"path": "reads.helpdesk_get_ticket.text", "value": "My roast chicken was missing"}
+
+    def named(*changes):
+        case = Check(id="C1", rule_ids=[], title="", changes=list(changes), first=[], after_approval=[])
+        return [c.value for c in _item_named(case, base)]
+
+    assert named(missing, words) == [["Roast Chicken"]]
+    assert named(missing) == [["Curry"]]
+    assert named(missing, {"path": "reading.items", "value": ["pie"]}) == []
+    assert named({"path": "reading.intent", "value": "skip"}) == []
+
+
+def test_a_scrap_of_json_is_no_value():
+    with pytest.raises(ValueError, match="not a value"):
+        _value("},  2250")
+
+
+def test_a_module_that_names_a_tool_this_client_lacks_is_sent_back():
+    tools = [{"name": "reply"}, {"name": "get_plan"}]
+    source = """def f(read):
+    read("get_plan", plan_id="1")
+    first_found(read, "get_box", "box_id", "1")
+    return [Action(tool="reply", args={}, key=[]), Action(tool="note", args={}, key=[])]
+"""
+
+    assert [p.split("no tool ")[1].split(";")[0] for p in unknown_tools(source, tools)] == ["get_box", "note"]

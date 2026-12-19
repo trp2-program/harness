@@ -42,3 +42,23 @@ def problems_in(source: str) -> list[str]:
         if defined.get(name) != count:
             found.append(f"a plain function {name} with {count} arguments is required")
     return found
+
+
+def unknown_tools(source: str, tools: list[dict]) -> list[str]:
+    """Tools the file calls by name and this client does not have; the service would refuse each call."""
+    known, found = {t["name"] for t in tools}, {}
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        named = [k.value for k in node.keywords if k.arg == "tool"]
+        called = node.func.id if isinstance(node.func, ast.Name) else ""
+        if called == "read":
+            named += node.args[:1]
+        elif called == "first_found":
+            named += node.args[1:2]
+        for value in named:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value not in known:
+                found[value.value] = (
+                    f"line {node.lineno}: SERVICES has no tool {value.value}; leave that step out"
+                )
+    return list(found.values())
