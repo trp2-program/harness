@@ -109,7 +109,10 @@ def clean_env(**extra: str) -> dict[str, str]:
     return {k: os.environ[k] for k in PASSED_ON if k in os.environ} | {"PYTHONUTF8": "1"} | extra
 
 
-async def run_apart(module: Path, checks_file: Path, timeout_s: float = 180) -> dict:
+HUNG = "the module never finished a case"
+
+
+async def run_apart(module: Path, checks_file: Path, timeout_s: float = 120) -> dict:
     command = [sys.executable, "-m", "harness.verify", str(module.resolve()), str(checks_file.resolve())]
 
     def run():
@@ -121,7 +124,7 @@ async def run_apart(module: Path, checks_file: Path, timeout_s: float = 180) -> 
         done = await asyncio.to_thread(run)
         return json.loads(done.stdout.strip().splitlines()[-1])
     except subprocess.TimeoutExpired:
-        return {"broken": "the module never finished a case", "failures": [], "did": {}}
+        return {"broken": HUNG, "failures": [], "did": {}}
     except (IndexError, ValueError):
         return {"broken": f"the module could not be run: {done.stderr[-300:]}", "failures": [], "did": {}}
 
@@ -136,12 +139,15 @@ class Gate:
         self.checks = checks
         self.opinions: dict[str, object] = {}
         self.agreed: set[str] = set()
+        self.hung: set[str] = set()
         self.round = 0
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
 
     async def rank(self, module: Path) -> int:
         """Lower is better: blocking failures first, then settled checks failed; a broken module ranks last."""
+        if module.read_text(encoding="utf-8") in self.hung:
+            return 10**7
         ran = await run_apart(module, self.folder / "checks.json")
         settled = self.agreed or {c.id for c in self.checks.checks}
         failed = {
@@ -164,7 +170,12 @@ class Gate:
         distinct = list(
             {m.read_text(encoding="utf-8"): (m, n) for m, n in zip(modules, named, strict=True)}.values()
         )
-        ran = await asyncio.gather(*(run_apart(m, trial, 400) for m, _ in distinct))
+        ran = await asyncio.gather(*(run_apart(m, trial) for m, _ in distinct))
+        self.hung |= {
+            m.read_text(encoding="utf-8")
+            for r, (m, _) in zip(ran, distinct, strict=True)
+            if r["broken"] == HUNG
+        }
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
         working = [
             (_sound_answers(r), name)

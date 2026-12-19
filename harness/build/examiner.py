@@ -134,6 +134,11 @@ def _path(path: str, situation: dict) -> str:
     path = re.sub(r"\[(\d+)\]", r".\1", path.strip()).strip(".")
     if path == "event.virtual_now":
         return "virtual_now"
+    path = re.sub(r"""\.get\(["'](\w+)["']\)""", r".\1", path)
+    reading = situation.get("reading") or {}
+    inner = re.fullmatch(r"reading\.(?:details|claims)\.(\w+)(.*)", path)
+    if inner and inner[1] in reading:
+        path = f"reading.{inner[1]}{inner[2]}"
     reads = situation.get("reads", {})
     first, _, rest = path.partition(".")
     if first in ("read", "reading") and rest.split(".")[0] in reads:

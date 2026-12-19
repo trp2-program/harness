@@ -4,6 +4,8 @@ import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from runtime.world import WorldError
+
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -54,6 +56,35 @@ def find(name: str, *answers):
         if (found := find(name, *nested)) is not None:
             return found
     return None
+
+
+def first_found(read, tool: str, argument: str, *ids) -> dict | None:
+    """The first answer, flat, to reading tool with each id in turn; None when the service knows none."""
+    for one in dict.fromkeys(i for i in ids if i):
+        try:
+            return flat(read(tool, **{argument: one}))
+        except WorldError:
+            continue
+    return None
+
+
+def cents(price) -> int | None:
+    """A price in whole cents: 1250 stays, "12.50" and "€12.50" are 1250; None when unreadable."""
+    if isinstance(price, bool) or price is None:
+        return None
+    if isinstance(price, int):
+        return price
+    found = re.search(r"\d+(?:[.,]\d{1,2})?", str(price))
+    if not found:
+        return None
+    whole, _, part = found[0].replace(",", ".").partition(".")
+    return int(whole) * 100 + int(part.ljust(2, "0") or 0)
+
+
+def week_of(when: datetime, later: int = 0) -> str:
+    """The ISO week of a moment, such as 2026-W11, or of one some weeks later (negative for earlier)."""
+    year, week, _ = (when + timedelta(weeks=later)).isocalendar()
+    return f"{year}-W{week:02d}"
 
 
 def share(amount: int, part: int, total: int) -> int:

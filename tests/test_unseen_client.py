@@ -5,13 +5,14 @@ import json
 import pytest
 
 from harness.build.examiner import _path
-from harness.build.samples import guessed, learned, probe, within_reading, written_examples
+from harness.build.samples import guessed, learned, probe, said_in_full, within_reading, written_examples
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
 from harness.models.pool import Completion
 from runtime.contract import Reading
-from runtime.executor import Services
-from runtime.helpers import find, flat, moment, next_weekly
+from runtime.executor import Services, shape
+from runtime.helpers import cents, find, first_found, flat, moment, next_weekly, week_of
+from runtime.world import WorldError
 
 
 def test_a_weekly_cutoff_is_found_in_the_shops_own_time():
@@ -97,7 +98,7 @@ async def test_the_next_build_knows_what_a_running_product_was_answered(tmp_path
 
     known = learned(tmp_path, await Live().list_tools())
 
-    order = {"customer": "text", "total": 1, "delivered_at": "2026-03-07T10:00:00"}
+    order = {"customer": "Aaa", "total": 1, "delivered_at": "2026-03-07T10:00:00"}
     assert known == {"orders_get": {"order": order}}
     assert "Ann" not in said and "4599" not in said
     assert learned(tmp_path, [{**_read("orders_get", "order_id"), "description": "Another order."}]) == {}
@@ -136,3 +137,62 @@ async def test_a_forgotten_example_is_asked_for_again_and_never_left_empty():
 
 def test_a_case_may_set_the_time_as_the_modules_see_it():
     assert _path("event.virtual_now", {"reads": {}}) == "virtual_now"
+
+
+def test_a_logged_shape_shows_the_form_of_an_id_and_no_name():
+    answer = {
+        "id": "LKO-12",
+        "customer": "office-hart",
+        "kind": "meal",
+        "price": "12.50",
+        "address": "4 Quay Road",
+    }
+
+    assert shape(answer) == {
+        "id": "AAA-99",
+        "customer": "aaaaaa-aaaa",
+        "kind": "meal",
+        "price": "99.99",
+        "address": "text",
+    }
+
+
+def test_each_possible_id_is_tried_until_the_service_knows_one():
+    def read(tool, subscription_id):
+        if subscription_id != "c-1":
+            raise WorldError("subscription_unknown")
+        return {"subscription": {"id": "s-1", "customer": subscription_id}}
+
+    assert first_found(read, "get", "subscription_id", None, "o-1", "c-1")["id"] == "s-1"
+    assert first_found(read, "get", "subscription_id", "o-1") is None
+
+
+def test_prices_written_as_text_become_cents():
+    assert [cents(p) for p in (1250, "12.50", "€12.5", "12", "free", None)] == [
+        1250,
+        1250,
+        1250,
+        1200,
+        None,
+        None,
+    ]
+
+
+def test_weeks_are_counted_from_the_moment_of_the_event():
+    sunday = moment("2026-03-08T18:00:00Z")
+
+    assert week_of(sunday) == "2026-W10"
+    assert week_of(sunday, 1) == "2026-W11"
+    assert week_of(moment("2026-12-31T10:00:00Z"), 1) == "2027-W01"
+
+
+def test_the_starting_case_is_told_its_weekday_and_week():
+    assert said_in_full("2026-03-08T18:00:00Z") == "Sunday 2026-03-08 18:00 UTC, in week 2026-W10"
+
+
+def test_a_field_of_the_reading_is_found_where_the_examiner_misplaces_it():
+    case = {"reads": {}, "reading": {"items": [], "details": {"week": None}, "claims": {}}}
+
+    assert _path('reading.details.get("items")', case) == "reading.items"
+    assert _path("reading.details.items[0]", case) == "reading.items.0"
+    assert _path("reading.details.week", case) == "reading.details.week"

@@ -14,6 +14,7 @@ from harness.build.services import NOTES, read_example, starting_situation
 from harness.discovery.mold import STR, Mold, _ask, _list, _obj, from_json, scheduled_in
 from harness.verify.checks import kind_of
 from runtime.contract import Reading
+from runtime.helpers import moment, week_of
 
 log = logging.getLogger("harness.samples")
 QUERY_ARGS = ("query", "q", "search")
@@ -202,9 +203,29 @@ SITUATION_PROMPT = (
     "the delivery that starts it, the reading of the customer's words, and what each read tool answers in this case. "
     "Keep every answer exactly in the shape of that tool's example: the same keys and nesting, only the values "
     "changed, so that every answer describes the same customer, account, order and dates. The customer's own words "
-    "go where the example keeps them. Dates are before {today}. Amounts are whole cents. Give each piece as a JSON "
-    "string."
+    "go where the example keeps them. It is now {today}: what already happened, such as a delivery, is dated in the days just "
+    "before, and what the customer asks for is still to come and in time for every rule and cutoff, so that the "
+    "request can be carried out at once. Give every detail the request needs. Amounts are whole cents. Give each "
+    "piece as a JSON string."
 )
+
+
+def _take(base: dict, reads: dict, written: dict) -> list[str]:
+    """Puts each written answer with the example's keys in the case; returns the tools still without one."""
+    left = []
+    for name, example in reads.items():
+        answer = written.get(name)
+        if isinstance(answer, dict) and isinstance(example, dict) and set(example) <= set(answer):
+            base["reads"][name] = {k: answer[k] for k in example}
+        else:
+            left.append(name)
+    return left
+
+
+def said_in_full(today: str) -> str:
+    """A moment with its weekday and ISO week, which a model gets wrong when it works them out."""
+    when = moment(today)
+    return f"{when:%A %Y-%m-%d %H:%M} UTC, in week {week_of(when)}"
 
 
 async def client_situation(
@@ -223,7 +244,7 @@ async def client_situation(
         f"\n\nREADING fields: {json.dumps(blank_reading(mold))}\n\nREAD TOOLS AND THEIR EXAMPLES:\n{shown}"
     )
     messages = [
-        {"role": "system", "content": SITUATION_PROMPT.format(today=today[:10])},
+        {"role": "system", "content": SITUATION_PROMPT.format(today=said_in_full(today))},
         {"role": "user", "content": ask},
     ]
     try:
@@ -234,12 +255,28 @@ async def client_situation(
     except Exception as e:  # noqa: BLE001 - the notes' situation is still a usable start
         log.warning("no starting situation for this client: %s", e)
         return None
-    for name, example in reads.items():
-        answer = written.get(name)
-        if isinstance(answer, dict) and isinstance(example, dict) and set(answer) == set(example):
-            base["reads"][name] = answer
-        else:
-            log.info("starting situation keeps the example for %s", name)
+    left = _take(base, reads, written)
+    if left:
+        # a left-out answer keeps placeholders, such as a payment of 1 cent, that no case can be judged on
+        told = {"reading": reading, "answers": {n: base["reads"][n] for n in reads if n not in left}}
+        wanted = "\n".join(f"{n} -> {json.dumps(reads[n])}" for n in left)
+        more = [
+            *messages,
+            {
+                "role": "user",
+                "content": f"The case so far:\n{json.dumps(told)}\n\nOnly these answers are still "
+                f"missing. Write reads for them, each with exactly these keys, in the same case:\n{wanted}",
+            },
+        ]
+        try:
+            raw = await _ask(models, more, SITUATION_SCHEMA, 3000, sleep)
+            written = {e["tool"]: from_json(e["answer_json"]) for e in raw["reads"]}
+        except Exception as e:  # noqa: BLE001 - the examples still stand
+            log.warning("the starting situation stays incomplete: %s", e)
+            written = {}
+        left = _take(base, {n: reads[n] for n in left}, written)
+    for name in left:
+        log.info("starting situation keeps the example for %s", name)
     if isinstance(payload, dict) and payload:
         base["event"]["payload"] = payload
     base["reading"] = reading

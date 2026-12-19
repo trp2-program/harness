@@ -74,8 +74,13 @@ statuses belong to another client.
 a service gives its own cutoffs or limits, they decide, not a rounder number in a public page.
 - An answer marked GUESSED is read as flat(read(...)), and its fields with .get.
 - An id a tool needs and the event does not give, such as a subscription's, is find("subscription_id", ...) over every \
-answer read so far. When that finds nothing, try the ticket's customer and then its order id, going on after a \
-WorldError. Never ask the customer for an id or a fact a service can give.
+answer read so far. Read with it through first_found(read, tool, argument, that id, the customer's id, the order id), \
+which tries each in turn. Keep the id that answered for the later call. Never ask the customer for an id or a fact a \
+service can give.
+- A price may be text: turn it into cents with the helper cents. The price of one item is on the order's lines when \
+the order has lines. Never make a call with an empty id or an amount of 0: hand the case to a person instead.
+- A week a service needs is written as week_of gives it, unless its description shows another form; work "next week" \
+or "for three weeks" out from event["virtual_now"], and never pass the customer's words as a week.
 - Allowed imports: datetime, math, re, decimal, runtime.contract, runtime.helpers, WorldError.
 
 A complete example for a different client, a library, to show the form only:

@@ -114,6 +114,24 @@ async def test_the_starting_case_is_this_clients_own_and_keeps_every_example_sha
     assert situation["virtual_now"] == TODAY
 
 
+async def test_an_answer_left_out_of_the_starting_case_is_asked_for_again():
+    class Forgets(Writes):
+        async def complete(self, role, messages, schema, max_tokens=0):
+            missed = "still missing" in messages[-1]["content"]
+            reads = [{"tool": "billing_get_account", "answer_json": json.dumps(mine)}] if missed else []
+            text = json.dumps({**self.answer, "reads": reads})
+            return Completion(text=text, model="m", input_tokens=1, output_tokens=1)
+
+    tools = with_examples(corvo_tools(), await probe(PracticeCopy(), corvo_tools(), TODAY))
+    account = read_example(next(t for t in tools if t["name"] == "billing_get_account"))
+    mine = {**account, "account": {**account["account"], "account_id": "CN-8"}}
+    answer = {"event_payload_json": "{}", "reading_json": json.dumps({"intent": "refund"})}
+
+    situation = await client_situation(Forgets(answer), corvo_mold(), tools, TODAY)
+
+    assert situation["reads"]["billing_get_account"]["account"]["account_id"] == "CN-8"
+
+
 def test_a_scheduled_delivery_heard_in_the_interview_is_kept_when_the_spec_paraphrases_it():
     """The spec writer turned "arrives as schedule.renewals each morning" into "each morning charge" (E7)."""
     from harness.discovery.mold import scheduled_in

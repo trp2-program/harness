@@ -17,14 +17,22 @@ def idempotency_key(product_id: str, tool: str, parts: list[str]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:40]
 
 
-def shape(value):
-    """The names and nesting of an answer, without its values; only dates stay, for their format."""
+# fields that hold one of a few codes, never anything about a person
+CODES = {"kind", "status", "channel", "type", "tz", "currency"}
+
+
+def shape(value, name: str = ""):
+    """The names, nesting and formats of an answer, without its values: LKO-12 becomes AAA-99."""
     if isinstance(value, dict):
-        return {k: shape(v) for k, v in value.items()}
+        return {k: shape(v, k) for k, v in value.items()}
     if isinstance(value, list):
-        return [shape(v) for v in value[:1]]
+        return [shape(v, name) for v in value[:1]]
     if isinstance(value, str):
-        return value if re.match(r"\d{4}-\d\d-\d\d", value) else "text"
+        if name in CODES or re.match(r"\d{4}-\d\d-\d\d", value):
+            return value
+        if not value or len(value) > 30 or re.search(r"\s", value):
+            return "text" if value else ""
+        return re.sub(r"\d", "9", re.sub(r"[^\W\d_]", lambda m: "A" if m[0].isupper() else "a", value))
     return value if value is None or isinstance(value, bool) else 1
 
 
