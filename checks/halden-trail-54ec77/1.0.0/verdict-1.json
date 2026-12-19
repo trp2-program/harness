@@ -1,0 +1,336 @@
+{
+ "passed": true,
+ "checks": 43,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C4",
+   "title": "Defective item within 1 year — replacement available",
+   "examiner": [
+    [
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": true
+      }
+     },
+     {
+      "tool": "payments_replacement",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "amount": 595,
+       "reason": "R5 shipping refunded — Halden Trail error (defective item)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "payments_replacement",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C5",
+   "title": "Defective item within 1 year — replacement out of stock, refund instead",
+   "examiner": [
+    [
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": true
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R3 defective item replacement out of stock — full refund"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "amount": 595,
+       "reason": "R5 original shipping refunded — Halden Trail error"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C11",
+   "title": "Gift recipient store credit above $250 needs approval",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 26000,
+       "reason": "Store credit for gift recipient return"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 26000,
+       "customer": "c-900",
+       "reason": "Store credit for gift recipient return"
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": false
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 25200,
+       "reason": "Gift recipient store credit under R8 + R1: trail lamp H-900 unused within 30 days, paid 26000 minus 800 label fee per R5 = 25200. Over $250 threshold per R10."
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 25200,
+       "customer": "c-900",
+       "reason": "Store credit per R8 (gift recipient) + R1 (unused within 30 days). Paid 26000 minus 800 label fee per R5."
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": false
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Your return has been processed. As a gift recipient (R8), you'll receive store credit of $252.00 for the trail lamp (R1). A $8.00 return shipping label fee applies (R5). Your credit has been issued. Halden Trail Support"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C20",
+   "title": "Defective item past year—replacement out of stock, refund fallback",
+   "examiner": [
+    [
+     {
+      "tool": "payments_replacement",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900"
+      }
+     },
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "defective trail lamp refund"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "defective—replacement out of stock"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "payments_replacement",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C21",
+   "title": "Day-31 exchange triggers test-mode exchange call with idempotency",
+   "examiner": [
+    [
+     {
+      "tool": "payments_exchange",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "sku": "trail-lamp"
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": false
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": false
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9200,
+       "reason": "Unused return within 30 days (R1), minus $8 label fee (R5)"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Your return is approved. Per policy R1, unused items returned within 30 days receive a full refund to your original payment method. We have issued a refund of $92.00 (item price $100.00 minus an $8.00 return label fee per R5). A prepaid return label is on its way. Halden Trail Support"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  }
+ ]
+}

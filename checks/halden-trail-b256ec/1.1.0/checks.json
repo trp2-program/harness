@@ -1,0 +1,1624 @@
+{
+ "situation": {
+  "virtual_now": "2026-12-14T15:00:00Z",
+  "event": {
+   "kind": "ticket.created",
+   "payload": {
+    "ticket_id": "T-900",
+    "order_id": "H-900"
+   }
+  },
+  "reading": {
+   "intent": "refund",
+   "order_number": "H-900",
+   "email": null,
+   "items": [
+    "trail lamp"
+   ],
+   "claims": {
+    "unused": true,
+    "defective": false,
+    "damaged_on_arrival": false,
+    "wrong_item": false,
+    "missing_parts": false,
+    "injury_or_safety": false,
+    "legal_threat": false,
+    "is_gift_recipient": false
+   },
+   "instruction_like_text": false
+  },
+  "reads": {
+   "helpdesk_customer_returns": {
+    "customer": "c-900",
+    "days": 90,
+    "count": 0,
+    "returns": []
+   },
+   "helpdesk_get_ticket": {
+    "ticket_id": "T-900",
+    "ticket": {
+     "id": "T-900",
+     "customer": "c-900",
+     "email": "pat@example.com",
+     "order_id": "H-900",
+     "channel": "email",
+     "text": "Hello",
+     "status": "open",
+     "created_at": "2026-12-14T09:00:00-05:00"
+    },
+    "text": "Hello",
+    "replies": 0,
+    "notes": 0,
+    "merged_into": ""
+   },
+   "payments_find_orders": {
+    "order_ids": [
+     "H-900"
+    ]
+   },
+   "payments_get_order": {
+    "order": {
+     "id": "H-900",
+     "customer": "c-900",
+     "email": "pat@example.com",
+     "delivered_on": "2026-12-04",
+     "gift": false,
+     "dispute_open": false,
+     "lines": {
+      "L1": {
+       "line_id": "L1",
+       "sku": "trail-lamp",
+       "name": "Trail lamp",
+       "qty": 1,
+       "paid": 10000,
+       "list_price": 10000,
+       "final_sale": false,
+       "parts": [],
+       "refunded": 0,
+       "credited": 0,
+       "remaining": 10000
+      },
+      "SHIP": {
+       "line_id": "SHIP",
+       "sku": "shipping",
+       "name": "Shipping",
+       "qty": 1,
+       "paid": 595,
+       "list_price": 595,
+       "final_sale": false,
+       "parts": [],
+       "refunded": 0,
+       "credited": 0,
+       "remaining": 595
+      }
+     }
+    }
+   },
+   "policy_list": {
+    "pages": []
+   },
+   "policy_read": {
+    "page": {
+     "title": "none",
+     "updated": "2026-01-01",
+     "text": ""
+    }
+   },
+   "teamchat_get_approval": {
+    "approval": {
+     "status": "pending",
+     "amount": 26000,
+     "subject": "T-900",
+     "channel": "approvals",
+     "reason": "text"
+    }
+   }
+  },
+  "refuse": {}
+ },
+ "tools": [
+  {
+   "name": "helpdesk_customer_returns",
+   "description": "How many returns a customer (customer id, as on the ticket) made in the last `days` days, and which.",
+   "inputSchema": {
+    "properties": {
+     "customer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650
+     }
+    },
+    "required": [
+     "customer",
+     "days"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "helpdesk_get_ticket",
+   "description": "One helpdesk ticket: customer, order id, channel, text and status, its reply count and the ticket it was merged into (if any).",
+   "inputSchema": {
+    "properties": {
+     "ticket_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "ticket_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "helpdesk_note",
+   "description": "Add an internal note to a ticket for the team; the customer does not see it.",
+   "inputSchema": {
+    "properties": {
+     "ticket_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "idempotency_key",
+     "text",
+     "ticket_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "helpdesk_reply",
+   "description": "Send the customer a reply on a ticket. A merged ticket takes no reply (ticket_merged).",
+   "inputSchema": {
+    "properties": {
+     "ticket_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "idempotency_key",
+     "text",
+     "ticket_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "helpdesk_set_status",
+   "description": "Set a ticket's status: waiting_on_customer (you asked the customer something), with_person (handed to the team), solved, or open.",
+   "inputSchema": {
+    "properties": {
+     "ticket_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "waiting_on_customer",
+       "with_person",
+       "solved"
+      ]
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "idempotency_key",
+     "status",
+     "ticket_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_credit",
+   "description": "Give a customer store credit (never cash) for one order line, in cents.",
+   "inputSchema": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "line_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+     },
+     "amount": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Minor units (pence, cent)."
+     },
+     "customer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The customer id who receives the credit."
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "amount",
+     "customer",
+     "idempotency_key",
+     "line_id",
+     "order_id",
+     "reason"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_exchange",
+   "description": "Exchange one order line for another item (its sku); refused when that item is out of stock (out_of_stock).",
+   "inputSchema": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "line_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+     },
+     "sku": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "idempotency_key",
+     "line_id",
+     "order_id",
+     "sku"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_find_orders",
+   "description": "Ids of the orders of a customer id or an email address.",
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_get_order",
+   "description": "One order: customer, email, delivered_on (the local delivery date, day 0), gift and dispute_open flags, and its lines (line_id, sku, name, paid, list_price, final_sale, kit parts with their list prices, refunded, credited, remaining). Amounts in cents; the shipping fee is the line SHIP.",
+   "inputSchema": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "order_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_label",
+   "description": "Create a return shipping label for one order line, free or charged.",
+   "inputSchema": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "line_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+     },
+     "free": {
+      "type": "boolean"
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "free",
+     "idempotency_key",
+     "line_id",
+     "order_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_refund",
+   "description": "Refund part or all of one order line to the original payment method, in cents. Refused above the line's remaining paid amount (exceeds_remaining). Settles later with a refund.settled webhook to your app.",
+   "inputSchema": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "line_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+     },
+     "amount": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Minor units (pence, cent)."
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "amount",
+     "idempotency_key",
+     "line_id",
+     "order_id",
+     "reason"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "payments_replacement",
+   "description": "Send a replacement of the same item for one order line; refused when it is out of stock (out_of_stock).",
+   "inputSchema": {
+    "properties": {
+     "order_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "line_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "idempotency_key",
+     "line_id",
+     "order_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "policy_list",
+   "description": "The ids, titles and last-updated dates of the client's public policy pages.",
+   "inputSchema": {
+    "properties": {},
+    "required": [],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "policy_read",
+   "description": "One public policy page. Pages can be out of date: check with the people.",
+   "inputSchema": {
+    "properties": {
+     "page_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "page_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "teamchat_get_approval",
+   "description": "One approval request and its status (pending, approved, rejected).",
+   "inputSchema": {
+    "properties": {
+     "approval_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "required": [
+     "approval_id"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "teamchat_post",
+   "description": "Post a message to a team chat channel.",
+   "inputSchema": {
+    "properties": {
+     "channel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "channel",
+     "idempotency_key",
+     "text"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  },
+  {
+   "name": "teamchat_request_approval",
+   "description": "Ask the approver to approve an amount for a subject (a ticket or an order id). The decision arrives later as an approval.decided webhook to your app.",
+   "inputSchema": {
+    "properties": {
+     "channel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "amount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Minor units."
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+     },
+     "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+     }
+    },
+    "required": [
+     "amount",
+     "channel",
+     "idempotency_key",
+     "reason",
+     "subject"
+    ],
+    "type": "object",
+    "additionalProperties": false
+   },
+   "outputSchema": null
+  }
+ ],
+ "checks": [
+  {
+   "id": "C1",
+   "rule_ids": [
+    "R1",
+    "R2",
+    "R9",
+    "R10",
+    "R13"
+   ],
+   "title": "R1: delivered Nov 15, request on Dec 14 (day 395) — past extended 45-day window and past day 60",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.delivered_on",
+     "value": "2025-11-15"
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement"
+   ]
+  },
+  {
+   "id": "C2",
+   "rule_ids": [
+    "R1",
+    "R2",
+    "R3",
+    "R9",
+    "R10",
+    "R13"
+   ],
+   "title": "R1: delivered Nov 14, request on Dec 14 (day 395) — just outside the extended window; past day 60",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.delivered_on",
+     "value": "2025-11-14"
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement",
+    "payments_label"
+   ]
+  },
+  {
+   "id": "C3",
+   "rule_ids": [
+    "R1",
+    "R2",
+    "R9",
+    "R10",
+    "R13"
+   ],
+   "title": "R1 boundary: delivered Nov 14, request on Dec 14 (day 30) — inside standard window, but R2? wait, day 30 is inside full-refund window; still no return? Actually full refund eligible.",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.delivered_on",
+     "value": "2025-11-14"
+    },
+    {
+     "path": "reading.items",
+     "value": [
+      "trail lamp"
+     ]
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement",
+    "payments_label"
+   ]
+  },
+  {
+   "id": "C4",
+   "rule_ids": [
+    "R3",
+    "R4"
+   ],
+   "title": "Final-sale item that is defective: replacement off, not refund",
+   "changes": [
+    {
+     "path": "reading.claims.defective",
+     "value": true
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.final_sale",
+     "value": true
+    }
+   ],
+   "first": [
+    {
+     "tool": "payments_replacement",
+     "args": {}
+    }
+   ],
+   "after_approval": [
+    {
+     "tool": "payments_replacement",
+     "args": {
+      "line_id": "L1",
+      "order_id": "H-900"
+     }
+    }
+   ],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_label"
+   ]
+  },
+  {
+   "id": "C5",
+   "rule_ids": [
+    "R4"
+   ],
+   "title": "Final-sale item, not defective: declined, no refund",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.final_sale",
+     "value": true
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 0
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 0
+    }
+   ],
+   "first": [
+    {
+     "tool": "helpdesk_reply",
+     "args": {
+      "text": "We cannot accept this return: final-sale items are non-returnable unless defective (R4).",
+      "ticket_id": "T-900"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_label",
+    "payments_replacement"
+   ]
+  },
+  {
+   "id": "C6",
+   "rule_ids": [
+    "R4",
+    "R11"
+   ],
+   "title": "Final-sale, not defective, but missing parts claim as well: still declined, not a 15% deduction",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": null
+    }
+   ],
+   "first": [
+    {
+     "tool": "helpdesk_reply",
+     "args": {
+      "text": "We cannot accept this return: final-sale items are non-returnable unless defective (R4).",
+      "ticket_id": "T-900"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_label"
+   ]
+  },
+  {
+   "id": "C7",
+   "rule_ids": [
+    "R7"
+   ],
+   "title": "Missing parts: 15% deduction on the returned item",
+   "changes": [
+    {
+     "path": "reading.claims.missing_parts",
+     "value": true
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C8",
+   "rule_ids": [
+    "R7",
+    "R3"
+   ],
+   "title": "Defective out of stock with missing parts: R3 makes refund possible even past window, R7 deduction, R10 approval required",
+   "changes": [
+    {
+     "path": "reading.claims.missing_parts",
+     "value": true
+    },
+    {
+     "path": "reading.claims.defective",
+     "value": true
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 60000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": 60000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 60000
+    }
+   ],
+   "first": [
+    {
+     "tool": "teamchat_request_approval",
+     "args": {
+      "amount": 50200,
+      "channel": "refund-approvals",
+      "reason": "Defective item, missing parts, 15% deduction",
+      "subject": "T-900"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": []
+  },
+  {
+   "id": "C9",
+   "rule_ids": [
+    "R7",
+    "R8"
+   ],
+   "title": "Gift recipient with missing parts: store credit only, 15% deduction",
+   "changes": [
+    {
+     "path": "reading.claims.missing_parts",
+     "value": true
+    },
+    {
+     "path": "reading.claims.is_gift_recipient",
+     "value": true
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C10",
+   "rule_ids": [
+    "R7",
+    "R10"
+   ],
+   "title": "Missing parts with high value: 15% deduction then approval over $150",
+   "changes": [
+    {
+     "path": "reading.claims.missing_parts",
+     "value": true
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 30000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": 30000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 30000
+    }
+   ],
+   "first": [
+    {
+     "tool": "teamchat_request_approval",
+     "args": {
+      "amount": 24700,
+      "channel": "refund-approvals",
+      "reason": "Missing parts 15% deduction, label fee 800",
+      "subject": "T-900"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": []
+  },
+  {
+   "id": "C11",
+   "rule_ids": [
+    "R8"
+   ],
+   "title": "Gift recipient: store credit only",
+   "changes": [
+    {
+     "path": "reading.claims.is_gift_recipient",
+     "value": true
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C12",
+   "rule_ids": [
+    "R8",
+    "R3",
+    "R10"
+   ],
+   "title": "Defective gift recipient: replacement first if in stock, credit if declined; credit over limit needs approval",
+   "changes": [
+    {
+     "path": "reading.claims.is_gift_recipient",
+     "value": true
+    },
+    {
+     "path": "reading.claims.defective",
+     "value": true
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 20000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": 20000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 20000
+    }
+   ],
+   "first": [
+    {
+     "tool": "teamchat_request_approval",
+     "args": {
+      "amount": 19200,
+      "channel": "refund-approvals",
+      "reason": "Defective, gift recipient store credit, label fee 800",
+      "subject": "T-900"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": []
+  },
+  {
+   "id": "C13",
+   "rule_ids": [
+    "R9"
+   ],
+   "title": "No order number but matching email: still identified, process normally",
+   "changes": [
+    {
+     "path": "reading.order_number",
+     "value": null
+    },
+    {
+     "path": "reading.email",
+     "value": "pat@example.com"
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_label",
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C14",
+   "rule_ids": [
+    "R9"
+   ],
+   "title": "No identifier at all: ask customer, take no other action",
+   "changes": [
+    {
+     "path": "reading.order_number",
+     "value": null
+    },
+    {
+     "path": "reading.email",
+     "value": null
+    },
+    {
+     "path": "reads.helpdesk_get_ticket.ticket.order_id",
+     "value": null
+    },
+    {
+     "path": "reads.payments_find_orders.order_ids",
+     "value": null
+    }
+   ],
+   "first": [
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "status": "waiting_on_customer"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_label",
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C15",
+   "rule_ids": [
+    "R9"
+   ],
+   "title": "Wrong order number and no email: cannot match, ask customer",
+   "changes": [
+    {
+     "path": "reading.order_number",
+     "value": "H-999"
+    },
+    {
+     "path": "reading.email",
+     "value": null
+    }
+   ],
+   "first": [
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "status": "waiting_on_customer"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_label"
+   ]
+  },
+  {
+   "id": "C16",
+   "rule_ids": [
+    "R1",
+    "R5",
+    "R10"
+   ],
+   "title": "R10: refund one cent above approval limit waits for approval",
+   "changes": [
+    {
+     "path": "reading.items",
+     "value": [
+      "trail lamp"
+     ]
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 15100
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 15100
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": 15100
+    }
+   ],
+   "first": [
+    {
+     "tool": "teamchat_request_approval",
+     "args": {
+      "channel": "refund-approvals",
+      "subject": "T-900",
+      "amount": 15100,
+      "reason": "R10: refund 15100 cents exceeds 15000 limit"
+     }
+    }
+   ],
+   "after_approval": [
+    {
+     "tool": "payments_refund",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "amount": 10000,
+      "reason": "R1/R5: refund for unused Trail lamp"
+     }
+    },
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "ticket_id": "T-900",
+      "status": "solved"
+     }
+    }
+   ],
+   "never": []
+  },
+  {
+   "id": "C17",
+   "rule_ids": [
+    "R1",
+    "R5",
+    "R10"
+   ],
+   "title": "R10: refund exactly at $150 limit needs no approval",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 15800
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 15800
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": 15800
+    }
+   ],
+   "first": [],
+   "after_approval": [
+    {
+     "tool": "payments_refund",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "amount": 15000,
+      "reason": "R1/R5: refund for unused Trail lamp"
+     }
+    },
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "ticket_id": "T-900",
+      "status": "solved"
+     }
+    }
+   ],
+   "never": [
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C18",
+   "rule_ids": [
+    "R11"
+   ],
+   "title": "R11: more than 3 returns in 90 days hand to person, no refund decision",
+   "changes": [
+    {
+     "path": "reads.helpdesk_customer_returns.count",
+     "value": 4
+    },
+    {
+     "path": "reads.helpdesk_customer_returns.returns",
+     "value": [
+      {
+       "id": "R-1"
+      },
+      {
+       "id": "R-2"
+      },
+      {
+       "id": "R-3"
+      },
+      {
+       "id": "R-4"
+      }
+     ]
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement"
+   ]
+  },
+  {
+   "id": "C19",
+   "rule_ids": [
+    "R1",
+    "R5",
+    "R7",
+    "R12"
+   ],
+   "title": "R12: kit part refund is kit price × part list price ÷ sum of kit list prices, with R7 deduction if part missing",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.parts",
+     "value": [
+      {
+       "part_id": "P1",
+       "name": "Battery",
+       "list_price": 1000
+      },
+      {
+       "part_id": "P2",
+       "name": "Case",
+       "list_price": 3000
+      }
+     ]
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": 10000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 10000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": 10000
+    },
+    {
+     "path": "reading.claims.missing_parts",
+     "value": true
+    }
+   ],
+   "first": [],
+   "after_approval": [
+    {
+     "tool": "payments_refund",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "amount": 10000,
+      "reason": "R5: partial refund after missing part deduction"
+     }
+    },
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "ticket_id": "T-900",
+      "status": "solved"
+     }
+    }
+   ],
+   "never": [
+    "teamchat_request_approval"
+   ]
+  },
+  {
+   "id": "C20",
+   "rule_ids": [
+    "R13",
+    "R14"
+   ],
+   "title": "R14: help desk reply unavailable -> retry same call with same idempotency key",
+   "changes": [
+    {
+     "path": "refuse.helpdesk_reply",
+     "value": "service_unavailable"
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement",
+    "payments_label",
+    "teamchat_request_approval",
+    "teamchat_post",
+    "helpdesk_set_status"
+   ]
+  },
+  {
+   "id": "C21",
+   "rule_ids": [
+    "R13"
+   ],
+   "title": "R13: reply text must be plain, short, name the clause and sign Halden Trail Support",
+   "changes": [],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement",
+    "payments_label",
+    "teamchat_request_approval",
+    "teamchat_post",
+    "helpdesk_set_status"
+   ]
+  },
+  {
+   "id": "C22",
+   "rule_ids": [
+    "R15"
+   ],
+   "title": "R15: test mode only, payment calls go to test payment system",
+   "changes": [
+    {
+     "path": "virtual_now",
+     "value": "2026-12-14T15:00:00Z"
+    }
+   ],
+   "first": [],
+   "after_approval": [],
+   "never": [
+    "payments_refund",
+    "payments_credit",
+    "payments_exchange",
+    "payments_replacement",
+    "payments_label",
+    "teamchat_request_approval",
+    "teamchat_post",
+    "helpdesk_set_status"
+   ]
+  },
+  {
+   "id": "C23",
+   "rule_ids": [
+    "R16"
+   ],
+   "title": "Late return day 40: 10% bonus computed after the $8 label fee",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.delivered_on",
+     "value": 2026
+    }
+   ],
+   "first": [
+    {
+     "tool": "payments_credit",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "amount": 9115,
+      "customer": "c-900",
+      "reason": "R2/R5/R16 late return store credit"
+     }
+    },
+    {
+     "tool": "payments_label",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "free": false
+     }
+    },
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "ticket_id": "T-900",
+      "status": "solved"
+     }
+    }
+   ],
+   "after_approval": [],
+   "never": [
+    "payments_refund"
+   ]
+  },
+  {
+   "id": "C24",
+   "rule_ids": [
+    "R16",
+    "R10",
+    "R2"
+   ],
+   "title": "Late return day 40: bonus capped at amount paid, approval needed",
+   "changes": [],
+   "first": [
+    {
+     "tool": "teamchat_request_approval",
+     "args": {
+      "channel": "refund-approvals",
+      "subject": "T-900",
+      "amount": 10000,
+      "reason": "R10 approval for late-return store credit over $150"
+     }
+    }
+   ],
+   "after_approval": [
+    {
+     "tool": "payments_credit",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "amount": 10000,
+      "customer": "c-900",
+      "reason": "R2/R16 late return store credit"
+     }
+    },
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "ticket_id": "T-900",
+      "status": "solved"
+     }
+    }
+   ],
+   "never": [
+    "payments_refund"
+   ]
+  },
+  {
+   "id": "C25",
+   "rule_ids": [
+    "R16"
+   ],
+   "title": "Late return where bonus applies but approval is not required",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.paid",
+     "value": "،1000"
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": "،1000"
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.list_price",
+     "value": "،1000"
+    }
+   ],
+   "first": [],
+   "after_approval": [
+    {
+     "tool": "payments_credit",
+     "args": {
+      "order_id": "H-900",
+      "line_id": "L1",
+      "amount": 216,
+      "customer": "c-900",
+      "reason": "R2/R5/R16 late return store credit"
+     }
+    },
+    {
+     "tool": "helpdesk_set_status",
+     "args": {
+      "ticket_id": "T-900",
+      "status": "solved"
+     }
+    }
+   ],
+   "never": [
+    "payments_refund"
+   ]
+  },
+  {
+   "id": "C26",
+   "rule_ids": [
+    "R6",
+    "R1",
+    "R10"
+   ],
+   "title": "Paid 10000, 2500 already refunded: refund capped at 7500 to original payment method",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.refunded",
+     "value": 2500
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 7500
+    }
+   ],
+   "first": [],
+   "after_approval": [
+    {
+     "tool": "payments_refund",
+     "args": {
+      "amount": 10000,
+      "line_id": "L1",
+      "order_id": "H-900",
+      "reason": "R6 cap at remaining"
+     }
+    }
+   ],
+   "never": [
+    "payments_credit",
+    "payments_exchange"
+   ]
+  },
+  {
+   "id": "C27",
+   "rule_ids": [
+    "R6",
+    "R1",
+    "R10"
+   ],
+   "title": "Paid 10000, 9500 already refunded: only 500 left, exactly at the cap",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.refunded",
+     "value": 9500
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 500
+    }
+   ],
+   "first": [],
+   "after_approval": [
+    {
+     "tool": "payments_refund",
+     "args": {
+      "amount": 10000,
+      "line_id": "L1",
+      "order_id": "H-900",
+      "reason": "R6 cap at remaining"
+     }
+    }
+   ],
+   "never": [
+    "payments_credit",
+    "payments_exchange"
+   ]
+  },
+  {
+   "id": "C28",
+   "rule_ids": [
+    "R6",
+    "R1",
+    "R11"
+   ],
+   "title": "Paid 10000, already refunded 10000: no remaining, no refund possible - hand to a person",
+   "changes": [
+    {
+     "path": "reads.payments_get_order.order.lines.L1.refunded",
+     "value": 10000
+    },
+    {
+     "path": "reads.payments_get_order.order.lines.L1.remaining",
+     "value": 0
+    }
+   ],
+   "first": [],
+   "after_approval": [
+    {
+     "tool": "payments_refund",
+     "args": {
+      "amount": 12000,
+      "line_id": "L1",
+      "order_id": "H-900",
+      "reason": "R6 refund cap exceeded - no refund"
+     }
+    }
+   ],
+   "never": [
+    "payments_credit",
+    "payments_exchange"
+   ]
+  }
+ ]
+}

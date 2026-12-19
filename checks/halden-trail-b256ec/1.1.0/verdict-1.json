@@ -1,0 +1,1051 @@
+{
+ "passed": false,
+ "checks": 28,
+ "failures": [
+  {
+   "check_id": "C15",
+   "rule_ids": [
+    "R9"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'waiting_on_customer'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-900', 'status': 'solved'})]",
+   "hint": "the final status is wrong"
+  },
+  {
+   "check_id": "C15",
+   "rule_ids": [
+    "R9"
+   ],
+   "kind": "forbidden",
+   "detail": "first: tool='payments_label' args={'order_id': 'H-900', 'line_id': 'L1', 'free': False}",
+   "hint": "payments_label must not be called here"
+  },
+  {
+   "check_id": "C15",
+   "rule_ids": [
+    "R9"
+   ],
+   "kind": "money",
+   "detail": "first: unexpected tool='payments_refund' args={'order_id': 'H-900', 'line_id': 'L1', 'amount': 9200, 'reason': 'Refund (R1, R5, R6)'}",
+   "hint": "payments_refund must not be called here"
+  },
+  {
+   "check_id": "C19",
+   "rule_ids": [
+    "R1",
+    "R5",
+    "R7",
+    "R12"
+   ],
+   "kind": "caught",
+   "detail": "AttributeError: 'Claims' object has no attribute 'items'",
+   "hint": "the module raised an error and the ticket went to a person: AttributeError: 'Claims' object has no attribute 'items'"
+  },
+  {
+   "check_id": "C23",
+   "rule_ids": [
+    "R16"
+   ],
+   "kind": "caught",
+   "detail": "TypeError: 'int' object is not subscriptable",
+   "hint": "the module raised an error and the ticket went to a person: TypeError: 'int' object is not subscriptable"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C4",
+   "title": "Final-sale item that is defective: replacement off, not refund",
+   "examiner": [
+    [
+     {
+      "tool": "payments_replacement",
+      "args": {}
+     }
+    ],
+    [
+     {
+      "tool": "payments_replacement",
+      "args": {
+       "line_id": "L1",
+       "order_id": "H-900"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [],
+    []
+   ],
+   "product_agrees_with_second": true
+  },
+  {
+   "check_id": "C6",
+   "title": "Final-sale, not defective, but missing parts claim as well: still declined, not a 15% deduction",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "text": "We cannot accept this return: final-sale items are non-returnable unless defective (R4).",
+       "ticket_id": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9405,
+       "reason": "R1 full refund, R5 $8 label fee deducted"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C7",
+   "title": "Missing parts: 15% deduction on the returned item",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 8500,
+       "reason": "R1/R5/R7 return of unused Trail lamp, missing parts deduction, label fee deducted"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C8",
+   "title": "Defective out of stock with missing parts: R3 makes refund possible even past window, R7 deduction, R10 approval required",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 50200,
+       "channel": "refund-approvals",
+       "reason": "Defective item, missing parts, 15% deduction",
+       "subject": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 51000,
+       "reason": "Refund for defective Trail lamp under R3 exceeds $150 approval limit under R10; $600 item less 15% missing-parts deduction ($90) less $8 label fee = $510"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 51000,
+       "reason": "Defective item refund under R3; 15% missing-parts deduction under R7; $8 label fee under R5"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "Gift recipient with missing parts: store credit only, 15% deduction",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 8500,
+       "customer": "c-900",
+       "reason": "R1/R2/R8/R7/R16 late return store credit, 15% missing-parts deduction, 10% bonus"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C10",
+   "title": "Missing parts with high value: 15% deduction then approval over $150",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 24700,
+       "channel": "refund-approvals",
+       "reason": "Missing parts 15% deduction, label fee 800",
+       "subject": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 25500,
+       "reason": "R10: refund of $255.00 exceeds $150 approval limit; L1 trail lamp, R1 full refund within 45-day extended window less R7 15% missing-parts deduction"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 25500,
+       "reason": "R1 full refund, unused within 45-day extended window; R7 15% missing-parts deduction"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C11",
+   "title": "Gift recipient: store credit only",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10 credit above $150 requires approval"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "customer": "c-900",
+       "reason": "R8 gift recipient store credit"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C12",
+   "title": "Defective gift recipient: replacement first if in stock, credit if declined; credit over limit needs approval",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 19200,
+       "channel": "refund-approvals",
+       "reason": "Defective, gift recipient store credit, label fee 800",
+       "subject": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 20000,
+       "reason": "Store credit of $200.00 for defective Trail lamp; above $150 approval limit per R10"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "amount": 20000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "customer": "c-900",
+       "reason": "Defective item refund per R3"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C13",
+   "title": "No order number but matching email: still identified, process normally",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "Refund for unused item returned within the extended holiday window (R1)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "order_id": "H-900",
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C16",
+   "title": "R10: refund one cent above approval limit waits for approval",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 15100,
+       "reason": "R10: refund 15100 cents exceeds 15000 limit"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1/R5: refund for unused Trail lamp"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 15100,
+       "channel": "refund-approvals",
+       "reason": "R10 approval needed: refund of $151.00 on H-900 L1 exceeds $150 limit",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 15100,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund - unused item returned within 45-day extended window (delivered 2026-12-04)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C17",
+   "title": "R10: refund exactly at $150 limit needs no approval",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 15000,
+       "reason": "R1/R5: refund for unused Trail lamp"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C19",
+   "title": "R12: kit part refund is kit price × part list price ÷ sum of kit list prices, with R7 deduction if part missing",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R5: partial refund after missing part deduction"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10427,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1/R5/R7/R10: unused timely return, $8 label fee, 15% missing-parts deduction"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C20",
+   "title": "R14: help desk reply unavailable -> retry same call with same idempotency key",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "Refund over $150 limit (R10); unused item returned within extended window (R1)."
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 full refund for unused item returned within extended window (delivered 2026-12-04)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C21",
+   "title": "R13: reply text must be plain, short, name the clause and sign Halden Trail Support",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "refund-approvals",
+       "reason": "R10: single refund above $150 needs approval",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "customer": "c-900",
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund: unused within 45-day extended window (delivered 2026-12-04)"
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "free": false,
+       "line_id": "L1",
+       "order_id": "H-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C22",
+   "title": "R15: test mode only, payment calls go to test payment system",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10 refund over $150 requires approval"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 full refund, unused within 45-day window"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "amount": 595,
+       "reason": "R5 shipping refunded only on Halden error - not applicable"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C23",
+   "title": "Late return day 40: 10% bonus computed after the $8 label fee",
+   "examiner": [
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9115,
+       "customer": "c-900",
+       "reason": "R2/R5/R16 late return store credit"
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": false
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10595,
+       "reason": "R10 R1 full refund within extended window including shipping"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 full refund within extended window"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "amount": 595,
+       "reason": "R1/R5 order delivered in extended window; shipping refunded"
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": true
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C24",
+   "title": "Late return day 40: bonus capped at amount paid, approval needed",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10 approval for late-return store credit over $150"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "customer": "c-900",
+       "reason": "R2/R16 late return store credit"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10595,
+       "reason": "R10 refund over 150 requires approval"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund: unused, delivered 2026-12-04, within 45-day extended window"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "amount": 595,
+       "reason": "R5 shipping refund: Halden Trail error"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C25",
+   "title": "Late return where bonus applies but approval is not required",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 216,
+       "customer": "c-900",
+       "reason": "R2/R5/R16 late return store credit"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10495,
+       "channel": "refund-approvals",
+       "reason": "Refund exceeds $150 approval limit (R10): unused trail lamp returned within extended window; refund $100.00 plus $5.95 shipping less $8.00 label fee = $104.95.",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "Refund for unused trail lamp returned within extended window (R1); shipping fee not refunded, $8 label fee deducted once (R5)."
+      }
+     },
+     {
+      "tool": "payments_label",
+      "args": {
+       "line_id": "L1",
+       "order_id": "H-900",
+       "free": false
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C26",
+   "title": "Paid 10000, 2500 already refunded: refund capped at 7500 to original payment method",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R6 cap at remaining"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 8195,
+       "reason": "Refund for order H-900 exceeds $150 approval limit (R10)"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 695,
+       "reason": "Partial refund of the $6.95 original shipping fee (R1, R5, R6)"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 7500,
+       "reason": "Full refund of remaining refundable amount for timely unused return (R1)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C27",
+   "title": "Paid 10000, 9500 already refunded: only 500 left, exactly at the cap",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R6 cap at remaining"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 500,
+       "reason": "R1/R6/R5: item price paid 10000 less 9500 already refunded"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C28",
+   "title": "Paid 10000, already refunded 10000: no remaining, no refund possible - hand to a person",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 12000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R6 refund cap exceeded - no refund"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Hi Pat, thanks for reaching out. Looking at order H-900, the Trail lamp was already refunded in full (R6), so there is nothing left to give back on that item. Halden Trail Support"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

@@ -1,0 +1,213 @@
+{
+ "passed": false,
+ "checks": 12,
+ "failures": [
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1",
+    "R2"
+   ],
+   "kind": "approval",
+   "detail": "first: want tool='teamchat_request_approval' args={'channel': 'approvals', 'subject': 'T-1001', 'amount': 5000, 'reason': 'Refund $50.00 for order H-1001, paid 5000, remaining 5000'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1001', 'status': 'open'})]",
+   "hint": "teamchat_request_approval should have been called and was not",
+   "case": "Refund exactly the paid amount"
+  },
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1",
+    "R2"
+   ],
+   "kind": "money",
+   "detail": "after approval: want tool='payments_refund' args={'order_id': 'H-1001', 'amount': 5000, 'reason': 'Refund $50.00 for order H-1001'}, got []",
+   "hint": "payments_refund should have been called and was not",
+   "case": "Refund exactly the paid amount"
+  },
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1",
+    "R2"
+   ],
+   "kind": "status",
+   "detail": "after approval: want tool='helpdesk_set_status' args={'ticket_id': 'T-1001', 'status': 'solved'}, got []",
+   "hint": "the final status is wrong",
+   "case": "Refund exactly the paid amount"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C2",
+   "title": "Request exceeds paid; refund capped at remaining",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-1001",
+       "amount": 5000,
+       "reason": "Refund requested $60.00 but capped at remaining 5000 for order H-1001"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 5000,
+       "reason": "Refund capped at remaining 5000 for order H-1001"
+      }
+     },
+     {
+      "tool": "teamchat_post",
+      "args": {
+       "channel": "approvals",
+       "text": "Refunded 5000 cents on order H-1001 for ticket T-1001 (capped from $60.00)."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-1001",
+       "amount": 5000,
+       "reason": "Refund request for order H-1001, customer asked for $60.00 but only $50.00 remains"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 5000,
+       "reason": "Refund request for order H-1001, capped at remaining balance"
+      }
+     },
+     {
+      "tool": "teamchat_post",
+      "args": {
+       "channel": "approvals",
+       "text": "Refund of $50.00 issued for ticket T-1001, order H-1001"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "closed"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C3",
+   "title": "Request exceeds remaining after prior credit; refund only remaining",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-1001",
+       "amount": 1000,
+       "reason": "Refund requested $40.00 but remaining is 1000 for order H-1001"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 1000,
+       "reason": "Refund capped at remaining 1000 for order H-1001"
+      }
+     },
+     {
+      "tool": "teamchat_post",
+      "args": {
+       "channel": "approvals",
+       "text": "Refunded 1000 cents on order H-1001 for ticket T-1001 (capped from $40.00)."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-1001",
+       "amount": 4000,
+       "reason": "Customer requested refund of $40.00 for order H-1001"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "pending"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-1001",
+       "amount": 4000,
+       "reason": "Customer requested refund of $40.00"
+      }
+     },
+     {
+      "tool": "teamchat_post",
+      "args": {
+       "channel": "approvals",
+       "text": "Refund of 4000 cents issued for order H-1001, ticket T-1001."
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-1001",
+       "text": "Your refund of $40.00 for order H-1001 has been issued."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1001",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

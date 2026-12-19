@@ -1,0 +1,392 @@
+{
+ "passed": true,
+ "checks": 10,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C3",
+   "title": "Missing order number and email — ask for identifier",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "waiting_on_customer"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "subject": "T-900",
+       "channel": "refund-approvals",
+       "amount": 10000,
+       "reason": "Refund for T-900 order H-900 line L1 (Trail lamp) exceeds $250 approval limit (R10)"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1/R5/R6: unused item returned within 30 days of delivery; not Halden Trail's error, so shipping fee not refunded; label fee waived",
+       "order_id": "H-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C4",
+   "title": "Gift recipient — store credit only",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C5",
+   "title": "R11: injury/safety incident goes to a person, no refund decision",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 9113,
+       "reason": "Refund above $250 requires approval (R10)"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9113,
+       "reason": "R1 unused return within 30 days; R5 label fee deducted; R6 capped at paid"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C6",
+   "title": "R11: open payment dispute goes to a person, no money",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10 refund above $250 requires approval"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 full refund of unused item within 30 days"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C7",
+   "title": "R12 placeholder: kit part replacement refused out_of_stock should hand to person",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-600",
+       "status": "test_out_of_stock_placeholder"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "approvals",
+       "reason": "R10 refund above 250 dollars requires approval",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund of unused item returned within 30 days"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C8",
+   "title": "R11: 4th return in 90 days goes to a person, no refund",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "refund-approvals",
+       "reason": "R1 refund of Trail lamp (L1) on order H-900; R10 approval required as amount exceeds $250",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund of unused item in original condition within 30 days"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "R11: legal threat goes to a person, no money",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10595,
+       "reason": "Refund of trail lamp plus shipping fee is over the $250 approval limit, R10"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "free": true
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "SHIP",
+       "amount": 595,
+       "reason": "Refund shipping fee, Halden Trail error, R5"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "Refund trail lamp, R1 within 30 days, R6 cap"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C10",
+   "title": "R12 edge: kit part Bill of 10000 should not be paid without a person",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_note",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "We're reviewing your return and refund request from 2026-12-14. Please stand by for approval before the refund is issued."
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Hi! Thanks for reaching out. We've received your return request and are reviewing it now. We'll follow up shortly with next steps. Halden Trail Support"
+      }
+     },
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "Refund amount 9412 exceeds approval threshold of 25000"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9412,
+       "reason": "R1 full refund less R5 label fee, R6 capped at paid"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

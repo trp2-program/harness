@@ -1,0 +1,1 @@
+{"product": "contract-check-shop-25b47a", "stage": "discover", "run_id": "01a27f26-0563-740e-a655-66349188ec91", "harness": "own-loop", "model": null, "calls": 0, "calls_by_model": {}, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0, "started_at": 1797429549.644, "seconds": 2.9, "outcome": "failed: 'people'", "commit": null}

@@ -1,0 +1,78 @@
+{
+ "passed": true,
+ "checks": 34,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C7",
+   "title": "Final-sale defective, replacement refused out of stock: full refund",
+   "examiner": [
+    [
+     {
+      "tool": "payments_replacement",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Sorry about the fault in your trail lamp. The replacement is out of stock, so per clause R3 we're refunding it in full. Halden Trail Support"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R3 defective, replacement out of stock"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "refund-approvals",
+       "reason": "Defective trail lamp from order H-900; replacement declined by out-of-stock refusal, full refund of $100.00 requires approval above $250? No, but refund is the R3 remedy. Clause R3/R10.",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "Defective item, R3 full refund; refunded in full. Clause R3/R6/R14."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

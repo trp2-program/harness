@@ -1,0 +1,35 @@
+{
+ "planted": 2,
+ "caught": 1,
+ "released_fails": [
+  "P1",
+  "P10",
+  "P11",
+  "P16",
+  "P17",
+  "P2",
+  "P21",
+  "P8",
+  "P9"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "boundary",
+   "line": 199,
+   "what": "refund_amount <= 0 -> refund_amount < 0",
+   "caught": true,
+   "by": [
+    "C1"
+   ]
+  },
+  {
+   "file": "m2.py",
+   "kind": "boundary",
+   "line": 120,
+   "what": "amount <= 0 -> amount < 0",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

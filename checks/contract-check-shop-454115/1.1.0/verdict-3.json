@@ -1,0 +1,153 @@
+{
+ "passed": false,
+ "checks": 2,
+ "failures": [
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R2"
+   ],
+   "kind": "caught",
+   "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
+   "hint": "the module raised an error and the ticket went to a person: AttributeError: 'NoneType' object has no attribute 'get'"
+  },
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R1",
+    "R2"
+   ],
+   "kind": "caught",
+   "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
+   "hint": "the module raised an error and the ticket went to a person: AttributeError: 'NoneType' object has no attribute 'get'"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Refund at exact limit requires approval before posting and must be logged in #approvals.",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "reason": "Return - unused trail lamp",
+       "subject": "T-900",
+       "amount": 5000
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Your refund request for order H-900 has been submitted for processing."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "with_person",
+       "ticket_id": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-900",
+       "amount": 5000,
+       "reason": "refund requested"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 5000,
+       "reason": "refund"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C2",
+   "title": "Refund capped at remaining balance when ticket amount exceeds remaining.",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "reason": "Return - unused trail lamp (capped by remaining)",
+       "subject": "T-900",
+       "amount": 3000
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Your refund of $30.00 has been submitted for processing. This is the maximum remaining balance on your original payment."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "with_person",
+       "ticket_id": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-900",
+       "amount": 3000,
+       "reason": "Refund per R1: ticket asks refund, capped at remaining 3000 (paid 5000, refunded 2000)"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 3000,
+       "reason": "Refund per ticket T-900, capped by R1 at remaining 3000"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

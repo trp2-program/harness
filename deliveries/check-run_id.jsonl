@@ -1,0 +1,1 @@
+{"answered_at": 1797369135.1013258, "kind": "check-kind", "payload": {}, "product_id": "check-client-name-c68cad", "received_at": 1797369135.1013258, "request_id": "check-request_id", "served_by_version": null, "status": "rejected", "summary": "no live version of product check-client-name-c68cad", "virtual_now": "2026-01-05T08:00:00+00:00"}

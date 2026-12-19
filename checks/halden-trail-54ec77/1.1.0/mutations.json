@@ -1,0 +1,130 @@
+{
+ "planted": 10,
+ "caught": 6,
+ "released_fails": [],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 5,
+   "what": "APPROVAL_ABOVE = 15000 -> APPROVAL_ABOVE = 15100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "fee",
+   "line": 6,
+   "what": "LABEL_FEE = 800 -> LABEL_FEE = 0",
+   "caught": true,
+   "by": [
+    "C10",
+    "C11",
+    "C16",
+    "C17",
+    "C18",
+    "C19",
+    "C20",
+    "C25",
+    "C28",
+    "C29",
+    "C3",
+    "C5",
+    "C6",
+    "C7",
+    "C9",
+    "P1",
+    "P11",
+    "P12",
+    "P13",
+    "P2",
+    "P21",
+    "P3",
+    "P4",
+    "P5",
+    "P7"
+   ]
+  },
+  {
+   "file": "m3.py",
+   "kind": "limit",
+   "line": 7,
+   "what": "PARTS_DEDUCTION_PCT = 15 -> PARTS_DEDUCTION_PCT = 16",
+   "caught": true,
+   "by": [
+    "C3",
+    "C5",
+    "P11"
+   ]
+  },
+  {
+   "file": "m4.py",
+   "kind": "limit",
+   "line": 8,
+   "what": "LATE_BONUS_PCT = 10 -> LATE_BONUS_PCT = 11",
+   "caught": true,
+   "by": [
+    "C17",
+    "C18",
+    "C5",
+    "P4",
+    "P5"
+   ]
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 138,
+   "what": "total <= 0 -> total < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 175,
+   "what": "amount > APPROVAL_ABOVE -> amount >= APPROVAL_ABOVE",
+   "caught": true,
+   "by": [
+    "C10"
+   ]
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 283,
+   "what": "days < 0 -> days <= 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 413,
+   "what": "days > full_window -> days >= full_window",
+   "caught": true,
+   "by": [
+    "C19",
+    "P3"
+   ]
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 294,
+   "what": "days <= 365 -> days < 365",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 155,
+   "what": "d >= 15 -> d > 15",
+   "caught": true,
+   "by": [
+    "C19"
+   ]
+  }
+ ]
+}

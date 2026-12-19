@@ -1,0 +1,204 @@
+{
+ "passed": false,
+ "checks": 10,
+ "failures": [
+  {
+   "check_id": "-",
+   "rule_ids": [],
+   "kind": "unread",
+   "detail": "{'kind': 'ticket.created', 'payload': {'ticket_id': 'T-900', 'order_id': 'H-900'}}",
+   "hint": "customer_text returned no text for a ticket.created event; it must return the customer's words, read from the ticket, for every ticket event"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Missing parts deduction on a returned item",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "reason": "Missing order number or matching email (R9)",
+       "text": "Hello,\n\nWe don't have an order number or a matching email on this request. Could you send us your order number or the email used on the order? Once we have it we'll review your return under our returns policy.\n\nHalden Trail Support",
+       "ticket_id": "T-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "waiting_on_customer",
+       "ticket_id": "T-900"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C2",
+   "title": "Kit part refund at prorated price",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [],
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 full refund, unused in original condition within 30 days"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C3",
+   "title": "Missing order number and email — ask for identifier",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "waiting_on_customer"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "subject": "T-900",
+       "channel": "refund-approvals",
+       "amount": 10000,
+       "reason": "Refund for T-900 order H-900 line L1 (Trail lamp) exceeds $250 approval limit (R10)"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1/R5/R6: unused item returned within 30 days of delivery; not Halden Trail's error, so shipping fee not refunded; label fee waived",
+       "order_id": "H-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C4",
+   "title": "Gift recipient — store credit only",
+   "unsettled": true,
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": null
+  },
+  {
+   "check_id": "C7",
+   "title": "R12 placeholder: kit part replacement refused out_of_stock should hand to person",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-600",
+       "status": "test_out_of_stock_placeholder"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "approvals",
+       "reason": "R10 refund above 250 dollars requires approval",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund of unused item returned within 30 days"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

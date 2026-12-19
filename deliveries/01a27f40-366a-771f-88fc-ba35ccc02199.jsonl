@@ -1,0 +1,1 @@
+{"answered_at": 1797431770.225042, "kind": "ticket.created", "payload": {"order_id": "CKO-1", "ticket_id": "CK-1"}, "product_id": "contract-check-shop-454115", "received_at": 1797431736.4089837, "request_id": "CK-1", "served_by_version": "1.0.0", "status": "handled", "summary": "refunded $10.00", "virtual_now": "2026-01-05T09:01:30Z"}

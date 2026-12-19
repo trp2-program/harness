@@ -1,0 +1,107 @@
+{
+ "passed": true,
+ "checks": 10,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Partial refund already issued so remaining is only 1000; customer asks for 2000",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-900",
+       "amount": 1000,
+       "reason": "Refund capped at remaining 1000"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Refund capped at $10.00 remaining balance."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "pending"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 1000,
+       "reason": "Refund for T-900"
+      }
+     },
+     {
+      "tool": "teamchat_post",
+      "args": {
+       "channel": "approvals",
+       "text": "Refunded 1000 cents for ticket T-900"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-900",
+       "text": "Your $10.00 refund has been issued."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "approvals",
+       "subject": "T-900",
+       "amount": 3000,
+       "reason": "Refund for unused trail lamp return on order H-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 3000,
+       "reason": "Refund for unused trail lamp return"
+      }
+     },
+     {
+      "tool": "teamchat_post",
+      "args": {
+       "channel": "approvals",
+       "text": "Refund issued: T-900, order H-900, 3000 cents for unused trail lamp return."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

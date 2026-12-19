@@ -1,0 +1,482 @@
+{
+ "passed": false,
+ "checks": 13,
+ "failures": [
+  {
+   "check_id": "C6",
+   "rule_ids": [
+    "R14"
+   ],
+   "kind": "crash",
+   "detail": "could not handle ticket.created: WorldError: {'code': 'service_unavailable'}: helpdesk_note",
+   "hint": "the module raised an error: could not handle ticket.created: WorldError: {'code': 'service_unavailable'}: helpdesk_note"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "...",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "refund-approvals",
+       "reason": "R10: refund over $150 requires approval",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund within window"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C4",
+   "title": "Halden Trail error, not final sale: free label and shipping fee refunded; $94.05 refund does not need approval",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 9405,
+       "channel": "refund-approvals",
+       "reason": "R5/R10: refund of $94.05 includes item refund plus $5.95 shipping; above $150? no — but see working: approval is not needed and this line should instead be a direct refund",
+       "subject": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 9405,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1 full refund for unused return within extended window"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10: refund above $150 requires approval"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 full refund within 45-day extended window"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C5",
+   "title": "Missing parts claim but line has no parts - no deduction possible",
+   "examiner": [
+    [
+     {
+      "tool": "payments_label",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "free": false
+      }
+     },
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9200,
+       "reason": "R7 missing parts deduction on L1"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 7931,
+       "reason": "Refund of $79.31 exceeds $150 approval limit (R10)"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 7931,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1/R5/R7 refund: unused timely return, $8 label fee deducted, 15% missing-parts deduction"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C7",
+   "title": "Late return day 59 offer credit with 10% bonus after label fee",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "amount": 10000,
+       "channel": "refund-approvals",
+       "reason": "Refund over $150 requires approval (R10)",
+       "subject": "T-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "with_person",
+       "ticket_id": "T-900"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C8",
+   "title": "Past day 60, non-defective item, no return",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10 single refund exceeds $150"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "R1 timely unused return full refund"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "Late return day 31 still inside credit window: credit 800 plus 10% bonus after label fee",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "amount": 800,
+       "customer": "c-900",
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "Late return store credit with 10% bonus (R2, R16)"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "R10: Refund of $100.00 exceeds approval limit; R2: Late return at 74 days denied"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 10000,
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "R1: unused item returned 74 days after delivery; R2: late return within day 31-60? No, 74 days exceeds 60; refund declined"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C10",
+   "title": "Late return credit 9200 plus bonus 920 = 10120, under 15000 so no approval",
+   "examiner": [
+    [],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "amount": 10120,
+       "customer": "c-900",
+       "line_id": "L1",
+       "order_id": "H-900",
+       "reason": "Late return store credit with 10% bonus (R2, R16)"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 9192,
+       "reason": "Late return store credit over $150"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_credit",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9192,
+       "reason": "Late return store credit (R2, R16)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C11",
+   "title": "No order number and no email; ask and take no other action",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 10000,
+       "reason": "Refund of $100.00 for order H-900, line L1, requires approval under R10."
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 10000,
+       "reason": "Refund for unused trail lamp returned within 45-day extended window (R1)."
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C12",
+   "title": "Order number missing but matching email present; use email to find the order, proceed normally",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refund-approvals",
+       "subject": "T-900",
+       "amount": 9200,
+       "reason": "R10: refund over $150 needs approval"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9200,
+       "reason": "R1/R5/R6/R10 refund: unused timely return, $8 label fee deducted"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C13",
+   "title": "Order number given does not resolve to any order; ask for correct identifier",
+   "examiner": [
+    [],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "line_id": "L1",
+       "amount": 9920,
+       "reason": "R1 full refund: unused, delivered 2026-12-04 within 45-day extended window; R5 no Halden Trail error, $8 label fee deducted once",
+       "customer": "c-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

@@ -1,0 +1,94 @@
+{
+ "passed": false,
+ "checks": 2,
+ "failures": [
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "caught",
+   "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
+   "hint": "the module raised an error and the ticket went to a person: AttributeError: 'NoneType' object has no attribute 'get'"
+  },
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R1"
+   ],
+   "kind": "caught",
+   "detail": "AttributeError: 'NoneType' object has no attribute 'get'",
+   "hint": "the module raised an error and the ticket went to a person: AttributeError: 'NoneType' object has no attribute 'get'"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Refund exactly equals remaining amount",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 5000,
+       "reason": "Ticket refund"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 5000,
+       "reason": "Refund per ticket T-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "solved"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C2",
+   "title": "Refund within remaining amount",
+   "examiner": [
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 3000,
+       "reason": "Ticket refund"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-900",
+       "status": "with_person"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  }
+ ]
+}

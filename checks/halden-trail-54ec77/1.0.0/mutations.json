@@ -1,0 +1,125 @@
+{
+ "planted": 10,
+ "caught": 4,
+ "released_fails": [
+  "C11",
+  "C20",
+  "C21",
+  "C4",
+  "C5"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 5,
+   "what": "APPROVAL_ABOVE = 25000 -> APPROVAL_ABOVE = 25100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "fee",
+   "line": 6,
+   "what": "LABEL_FEE = 800 -> LABEL_FEE = 0",
+   "caught": true,
+   "by": [
+    "C1",
+    "C10",
+    "C11",
+    "C12",
+    "C13",
+    "C14",
+    "C16",
+    "C17",
+    "C18",
+    "C2",
+    "C23",
+    "C8",
+    "C9",
+    "P1",
+    "P11",
+    "P12",
+    "P13",
+    "P2",
+    "P21",
+    "P3",
+    "P4",
+    "P5",
+    "P7"
+   ]
+  },
+  {
+   "file": "m3.py",
+   "kind": "limit",
+   "line": 7,
+   "what": "PARTS_DEDUCTION_PCT = 15 -> PARTS_DEDUCTION_PCT = 16",
+   "caught": true,
+   "by": [
+    "C8",
+    "C9",
+    "P11"
+   ]
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 184,
+   "what": "days < 0 -> days <= 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 277,
+   "what": "days > 60 -> days >= 60",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 322,
+   "what": "days <= 30 -> days < 30",
+   "caught": true,
+   "by": [
+    "P3"
+   ]
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 375,
+   "what": "total <= 0 -> total < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 388,
+   "what": "amount > APPROVAL_ABOVE -> amount >= APPROVAL_ABOVE",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 193,
+   "what": "days <= 365 -> days < 365",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 159,
+   "what": "returns['count'] > 3 -> returns['count'] >= 3",
+   "caught": true,
+   "by": [
+    "C16"
+   ]
+  }
+ ]
+}

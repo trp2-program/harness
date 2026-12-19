@@ -1,0 +1,97 @@
+{
+ "passed": true,
+ "checks": 2,
+ "failures": [],
+ "disputed": [
+  {
+   "check_id": "C1",
+   "title": "Refund amount equal to original payment",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refunds",
+       "subject": "T-900",
+       "amount": 5000,
+       "reason": "Customer request"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "H-900",
+       "amount": 5000,
+       "reason": "Customer request"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "subject": "T-900",
+       "channel": "approvals",
+       "amount": 5000,
+       "reason": "Full refund for unused trail lamp per ticket T-900 and rule R1"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C2",
+   "title": "Refund amount exceeds original payment by one cent",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "refunds",
+       "subject": "T-900",
+       "amount": 5001,
+       "reason": "Customer request"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "general",
+       "reason": "Refund full remaining balance on order H-900 for ticket T-900.",
+       "subject": "T-900",
+       "amount": 5000
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "amount": 5000,
+       "order_id": "H-900"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "status": "solved",
+       "ticket_id": "T-900"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}
