@@ -5,7 +5,7 @@ import pytest
 
 from harness.discovery.interview import Interview
 from harness.models.pool import NoCapacity
-from runtime.world import WorldClient
+from runtime.world import WorldClient, WorldError
 from standin.halden import RULES
 from standin.world import StandIn, build_server
 
@@ -103,3 +103,32 @@ async def test_a_rule_only_one_person_keeps_is_heard_by_asking_each_person_for_o
     said = " ".join(e["answer"] for e in talk.entries)
     assert "C7" in said
     assert sum(1 for q in corvo_side.questions if "only you apply" in q["question"]) == 3
+
+
+class Cut:
+    """The client's world with one tool out of order."""
+
+    def __init__(self, world, tool, message):
+        self.world, self.tool, self.message = world, tool, message
+
+    async def call(self, tool, **arguments):
+        if tool == self.tool:
+            raise WorldError(self.message)
+        return await self.world.call(tool, **arguments)
+
+
+async def test_an_outage_while_reading_the_policies_stops_the_order_instead_of_dropping_them(client_side):
+    cut = Cut(client_side.world, "policy_read", "HTTP 503: server is busy; retry shortly")
+
+    with pytest.raises(WorldError):
+        await Interview(cut, FollowUps(empty=True), client_side.log).run()
+
+    assert not client_side.questions
+
+
+async def test_a_world_without_policy_pages_is_still_interviewed(client_side):
+    cut = Cut(client_side.world, "policy_list", "unknown tool: policy_list")
+
+    talk = await Interview(cut, FollowUps(empty=True), client_side.log).run()
+
+    assert [e for e in talk.entries if e["kind"] == "person"]

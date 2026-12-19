@@ -115,3 +115,11 @@ async def test_a_released_app_learns_its_tools_through_a_slow_moment():
 
 def test_an_amount_in_a_refusal_is_not_taken_for_a_server_error():
     assert not transient(WorldError("exceeds_remaining: payments_refund: 502 is more than 500 remaining"))
+
+
+async def test_a_build_call_outlasts_an_outage_of_several_minutes():
+    server = Server(*[httpx.ReadTimeout("slow")] * 14, FINE)
+
+    assert await server.patient().call("policy_read") == {"title": "Larkspur"}
+
+    assert sum(server.waits) >= 300

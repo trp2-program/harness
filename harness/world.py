@@ -6,10 +6,9 @@ from runtime.world import WorldClient, WorldError, transient, wait_for
 __all__ = ["PatientWorld", "WorldClient", "WorldError"]
 log = logging.getLogger("harness.world")
 
-WAITS = (2, 4, 8, 16, 30)
-# the run is lost if these never arrive, so they are tried for about ten minutes
+# an outage of ten minutes must not cost the run
+WAITS = (2, 4, 8, 16, *(30,) * 15)
 REPORTS = ("mark_build_complete", "report_change_live")
-REPORT_WAITS = (*WAITS, *(30,) * 14)
 
 
 class PatientWorld(WorldClient):
@@ -20,15 +19,14 @@ class PatientWorld(WorldClient):
         self._sleep = sleep
 
     async def call(self, tool: str, **arguments) -> dict:
-        waits = REPORT_WAITS if tool in REPORTS else WAITS
-        return await self._patiently(tool, waits, lambda: super(PatientWorld, self).call(tool, **arguments))
+        return await self._patiently(tool, lambda: super(PatientWorld, self).call(tool, **arguments))
 
     async def list_tools(self) -> list[dict]:
-        return await self._patiently("tools/list", WAITS, super().list_tools)
+        return await self._patiently("tools/list", super().list_tools)
 
-    async def _patiently(self, name: str, waits, attempt):
+    async def _patiently(self, name: str, attempt):
         failed = False
-        for delay in (*waits, None):
+        for delay in (*WAITS, None):
             try:
                 return await attempt()
             except (WorldError, OSError) as e:

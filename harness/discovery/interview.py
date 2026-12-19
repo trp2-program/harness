@@ -9,7 +9,7 @@ from pathlib import Path
 
 from harness.discovery.checklist import BROAD, SOLO, TOPICS, Topic
 from harness.models.pool import NoCapacity
-from runtime.world import WorldClient, WorldError
+from runtime.world import WorldClient, WorldError, transient
 
 log = logging.getLogger("harness.discovery")
 REDIRECT = re.compile(
@@ -131,6 +131,8 @@ class Interview:
                     answer=_text(full.get("text")),
                 )
         except WorldError as e:
+            if transient(e):
+                raise  # a spec without the written rules is worse than an order to take up again
             log.warning("policy pages not read: %s", e)
 
     async def _cover(self, topic: Topic) -> None:
@@ -177,10 +179,10 @@ class Interview:
                     break
                 except WorldError as e:
                     log.warning("question to %s failed (attempt %d): %s", person["id"], attempt + 1, e)
+                    if attempt == 2 or transient(e):
+                        del self._answers[key]
+                        return ""
                     await asyncio.sleep(attempt)
-            else:
-                del self._answers[key]
-                return ""
         answer = _text(reply.get("answer") or reply.get("reply"))
         self._answers[key] = answer
         self._keep(
