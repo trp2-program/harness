@@ -433,14 +433,17 @@ async def test_answers_cut_off_still_count_against_the_cap():
     assert len(t.calls) <= 3
 
 
-def test_the_cap_counts_only_what_was_spent_after_it_was_set():
+def test_the_cap_counts_only_what_was_spent_after_it_was_set(tmp_path):
     from harness.models.config import build_pool
 
-    p = build_pool(env={"OPENROUTER_API_KEYS": "k"}, spent_usd=9.0)
+    config = tmp_path / "models.yaml"
+    config.write_text("routes: {}\ncap_usd: 1.30\ncap_counted_from_usd: 8.0\n")
+
+    p = build_pool(env={}, path=config, spent_usd=9.0)
 
     assert p.cap_usd == 1.30
-    assert round(p.spent_usd, 3) == round(9.0 - 8.671, 3)
-    assert build_pool(env={}, spent_usd=2.0).spent_usd == 0.0
+    assert p.spent_usd == 1.0
+    assert build_pool(env={}, path=config, spent_usd=2.0).spent_usd == 0.0
 
 
 async def test_a_model_that_times_out_twice_in_a_row_is_rested():

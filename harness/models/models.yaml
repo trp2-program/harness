@@ -42,9 +42,9 @@ prices:
   openrouter/xiaomi/mimo-v2.6-flash: {input: 0.14, output: 0.28}
   openrouter/qwen/qwen4-35b-a3b: {input: 0.03, output: 0.18}
 # hard cap on new spend, counted from the key's total when it was set; a call that could pass it is refused (D50)
-# 17 Dec 2026 (user): $1.40 from $7.553, so the key's total may not go past $8.953
-cap_usd: 1.30
-cap_counted_from_usd: 8.671
+# 19 Dec 2026: new key, starting at $0; what was left of the user's $1.30 from 18 Dec
+cap_usd: 1.07
+cap_counted_from_usd: 0.0
 # D58: in the sandbox only Sim Hours' gateway exists. Each role takes the offered models that match these, in order;
 # the examiner and referee skip the builder's family; the other voter seats take the next families
 sandbox:
