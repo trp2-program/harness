@@ -121,9 +121,30 @@ def percent(amount: int, pct: int) -> int:
     return share(amount, pct, 100)
 
 
+NAMELESS = {
+    "meal",
+    "item",
+    "thing",
+    "product",
+    "one",
+    "box",
+    "order",
+    "parcel",
+    "whole",
+    "entire",
+    "all",
+    "the",
+    "two",
+}
+
+
 def best_match(wanted: list[str], names: list[str]) -> int | None:
-    """Index of the one name the customer's words fit best; None when nothing or several fit equally."""
+    """Index of the one name the customer's words fit best; None when nothing or several fit equally.
+
+    Words that name nothing, such as "a meal", mean the only name there is."""
     said = {w for text in wanted for w in _words(text)}
+    if len(names) == 1 and said <= NAMELESS:
+        return 0
     scores = [len(said & _words(name)) / max(len(_words(name)), 1) for name in names]
     top = max(scores, default=0)
     return scores.index(top) if top > 0 and scores.count(top) == 1 else None

@@ -111,6 +111,8 @@ def test_best_match_wants_one_clear_winner():
     assert best_match(["hiking boots"], ["Hiking boots", "Rain jacket"]) == 0
     assert best_match(["jacket"], ["Rain jacket", "Down jacket"]) is None
     assert best_match(["stove"], ["Rain jacket"]) is None
+    assert best_match([], ["Rain jacket"]) == best_match(["1 x meal"], ["Rain jacket"]) == 0
+    assert best_match([], ["pot", "pan"]) is None
 
 
 def test_a_referee_call_without_arguments_is_read_as_empty():
