@@ -11,7 +11,7 @@ from harness.discovery.mold import Mold
 from harness.models.pool import Completion
 from runtime.contract import Reading
 from runtime.executor import Services, shape
-from runtime.helpers import cents, find, first_found, flat, moment, next_weekly, week_of
+from runtime.helpers import cents, count_said, find, first_found, flat, line_of, moment, next_weekly, week_of
 from runtime.world import WorldError
 
 
@@ -196,3 +196,14 @@ def test_a_field_of_the_reading_is_found_where_the_examiner_misplaces_it():
     assert _path('reading.details.get("items")', case) == "reading.items"
     assert _path("reading.details.items[0]", case) == "reading.items.0"
     assert _path("reading.details.week", case) == "reading.details.week"
+
+
+def test_the_line_a_customer_means_and_how_many_of_it():
+    lines = [{"item": "Chicken tagine", "price": "12.50"}, {"item": "Fish pie", "price": "9.00"}]
+
+    assert line_of(["the tagine"], lines) is lines[0]
+    assert line_of(["meal"], lines) is None
+    assert line_of(["meal"], lines[:1]) is lines[0]
+    assert line_of(["meal"], []) is None
+    said = (["3 x 12.50"], ["2 meals (at $9.00 each)"], ["two meals"], ["fish pie"], ["$12 curry"])
+    assert [count_said(words) for words in said] == [3, 2, 2, 1, 1]

@@ -34,7 +34,8 @@ PROMPT = (
     "software looks up or works out: whether a request is in time, an amount or a limit, what kind of customer or "
     "order it is, what an account lists. details: which of "
     "the listed arguments only the customer can give, such as a date, choice or address they name, and what it "
-    "holds. For a date or a week, say that a length of time, such as for three weeks, counts too. Add nothing the existing ones already cover: an empty list is the right answer when nothing is missing."
+    "holds. For a date or a week, say that a length of time, such as for three weeks, counts too. Add nothing "
+    "the existing ones already cover: an empty list is the right answer when nothing is missing."
 )
 
 

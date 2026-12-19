@@ -1,6 +1,6 @@
 """Writes the spec, the cases and one round of builds from a saved interview, with the real models.
 
-uv run --env-file .env python scripts/try_spec.py <interview.jsonl> <cases.json> <product logs> <output folder>
+python scripts/try_spec.py <interview.jsonl> <cases.json> <product logs> <output folder>
 cases.json is one the gate wrote for this client: it holds the client's tools.
 """
 

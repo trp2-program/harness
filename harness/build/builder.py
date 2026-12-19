@@ -78,7 +78,8 @@ answer read so far. Read with it through first_found(read, tool, argument, that 
 which tries each in turn. Keep the id that answered for the later call. Never ask the customer for an id or a fact a \
 service can give.
 - A price may be text: turn it into cents with the helper cents. The price of one item is on the order's lines when \
-the order has lines. Never make a call with an empty id or an amount of 0: hand the case to a person instead.
+the order has lines: find the line with the helper line_of, multiply by count_said, never above the line's qty, and \
+never use a price the customer states. Never make a call with an empty id or an amount of 0: hand the case to a person instead.
 - A week a service needs is written as week_of gives it, unless its description shows another form; work "next week" \
 or "for three weeks" out from event["virtual_now"], and never pass the customer's words as a week.
 - Allowed imports: datetime, math, re, decimal, runtime.contract, runtime.helpers, WorldError.

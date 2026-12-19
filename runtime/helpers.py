@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from runtime.world import WorldError
 
+NUMBERS = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -103,6 +104,21 @@ def best_match(wanted: list[str], names: list[str]) -> int | None:
     scores = [len(said & _words(name)) / max(len(_words(name)), 1) for name in names]
     top = max(scores, default=0)
     return scores.index(top) if top > 0 and scores.count(top) == 1 else None
+
+
+def line_of(words: list[str], lines: list[dict], name: str = "item") -> dict | None:
+    """The order line the customer means: the best name match, or any line when every line has one price."""
+    if (i := best_match(words, [str(line.get(name) or "") for line in lines])) is not None:
+        return lines[i]
+    return lines[0] if len({cents(line.get("price")) for line in lines}) == 1 else None
+
+
+def count_said(words: list[str]) -> int:
+    """How many of an item a customer names, as in "3 x curry" or "two meals"; 1 when they say none."""
+    said = " ".join(words).lower()
+    if found := re.search(r"(?<![\d.,€$£])(\d{1,2})\s*(?:x\b|×|[a-z]{3,})", said):
+        return max(int(found[1]), 1)
+    return next((n for n, word in enumerate(NUMBERS, 2) if re.search(rf"\b{word}\b", said)), 1)
 
 
 def _words(text: str) -> set[str]:
