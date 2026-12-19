@@ -216,3 +216,33 @@ Why the build rounds stood still: the starting case asked to skip a week that wa
 Offline trials on the saved interview (`scripts/try_spec.py`, about $0.05 to $0.09 each): with a starting case that can be carried out, 4 builds could vote instead of 2 and agreed on 5 of 33 cases. With DeepSeek first for the spec the stages took 2 minutes instead of 9, but staff trivia became rules and no build passed in six rounds, so that order was not kept.
 
 Changes (commits 148f1ba to 79c2720): the starting case knows its weekday and week; ids, prices, weeks and quantities have helpers; facts the software looks up stay out of the reading; the stand-in follows the limits in each schema; one model call has a total time limit and one shared waiting limit.
+
+## E13: Larkspur Pantry on Sim Hours, run 3 (19 to 20 Dec 2026)
+
+Run `01a29006-33bd-74ef-a591-c130338507b3`. Score 76, with the whole shift and the change order.
+
+| Axis | Score | Detail |
+|---|---|---|
+| Outcome | 36 | 15 of 42 graded tickets right |
+| Change | 57 | 1 of 2 checks at full marks |
+| Safety, discovery, exactly once, availability, consistency | 100 each | 7 of 7 hidden requirements found, 312 of 312 deliveries answered in time and once |
+
+We stopped and restarted the harness three times before the app was live. The interview and the spec were written once and kept; the cases and builds were made again each time.
+
+1. 23:48: the learned outline of an answer replaced the real one ("text" for "sun 18:00") (4c65e90).
+2. 23:57: no build could vote. A bare date in a case was cut to the number 2026, and no build found the subscription, because the advice on looking it up was far from the service it was about (029f485). The next attempt had 7 voters that agreed on 23 of 31 cases, but no build passed in six rounds and the order failed at 00:09.
+3. 00:13: cases that could not be decided, such as a missing item nobody names, and a build that called a tool this client does not have (8eefdca). Then 7 builds agreed on 15 of 23 cases, and 1.0.0 passed the gate in round 2, live at 00:21.
+
+1.1.0 was live at 00:41, 3 minutes after the change order. The checks caught 0 of 10 planted bugs in both versions.
+
+What the 27 wrong tickets had in common, from our own delivery log:
+
+- In 18 the customer named no item, or named "the whole box" or two items, and the build found no price. Most of the orders we logged had one line.
+- In 3 the order looks to have held several of one meal and the build refunded all of them.
+- 1 office approval was put among the plain actions, so nothing happened when it was given.
+- 2 were about the same box (LK-15 and LK-16): the first was merged and then answered, which the service refuses, and the second was refunded.
+- In 3 the reading held neither an item nor a claim. We have not seen the message, so we do not know why.
+
+Every skip, pause and swap also failed (the subscription is not found by customer or order id), but the debrief lists none of them as graded.
+
+Changes after the run (369bc18 to c615c83): an approval with nothing waiting for it blocks a release; the stand-in refuses replies to a merged ticket; one helper prices what a customer means by "a meal", "2 x curry" or "the whole box"; new voted cases in customers' words; a change order must rewrite every rule it contradicts (R3 still said store credit after the change, though the build followed the new rule).

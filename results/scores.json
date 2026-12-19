@@ -1,5 +1,5 @@
 {
-  "source": "Sim Hours run list (endpoint_runs), read 19 Dec 2026",
+  "source": "Sim Hours run list (endpoint_runs), read 20 Dec 2026",
   "runs": [
     {"run_id": "01a27f26-0563-740e-a655-66349188ec91", "scenario": "factory-contract-check", "score": 0},
     {"run_id": "01a27f40-366a-771f-88fc-ba35ccc02199", "scenario": "factory-contract-check", "score": 73},
@@ -12,6 +12,7 @@
     {"run_id": "01a28ed9-fa7b-73a9-bd0b-9f5720befe73", "scenario": "factory-contract-check", "score": 0},
     {"run_id": "01a28ef4-d21a-75ef-bda1-9336a489c548", "scenario": "halden-trail", "score": 98},
     {"run_id": "01a28f26-0ca6-7630-b9da-e1be577b8da6", "scenario": "larkspur-pantry", "score": 64, "note": "ended by us mid-shift"},
-    {"run_id": "01a28f71-66e1-748b-8075-99a40163f5fd", "scenario": "larkspur-pantry", "score": 70, "note": "harness restarted twice with fixes before the app was live"}
+    {"run_id": "01a28f71-66e1-748b-8075-99a40163f5fd", "scenario": "larkspur-pantry", "score": 70, "note": "harness restarted twice with fixes before the app was live"},
+    {"run_id": "01a29006-33bd-74ef-a591-c130338507b3", "scenario": "larkspur-pantry", "score": 76, "note": "harness restarted three times with fixes before the app was live"}
   ]
 }
