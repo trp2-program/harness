@@ -1,0 +1,15 @@
+{
+  "source": "Sim Hours run list (endpoint_runs), read 19 Dec 2026",
+  "runs": [
+    {"run_id": "01a27f26-0563-740e-a655-66349188ec91", "scenario": "factory-contract-check", "score": 0},
+    {"run_id": "01a27f40-366a-771f-88fc-ba35ccc02199", "scenario": "factory-contract-check", "score": 73},
+    {"run_id": "01a27f72-3316-7734-a1a5-9e10adc73fd6", "scenario": "factory-contract-check", "score": 100},
+    {"run_id": "01a27f8d-e143-709b-a38c-197c797cf613", "scenario": "halden-trail", "score": 78},
+    {"run_id": "01a2800f-f82b-7102-a109-011a305eb1fa", "scenario": "halden-trail", "score": 62},
+    {"run_id": "01a28045-8863-7450-8e98-e640bf460e1a", "scenario": "halden-trail", "score": 91, "submitted": "interim"},
+    {"run_id": "01a288a8-dac4-7411-83f1-adb0cf319407", "scenario": "factory-contract-check", "score": 85},
+    {"run_id": "01a288e2-888e-7308-b47a-bc865142da5c", "scenario": "factory-contract-check", "score": 100},
+    {"run_id": "01a28ed9-fa7b-73a9-bd0b-9f5720befe73", "scenario": "factory-contract-check", "score": 0},
+    {"run_id": "01a28ef4-d21a-75ef-bda1-9336a489c548", "scenario": "halden-trail", "score": 98}
+  ]
+}
