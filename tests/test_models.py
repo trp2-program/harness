@@ -484,3 +484,26 @@ async def test_a_call_kept_alive_without_an_answer_is_given_up():
 
     with pytest.raises(ModelUnavailable, match="no full answer"):
         await transport.complete("k", "m", [], None, 10)
+
+
+async def test_the_wait_for_busy_models_is_shared_by_one_call():
+    clock, slept = FakeClock(), []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+        clock.t += seconds
+
+    models = pool(
+        {
+            "free": FakeTransport({"k1": "limited", "k2": "limited", "k3": "limited"}),
+            "paid": FakeTransport({}),
+        },
+        [Scope("free", "k1"), Scope("free", "k2"), Scope("free", "k3"), Scope("paid", "k")],
+        {"discover": [Target("free", "a"), Target("paid", "b")]},
+        clock=clock,
+        patience_s={"discover": 60},
+        sleep=sleep,
+    )
+
+    assert (await models.complete("discover", MSG)).provider == "paid"
+    assert sum(slept) <= 62

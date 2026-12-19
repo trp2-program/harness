@@ -125,7 +125,7 @@ class ModelPool:
     async def complete(
         self, role: str, messages: list[dict], schema: dict | None = None, max_tokens: int = 1024
     ):
-        last, waited = None, {}
+        last, waited, tried = None, 0.0, set()
         choices = [(t, s) for t in self.routes[role] for s in self.scopes.get(t.provider, [])]
         while choices:
             target, scope = choices.pop(0)
@@ -151,12 +151,17 @@ class ModelPool:
                     **({"timeout_s": self.timeout_s[role]} if role in self.timeout_s else {}),
                 )
             except RateLimited as e:
-                self._cool_until[(scope.name, target.model)] = now + e.retry_after
+                choice = (target, scope.name)
+                # asked to wait long again right after waiting: the day's allowance is used up
+                spent = choice in tried and e.retry_after >= 30
+                rest = UNAVAILABLE_REST_S if spent else e.retry_after
+                self._cool_until[(scope.name, target.model)] = self.clock() + rest
                 last = scope.name
                 self.switches.append({"at": now, "role": role, "from": scope.name, "reason": str(e)})
-                choice = (target, scope.name)
-                if e.retry_after <= self.patience_s.get(role, 0) and waited.get(choice, 0) < 3:
-                    waited[choice] = waited.get(choice, 0) + 1
+                log.info("%s: %s is %s", role, target.model, e)
+                if not spent and waited + e.retry_after <= self.patience_s.get(role, 0):
+                    tried.add(choice)
+                    waited += e.retry_after
                     await self._sleep(e.retry_after + 0.5)
                     choices.insert(0, (target, scope))
                 continue
