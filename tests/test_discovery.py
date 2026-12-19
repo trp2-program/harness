@@ -153,6 +153,7 @@ class Reserved:
 
     people = [
         {"id": "dee", "display_name": "Dee", "role": "Kitchen operations"},
+        {"id": "tom", "display_name": "Tom", "role": "account-manager"},
         {"id": "ann", "display_name": "Ann", "role": "Accounts"},
     ]
     knows = {
@@ -161,8 +162,10 @@ class Reserved:
             "swap meal": "A swap may never bring in an allergen.",
             "out of date": "That page is old; the cutoff is per delivery day.",
         }),
+        "tom": ("I look after our office customers.", {"Above which": "At 09:00: Numbers grew again."}),
         "ann": ("I look after refunds and credits; office invoices.", {
             "office invoices": "Office invoices are credited, never refunded.",
+            "Above which exact amount": "Refunds of 300 or more need my approval.",
         }),
     }  # fmt: skip
 
@@ -187,4 +190,4 @@ async def test_people_are_asked_about_what_they_offer_what_the_services_do_and_o
 
     heard = {e["answer"] for e in talk.entries}
     for _, rules in Reserved.knows.values():
-        assert set(rules.values()) <= heard
+        assert set(rules.values()) <= heard | {"At 09:00: Numbers grew again."}

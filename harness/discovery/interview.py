@@ -22,6 +22,9 @@ OFFER = re.compile(r"\b(?:ask me about|i (?:look after|own|handle|approve|run|ma
 MAX_QUESTION = 500
 # questions kept for what the answers leave unclear
 KEPT_BACK = 5
+# a missed approval rule pays money nobody allowed, so these are asked until somebody really answers
+MUST_KNOW = ("money limits", "approval requests")
+SMALL_TALK = re.compile(r"^At \d\d:\d\d: ")
 MAX_OFFERS = 5
 FOLLOW_UPS = {
     "type": "object",
@@ -111,6 +114,9 @@ class Interview:
         await asyncio.gather(*(self._ask(p, INTRO, "intro") for p in people))
         await asyncio.gather(*(self._ask(p, BROAD, "broad") for p in people))
         await asyncio.gather(*(self._ask(p, SOLO, "solo") for p in people))
+        for topic in TOPICS:
+            if topic.name in MUST_KNOW:
+                await self._insist(topic)
         await self._ask_what_they_offer()
         await self._ask_about_actions()
         suggested = [(p, q) for p in people for q in (p.get("suggested_questions") or [])[:3]]
@@ -198,6 +204,16 @@ class Interview:
             answer = await self._ask(person, topic.question, topic.name)
             answered += bool(answer) and not REDIRECT.search(answer)
             if answered:
+                return
+
+    async def _insist(self, topic: Topic) -> None:
+        """Ask the people whose own words fit best, until one says more than they already had."""
+        about = f"{topic.name} {topic.question}"
+        fits = sorted(self.talk.people, key=lambda p: -len(_words(about) & _words(self._said(p))))
+        for person in fits[:3]:
+            said = self._said(person)
+            answer = await self._ask(person, topic.question, topic.name)
+            if answer and answer not in said and not REDIRECT.search(answer) and not SMALL_TALK.match(answer):
                 return
 
     async def _follow_up(self) -> None:
