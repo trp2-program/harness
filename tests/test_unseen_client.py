@@ -5,7 +5,15 @@ import json
 import pytest
 
 from harness.build.examiner import _path
-from harness.build.samples import guessed, learned, probe, said_in_full, within_reading, written_examples
+from harness.build.samples import (
+    guessed,
+    known_answers,
+    learned,
+    probe,
+    said_in_full,
+    within_reading,
+    written_examples,
+)
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
 from harness.models.pool import Completion
@@ -220,3 +228,14 @@ def test_the_stand_in_takes_what_the_services_own_schema_takes():
         world._validate("ask", {"amount": -1})
     with pytest.raises(WorldError, match="week is empty"):
         world._validate("ask", {"week": ""})
+
+
+def test_a_real_answer_wins_over_an_outline_logged_by_an_earlier_version():
+    probed = {"cutoffs": {"tue": "sun 18:00"}, "search": {"ids": []}}
+    logged = {"cutoffs": {"tue": "aaa 99:99"}, "search": {"ids": ["text"]}, "order": {"total": 1}}
+
+    assert known_answers(probed, logged) == {
+        "cutoffs": {"tue": "sun 18:00"},
+        "search": {"ids": ["text"]},
+        "order": {"total": 1},
+    }

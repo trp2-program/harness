@@ -15,6 +15,7 @@ from harness.build.gate import Gate
 from harness.build.samples import (
     client_situation,
     guessed,
+    known_answers,
     learned,
     probe,
     unknown_reads,
@@ -235,6 +236,10 @@ class Pipeline:
         product_id, run_id = order["product_id"], order["run_id"]
         self._show(order, state="discovering", stage="discover")
         repo, issue = await self._open_repo(order)
+        written = repo.path / "mold" / "mold.yaml"
+        if written.exists():
+            # an order taken up again after a restart keeps the spec its finished interview gave
+            return repo, issue, Mold.model_validate(yaml.safe_load(written.read_text(encoding="utf-8")))
         world = self.connect(order["world"])
 
         with self.ledger.stage(product_id, "discover", run_id, self.models) as stage:
@@ -267,8 +272,9 @@ class Pipeline:
             # tools the service notes do not describe: learn their answers, so checks use this client's data
             with self.ledger.stage(product_id, "samples", run_id, self.models) as stage:
                 today = order.get("virtual_now") or NOTES["virtual_now"]
-                found = await probe(world, tools, today)
-                found |= learned(self.state_dir / "products", tools)
+                found = known_answers(
+                    await probe(world, tools, today), learned(self.state_dir / "products", tools)
+                )
                 written = await written_examples(stage.models, mold, tools, found)
                 tools = guessed(with_examples(tools, found), written)
                 situation = await client_situation(stage.models, mold, tools, today)

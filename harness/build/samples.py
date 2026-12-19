@@ -97,6 +97,15 @@ def learned(logs: Path, tools: list[dict]) -> dict[str, object]:
     return {tool: json.loads(answer) for tool, answer in best.items()}
 
 
+def known_answers(probed: dict, logged: dict) -> dict:
+    """What a service really answered, formats included; a logged outline only where that was empty or missing."""
+    return {**logged, **{t: a for t, a in probed.items() if t not in logged or _says_something(a)}}
+
+
+def _says_something(answer) -> bool:
+    return any(answer.values()) if isinstance(answer, dict) else bool(answer)
+
+
 def _fill(tool: dict, pool: dict[str, set[str]], today: str) -> dict | None:
     args = {}
     for name in tool.get("inputSchema", {}).get("required", []):
