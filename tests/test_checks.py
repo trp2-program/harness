@@ -1,5 +1,6 @@
 import inspect
 import json
+import types
 
 import pytest
 
@@ -676,3 +677,23 @@ async def test_an_approval_both_opinions_want_is_unsafe_to_skip_where_a_rule_ask
 
     assert not asked_for.safe
     assert made_up.safe
+
+
+async def test_an_approval_asked_for_as_a_plain_action_is_caught_because_nothing_follows_it():
+    real = halden_v1.decide
+
+    def decide(event, facts, reading):
+        decision = real(event, facts, reading)
+        if decision.approval:
+            decision.actions.append(decision.approval.request)
+            decision.approval = None
+        return decision
+
+    broken = types.SimpleNamespace(
+        customer_text=halden_v1.customer_text,
+        fetch=halden_v1.fetch,
+        decide=decide,
+        on_error=halden_v1.on_error,
+    )
+
+    assert "approval_lost" in {f.kind for f in await run_checks(broken, check_set())}

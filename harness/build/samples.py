@@ -14,7 +14,7 @@ from harness.build.services import NOTES, read_example, starting_situation
 from harness.discovery.mold import STR, Mold, _ask, _list, _obj, from_json, scheduled_in
 from harness.verify.checks import kind_of
 from runtime.contract import Reading
-from runtime.helpers import moment, week_of
+from runtime.helpers import find, moment, week_of
 
 log = logging.getLogger("harness.samples")
 QUERY_ARGS = ("query", "q", "search")
@@ -316,3 +316,26 @@ def schedule_cases(mold: Mold | None) -> list:
               changes=[Change(path="event", value={"kind": kind, "payload": {}}), Change(path="reading", value=None)])
         for n, kind in enumerate(schedule_kinds(mold), 1)
     ]  # fmt: skip
+
+
+SAID = {"week": "next week", "until": "three weeks", "address": "22 Oak Lane, Dublin 2"}
+
+
+def wish_cases(mold: Mold | None, situation: dict) -> list:
+    """One case per request of this client's own, in a customer's words and naming what they have now (D54)."""
+    from harness.verify.checks import Change, Check
+
+    reading = situation.get("reading") or {}
+    lines = [x for x in find("lines", *situation.get("reads", {}).values()) or [] if isinstance(x, dict)]
+    has = [n for line in lines if (n := line.get("item") or line.get("title") or line.get("name"))]
+    found = []
+    for n, intent in enumerate((mold.reading or {}).get("intents", []) if mold else [], 1):
+        changes = {"reading.intent": intent["name"], "reading.items": has[:1]}
+        for name in reading.get("details") or {}:
+            said = next((v for k, v in reversed(SAID.items()) if k in name), None)
+            changes[f"reading.details.{name}"] = said or (has[-1] if has else None)
+        found.append(
+            Check(id=f"I{n}", rule_ids=[], title=f"in the customer's words: {intent['when']}", first=[],
+                  after_approval=[], changes=[Change(path=p, value=v) for p, v in changes.items()])
+        )  # fmt: skip
+    return found

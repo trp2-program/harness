@@ -12,7 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from harness.build.examiner import second_opinion
-from harness.build.samples import schedule_cases
+from harness.build.samples import schedule_cases, wish_cases
 from harness.build.services import common_cases
 from harness.discovery.mold import Mold
 from harness.verify.checks import WORDED, Call, Check, CheckSet, Failure, compare, kind_of, stated
@@ -162,7 +162,12 @@ class Gate:
         """Blind builds vote on every case: what most of them do becomes what the case requires (D54).
 
         When builds come from more than one model, the agreeing builds must too (D57)."""
-        cases = [*self.checks.checks, *common_cases(self.checks.situation), *schedule_cases(self.mold)]
+        cases = [
+            *self.checks.checks,
+            *common_cases(self.checks.situation),
+            *wish_cases(self.mold, self.checks.situation),
+            *schedule_cases(self.mold),
+        ]
         trial = self.folder / "cases.json"
         trial.write_text(self.checks.model_copy(update={"checks": cases}).model_dump_json(), encoding="utf-8")
         # the same file twice is one opinion, not two

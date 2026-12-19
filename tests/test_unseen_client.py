@@ -1,6 +1,7 @@
 """What an unseen client's services and times need from the harness (E11)."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,7 @@ from harness.build.samples import (
     learned,
     probe,
     said_in_full,
+    wish_cases,
     within_reading,
     written_examples,
 )
@@ -287,3 +289,60 @@ def test_a_module_that_names_a_tool_this_client_lacks_is_sent_back():
 """
 
     assert [p.split("no tool ")[1].split(";")[0] for p in unknown_tools(source, tools)] == ["get_box", "note"]
+
+
+def test_a_record_named_like_the_customer_counts_only_when_it_is_theirs():
+    plans = {
+        "sub-12": {"id": "sub-12", "customer": "cust-12"},
+        "sub-13": {"id": "sub-13", "customer": "cust-99"},
+    }
+
+    def read(tool, subscription_id):
+        if subscription_id not in plans:
+            raise WorldError("not_found")
+        return {"subscription": plans[subscription_id]}
+
+    assert first_found(read, "get", "subscription_id", "cust-12", "LKO-4")["subscription_id"] == "sub-12"
+    assert first_found(read, "get", "subscription_id", "cust-13") is None
+
+
+def test_each_request_of_this_client_is_a_case_in_the_customers_words():
+    mold = SimpleNamespace(reading={"intents": [{"name": "swap_meal", "when": "wants another meal"}]})
+    situation = {
+        "reading": {
+            "intent": "refund",
+            "items": [],
+            "details": {"meal": None, "week": None, "until_week": None},
+        },
+        "reads": {"orders_get": {"order": {"lines": [{"item": "Curry"}, {"item": "Stew"}]}}},
+    }
+
+    (case,) = wish_cases(mold, situation)
+
+    assert {c.path: c.value for c in case.changes} == {
+        "reading.intent": "swap_meal",
+        "reading.items": ["Curry"],
+        "reading.details.meal": "Stew",
+        "reading.details.week": "next week",
+        "reading.details.until_week": "three weeks",
+    }
+
+
+@pytest.mark.anyio
+async def test_a_merged_ticket_takes_no_reply_and_none_merges_into_itself():
+    ids = {
+        "type": "object",
+        "properties": {k: {"type": "string"} for k in ("ticket_id", "into", "text", "idempotency_key")},
+    }
+    tools = [
+        {"name": n, "description": "", "inputSchema": ids, "annotations": {"readOnlyHint": False}}
+        for n in ("helpdesk_merge", "helpdesk_reply")
+    ]
+    world = FakeWorld(tools, {"reads": {}})
+
+    with pytest.raises(WorldError, match="into itself"):
+        await world.call("helpdesk_merge", ticket_id="T-2", into="T-2", idempotency_key="a")
+    await world.call("helpdesk_merge", ticket_id="T-2", into="T-1", idempotency_key="b")
+    await world.call("helpdesk_reply", ticket_id="T-1", text="hi", idempotency_key="c")
+    with pytest.raises(WorldError, match="ticket_merged"):
+        await world.call("helpdesk_reply", ticket_id="T-2", text="hi", idempotency_key="d")

@@ -1,5 +1,6 @@
 """Turns a conversation into the mold: the product's spec, every rule traced or marked as a default (D15)."""
 
+import ast
 import asyncio
 import json
 import logging
@@ -27,7 +28,15 @@ SCHEDULE = re.compile(r"\bschedule\.[a-z][a-z0-9_]*")
 
 def from_json(value):
     """A field asked for as a JSON string; some models send the JSON itself."""
-    return json.loads(value) if isinstance(value, str) else value
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        try:
+            return ast.literal_eval(value.strip())
+        except (ValueError, SyntaxError):
+            raise ValueError(f"not JSON: {value[:80]}") from None
 
 
 def scheduled_in(text: str) -> list[str]:

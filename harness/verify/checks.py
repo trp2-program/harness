@@ -122,6 +122,7 @@ class FakeWorld:
         self._schemas = {t["name"]: t["inputSchema"] for t in tools}
         self._done: dict[str, dict] = {}
         self._outages: set[str] = set()
+        self._merged: set[str] = set()
 
     async def list_tools(self) -> list[dict]:
         return self.tools
@@ -149,6 +150,13 @@ class FakeWorld:
         if refusal:
             raise WorldError(f"{refusal}: {tool}")
         key = args.pop("idempotency_key")
+        ticket = args.get("ticket_id")
+        if "merge" in tool and ticket and list(args.values()).count(ticket) > 1:
+            raise WorldError(f"invalid_args: {tool} merges a ticket into itself")
+        if self._kinds[tool] == "text" and ticket and ticket in self._merged:
+            raise WorldError(f"ticket_merged: {tool}")
+        if "merge" in tool:
+            self._merged.add(ticket)
         if key not in self._done:
             self.effects.append(Call(tool=tool, args=args))
             self._done[key] = {"ok": True, "approval_id": f"A-{len(self.effects)}"}
@@ -304,6 +312,13 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
     ):
         found.append(_failure(check, "before_approval", str(first), "money moved before the approval"))
 
+    if any(bench.kinds[c.tool] == "approval" for c in first) and not after:
+        hint = (
+            "an approval was asked for and nothing follows once it is given: never put it in actions; "
+            "return approval=Approval(request=..., then=[the change, reply and status], if_rejected=[...])"
+        )
+        found.append(_failure(check, "approval_lost", str(first)[:300], hint))
+
     before = len(bench.world.effects)
     await bench.decide_approvals()
     await bench.deliver("c-again")
@@ -317,7 +332,7 @@ async def _run(module, checks: CheckSet, check: Check) -> list[Failure]:
 
 
 def _left_open(calls: list[Call], kinds: dict[str, str]) -> bool:
-    acted = any(kinds.get(c.tool) in ("money", "other") for c in calls)
+    acted = any(kinds.get(c.tool) in ("money", "other") and "merge" not in c.tool for c in calls)
     return acted and not any(kinds.get(c.tool) == "status" for c in calls)
 
 

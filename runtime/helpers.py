@@ -62,15 +62,34 @@ def find(name: str, *answers):
 def first_found(read, tool: str, argument: str, *ids) -> dict | None:
     """The first answer, flat, to reading tool with each id in turn; None when the service knows none.
 
-    The answer's own id is under the argument's name, whichever id found it.
+    The answer's own id is under the argument's name, whichever id found it. Ids named the same way are tried
+    last, and such a record counts only when it says it belongs to one of the ids given.
     """
-    for one in dict.fromkeys(i for i in ids if i):
+    given = list(dict.fromkeys(i for i in ids if i))
+    for one in [*given, *_named_alike(argument, given)]:
         try:
             answer = flat(read(tool, **{argument: one}))
         except WorldError:
             continue
+        if one not in given and not {v for v in answer.values() if isinstance(v, str)} & set(given):
+            continue
         return {**answer, argument: answer.get(argument) or answer.get("id") or one}
     return None
+
+
+def _named_alike(argument: str, ids: list[str]) -> list[str]:
+    """cust-12 suggests sub-12 for a subscription_id, and LKO-12, an order, suggests LKS-12."""
+    word = argument.removesuffix("_id")
+    found = []
+    for one in ids:
+        head, dash, rest = str(one).partition("-")
+        if not dash:
+            continue
+        if head.islower():
+            found += [f"{word[:3]}-{rest}", f"{word}-{rest}"]
+        elif len(head) > 2 and head.endswith("O"):
+            found.append(f"{head[:-1]}{word[0].upper()}-{rest}")
+    return list(dict.fromkeys(found))
 
 
 def cents(price) -> int | None:

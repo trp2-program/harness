@@ -83,15 +83,22 @@ class Services:
     async def read(self, tool: str, **args) -> dict:
         if tool in await self.mutating_tools():
             raise PermissionError(f"{tool} changes something; a module may only read while fetching")
-        answer = await self._call(tool, args)
+        try:
+            answer = await self._call(tool, args)
+        except WorldError as e:
+            self._note(
+                {"read_refused": tool, "asked": shape(args), "answer": re.sub(r"\d", "9", str(e))[:200]}
+            )
+            raise
         self._note_shape(tool, answer)
         return answer
 
     def _note_shape(self, tool: str, answer: dict) -> None:
         """One log line for each new shape, so that the next build knows what this service really answers."""
-        line = json.dumps(
-            {"shape_of": tool, "described": self._described.get(tool, ""), "answer": shape(answer)}
-        )
+        self._note({"shape_of": tool, "described": self._described.get(tool, ""), "answer": shape(answer)})
+
+    def _note(self, entry: dict) -> None:
+        line = json.dumps(entry)
         if line not in self._shapes and len(self._shapes) < 200:
             self._shapes.add(line)
             print(line, flush=True)
