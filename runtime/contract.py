@@ -54,6 +54,11 @@ class Reading(BaseModel):
     details: dict[str, str] = Field(default_factory=dict)
     instruction_like_text: bool = False
 
+    @field_validator("intent", mode="before")
+    @classmethod
+    def _some_intent(cls, intent):
+        return intent or "other"
+
     @field_validator("items", mode="before")
     @classmethod
     def _named(cls, items):

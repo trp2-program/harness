@@ -56,6 +56,7 @@ class Conversation:
     brief: str
     people: list[dict]
     entries: list[dict] = field(default_factory=list)
+    setting: str = ""
 
     def as_text(self) -> str:
         """Every distinct answer once, with the id to cite."""
@@ -104,7 +105,7 @@ class Interview:
         scenario = view.get("scenario") or {}
         brief = _text(view.get("brief")) or self.brief or _text(scenario.get("instruction_md"))
         name = view.get("client_name") or self.client_name or scenario.get("title", "")
-        self.talk = Conversation(name, brief, people)
+        self.talk = Conversation(name, brief, people, setting=_text(scenario.get("instruction_md")))
         self._resume()
         await self._read_policies()
         await asyncio.gather(*(self._ask(p, INTRO, "intro") for p in people))

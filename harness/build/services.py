@@ -44,6 +44,10 @@ def as_text(tools: list[dict], schedules: list[str] | tuple = ()) -> str:
         if kind == "read":
             known = NOTES["reads"].get(name, {})
             note = known.get("note") or _own_words(tool)
+            if tool.get("guessed"):
+                note = (
+                    f"GUESSED: the real answer may sit inside one key, so read it as flat(read(...)). {note}"
+                )
             lines.append(f"READ {name}({args}) -> {json.dumps(read_example(tool))}  {note}".strip())
         else:
             lines.append(f"WRITE {name}({args})  {_write_note(tool) or _own_words(tool)}".strip())

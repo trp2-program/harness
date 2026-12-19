@@ -142,6 +142,8 @@ class Runtime:
             _TRACE.get({})["reading"] = reading.model_dump()
         facts = await asyncio.to_thread(self.module.fetch, event, reading, read)
         decision = self.module.decide(event, facts, reading)
+        if "helpdesk_note" not in await self.services.mutating_tools():
+            return decision
         return _note_instructions(event, reading, decision)
 
     async def _read(self, text: str) -> Reading | None:

@@ -1,5 +1,7 @@
 import asyncio
 import hashlib
+import json
+import re
 
 from runtime.contract import Action
 from runtime.world import WorldError, transient, wait_for
@@ -15,6 +17,17 @@ def idempotency_key(product_id: str, tool: str, parts: list[str]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:40]
 
 
+def shape(value):
+    """The names and nesting of an answer, without its values; only dates stay, for their format."""
+    if isinstance(value, dict):
+        return {k: shape(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [shape(v) for v in value[:1]]
+    if isinstance(value, str):
+        return value if re.match(r"\d{4}-\d\d-\d\d", value) else "text"
+    return value if value is None or isinstance(value, bool) else 1
+
+
 class Services:
     """World services with retries; `read` refuses tools that change something."""
 
@@ -24,10 +37,13 @@ class Services:
         self.retries = retries
         self.backoff_s = backoff_s
         self._mutating: set[str] | None = None
+        self._described: dict[str, str] = {}
+        self._shapes: set[str] = set()
 
     async def mutating_tools(self) -> set[str]:
         if self._mutating is None:
             tools = await self._patiently(self.world.list_tools)
+            self._described = {t["name"]: t.get("description", "") for t in tools}
             self._mutating = {
                 t["name"]
                 for t in tools
@@ -59,7 +75,18 @@ class Services:
     async def read(self, tool: str, **args) -> dict:
         if tool in await self.mutating_tools():
             raise PermissionError(f"{tool} changes something; a module may only read while fetching")
-        return await self._call(tool, args)
+        answer = await self._call(tool, args)
+        self._note_shape(tool, answer)
+        return answer
+
+    def _note_shape(self, tool: str, answer: dict) -> None:
+        """One log line for each new shape, so that the next build knows what this service really answers."""
+        line = json.dumps(
+            {"shape_of": tool, "described": self._described.get(tool, ""), "answer": shape(answer)}
+        )
+        if line not in self._shapes and len(self._shapes) < 200:
+            self._shapes.add(line)
+            print(line, flush=True)
 
     async def act(self, action: Action) -> dict:
         args = dict(action.args)

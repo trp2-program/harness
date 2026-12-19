@@ -8,6 +8,7 @@ builders see that client's data, not Halden's.
 import asyncio
 import json
 import logging
+from pathlib import Path
 
 from harness.build.services import NOTES, read_example, starting_situation
 from harness.discovery.mold import STR, Mold, _ask, _list, _obj, from_json, scheduled_in
@@ -16,6 +17,8 @@ from runtime.contract import Reading
 
 log = logging.getLogger("harness.samples")
 QUERY_ARGS = ("query", "q", "search")
+# a search answers in its real shape even when it finds nobody
+WHOSE_ARGS = (*QUERY_ARGS, "customer", "customer_id", "email")
 
 
 def blank_reading(mold: Mold) -> dict:
@@ -35,7 +38,8 @@ def within_reading(reading: dict, mold: Mold) -> dict:
     kept = {k: v for k, v in reading.items() if k not in ("claims", "details")}
     kept["claims"] = {k: v for k, v in reading.get("claims", {}).items() if k in blank["claims"]}
     if "details" in blank:
-        kept["details"] = {k: v for k, v in (reading.get("details") or {}).items() if k in blank["details"]}
+        given = {k: v for k, v in (reading.get("details") or {}).items() if k in blank["details"]}
+        kept["details"] = {**blank["details"], **given}
     return kept
 
 
@@ -63,8 +67,33 @@ async def probe(world, tools: list[dict], today: str, rounds: int = 3) -> dict[s
             progress = True
         if not progress:
             break
+    for tool in waiting:
+        needed = tool.get("inputSchema", {}).get("required", [])
+        if tool["name"] not in found and needed and all(a in WHOSE_ARGS for a in needed):
+            try:
+                found[tool["name"]] = await world.call(tool["name"], **dict.fromkeys(needed, "nobody"))
+            except Exception as e:  # noqa: BLE001 - a refused probe only means no sample
+                log.info("probe %s refused: %s", tool["name"], e)
     log.info("probed %s of %s unknown read tools: %s", len(found), len(waiting), sorted(found))
     return found
+
+
+def learned(logs: Path, tools: list[dict]) -> dict[str, object]:
+    """The fullest answer running products have logged for each unknown read tool that is described the same."""
+    wanted = {(t["name"], t.get("description", "")) for t in unknown_reads(tools)}
+    best: dict[str, str] = {}
+    for path in sorted(logs.glob("*/*.log")):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.startswith('{"shape_of"'):
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            tool, answer = entry["shape_of"], json.dumps(entry["answer"])
+            if (tool, entry["described"]) in wanted and len(answer) > len(best.get(tool, "")):
+                best[tool] = answer
+    return {tool: json.loads(answer) for tool, answer in best.items()}
 
 
 def _fill(tool: dict, pool: dict[str, set[str]], today: str) -> dict | None:
@@ -150,6 +179,11 @@ async def written_examples(models, mold: Mold, tools: list[dict], found: dict, s
 
 def with_examples(tools: list[dict], examples: dict) -> list[dict]:
     return [{**t, "example": examples[t["name"]]} if t["name"] in examples else t for t in tools]
+
+
+def guessed(tools: list[dict], written: dict) -> list[dict]:
+    """Examples a model wrote, marked so that a builder does not rely on their nesting."""
+    return [{**t, "guessed": True} if t["name"] in written else t for t in with_examples(tools, written)]
 
 
 SITUATION_SCHEMA = _obj(

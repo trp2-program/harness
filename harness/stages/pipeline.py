@@ -12,7 +12,15 @@ import yaml
 from harness.build.builder import BuildError, write_module, write_plan
 from harness.build.examiner import write_checks
 from harness.build.gate import Gate
-from harness.build.samples import client_situation, probe, unknown_reads, with_examples, written_examples
+from harness.build.samples import (
+    client_situation,
+    guessed,
+    learned,
+    probe,
+    unknown_reads,
+    with_examples,
+    written_examples,
+)
 from harness.build.services import NOTES, service_tools
 from harness.deploy.supervisor import release_folder, runtime_pin, vendor_runtime
 from harness.discovery.interview import Interview
@@ -260,8 +268,9 @@ class Pipeline:
             with self.ledger.stage(product_id, "samples", run_id, self.models) as stage:
                 today = order.get("virtual_now") or NOTES["virtual_now"]
                 found = await probe(world, tools, today)
-                found |= await written_examples(stage.models, mold, tools, found)
-                tools = with_examples(tools, found)
+                found |= learned(self.state_dir / "products", tools)
+                written = await written_examples(stage.models, mold, tools, found)
+                tools = guessed(with_examples(tools, found), written)
                 situation = await client_situation(stage.models, mold, tools, today)
         (repo.path / "app").mkdir(parents=True, exist_ok=True)
         (repo.path / "app" / "services.json").write_text(json.dumps(tools, indent=1), encoding="utf-8")

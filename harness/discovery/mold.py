@@ -202,7 +202,7 @@ async def write_mold(
         decisions=rest.get("decisions", []),
         success=success,
         findings=[*missing, *check_money(money)],
-        events=scheduled_in(f"{talk.brief}\n{talk.as_text()}"),
+        events=scheduled_in(f"{talk.brief}\n{talk.setting}\n{talk.as_text()}"),
     )
 
 
