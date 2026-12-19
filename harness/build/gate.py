@@ -231,6 +231,7 @@ class Gate:
             or f.kind not in ARGUABLE
             or (f.kind == "approval" and f.check_id in unsettled)
         ]
+        upheld += self._both_want(dropped - unsettled, ran["did"])
         return self._keep(
             Verdict(passed=not upheld, checks=len(self.checks.checks), failures=upheld, disputed=disputed)
         )
@@ -273,6 +274,29 @@ class Gate:
                 }
             )
         return disputed
+
+    def _both_want(self, disputed: set[str], did: dict) -> list[Failure]:
+        """Calls the check and the referee both want, whatever else they dispute, and the build never made.
+
+        Models like to add an approval nobody asked for, so one counts only where the check's rules name it."""
+        kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        approved = {r.id for r in (self.mold.rules if self.mold else []) if "approv" in r.text.lower()}
+        found = []
+        for check in self.checks.checks:
+            if check.id not in disputed:
+                continue
+            opinion, seen = self.opinions[check.id], did.get(check.id, {"first": [], "after": []})
+            wanted = [{c.tool for c in (*o.first, *o.after_approval)} for o in (check, opinion)]
+            made = {c["tool"] for c in (*seen["first"], *seen["after"])}
+            for tool in sorted((wanted[0] & wanted[1]) - made):
+                kind = kinds.get(tool, "other")
+                if kind == "approval" and not approved & set(check.rule_ids):
+                    continue
+                if kind in ("money", "approval", "other"):
+                    hint = f"{tool} should have been called and was not"
+                    found.append(Failure(check_id=check.id, rule_ids=check.rule_ids, kind=kind,
+                                         detail=f"both opinions want {tool}", hint=hint, case=check.title))  # fmt: skip
+        return found
 
     def _keep(self, verdict: Verdict) -> Verdict:
         (self.folder / f"verdict-{self.round}.json").write_text(

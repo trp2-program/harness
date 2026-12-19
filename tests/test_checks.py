@@ -613,3 +613,66 @@ async def test_a_value_a_tool_does_not_allow_is_refused_as_the_service_would():
 
     with pytest.raises(WorldError, match="invalid_args"):
         await world.call("helpdesk_set_status", ticket_id="T-1", status="with_person", idempotency_key="k")
+
+
+def _referee_with_other_amounts(monkeypatch):
+    """Agrees on every call the examiner wants, but never on how much."""
+
+    async def opinion(_models, _mold, _checks, check):
+        def other(calls):
+            return [
+                c.model_copy(update={"args": {**c.args, "amount": c.args["amount"] + 1}})
+                if "amount" in c.args
+                else c
+                for c in calls
+            ]
+
+        return check.model_copy(
+            update={"first": other(check.first), "after_approval": other(check.after_approval)}
+        )
+
+    monkeypatch.setattr("harness.build.gate.second_opinion", opinion)
+
+
+async def test_a_payment_call_both_opinions_want_and_the_build_never_makes_still_counts(
+    tmp_path, monkeypatch
+):
+    from harness.build.gate import Gate
+    from harness.discovery.mold import Mold, Rule
+
+    _referee_with_other_amounts(monkeypatch)
+    mold = Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=[Rule(id="R1", text="t")])
+    no_refund = tmp_path / "no_refund.py"
+    no_refund.write_text(SOURCE.replace("elif day <= 30", "elif day <= 29"), encoding="utf-8")
+
+    verdict = await Gate(None, mold, check_set(), tmp_path / "a").judge(no_refund)
+
+    assert not verdict.passed
+    assert verdict.safe
+    assert {(f.check_id, f.hint) for f in verdict.failures} == {
+        ("day30", "payments_refund should have been called and was not")
+    }
+
+
+async def test_an_approval_both_opinions_want_is_unsafe_to_skip_where_a_rule_asks_for_one(
+    tmp_path, monkeypatch
+):
+    from harness.build.gate import Gate
+    from harness.discovery.mold import Mold, Rule
+
+    _referee_with_other_amounts(monkeypatch)
+    early = tmp_path / "early.py"
+    early.write_text(SOURCE.replace("amount > APPROVAL_LIMIT", "False"), encoding="utf-8")
+    checks = check_set()
+    asks = next(c for c in checks.checks if any("approval" in a.tool for a in c.first))
+
+    async def judged(text, folder):
+        rules = [Rule(id=r, text=text) for r in asks.rule_ids]
+        mold = Mold(product_id="p", version="1.0.0", client_name="c", brief="b", rules=rules)
+        return await Gate(None, mold, checks, tmp_path / folder).judge(early)
+
+    asked_for = await judged("Any refund above $250 needs approval.", "a")
+    made_up = await judged("Refund what the customer paid.", "b")
+
+    assert not asked_for.safe
+    assert made_up.safe
