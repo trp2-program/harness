@@ -1,7 +1,7 @@
 """Writes the spec, the cases and the builds from a saved interview, with the real models.
 
-python scripts/try_spec.py <interview.jsonl> <cases.json> <product logs> <output folder>
-cases.json is one the gate wrote for this client: it holds the client's tools.
+python scripts/try_spec.py <interview.jsonl> <cases.json> <product logs> <output folder> [mold.yaml]
+cases.json is one the gate wrote for this client: it holds the client's tools. With a mold, no new spec is written.
 """
 
 import asyncio
@@ -10,19 +10,21 @@ import logging
 import sys
 from pathlib import Path
 
+import yaml
+
 from harness.build.builder import write_module, write_plan
 from harness.build.examiner import write_checks
 from harness.build.gate import Gate
 from harness.build.samples import client_situation, guessed, learned, with_examples, written_examples
 from harness.discovery.interview import Conversation
-from harness.discovery.mold import write_mold
+from harness.discovery.mold import Mold, write_mold
 from harness.discovery.vocabulary import reading_for
 from harness.models.config import build_pool, panel_seats
 
 ROUNDS = 6
 
 
-async def main(interview: Path, cases: Path, logs: Path, out: Path) -> None:
+async def main(interview: Path, cases: Path, logs: Path, out: Path, spec: Path | None = None) -> None:
     entries = [json.loads(line) for line in interview.read_text(encoding="utf-8").splitlines()]
     saved = json.loads(cases.read_text(encoding="utf-8"))
     tools = [{k: v for k, v in t.items() if k not in ("example", "guessed")} for t in saved["tools"]]
@@ -32,10 +34,14 @@ async def main(interview: Path, cases: Path, logs: Path, out: Path) -> None:
     talk = Conversation("Trial", "", [], entries=entries, setting="schedule.packing_report")
     models = build_pool()
 
-    mold = await write_mold(models, talk, "trial")
+    if spec:
+        mold = Mold.model_validate(yaml.safe_load(spec.read_text(encoding="utf-8")))
+    else:
+        mold = await write_mold(models, talk, "trial")
     for rule in mold.rules:
         print(rule.id, "DEFAULT" if rule.default else "", rule.text)
-    mold.reading = await reading_for(models, mold, tools)
+    if not spec:
+        mold.reading = await reading_for(models, mold, tools)
     print("READING", json.dumps(mold.reading))
     written = await written_examples(models, mold, tools, found)
     print("WRITTEN", json.dumps(written))
@@ -88,4 +94,4 @@ async def main(interview: Path, cases: Path, logs: Path, out: Path) -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("harness").setLevel(logging.INFO)
-    asyncio.run(main(*map(Path, sys.argv[1:5])))
+    asyncio.run(main(*map(Path, sys.argv[1:6])))
