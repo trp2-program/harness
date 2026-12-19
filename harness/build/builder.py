@@ -78,16 +78,15 @@ a service gives its own cutoffs or limits, they decide, not a rounder number in 
 answer read so far. Read with it through first_found(read, tool, argument, that id, the customer's id, the order id), \
 which tries each in turn, and take the id for the later call from its answer, under the argument's name. Never ask the customer for an id or a fact a \
 service can give.
-- A price may be text: turn it into cents with the helper cents. The price of one item is on the order's lines when \
-the order has lines: find the line with the helper line_of, multiply by count_said, never above the line's qty, and \
-never use a price the customer states. Never make a call with an empty id or an amount of 0: hand the case to a person instead.
+- A price may be text: turn it into cents with the helper cents. When the order has lines, the items a customer means \
+are asked_for(reading.items, lines) and what they cost is asked_price(reading.items, lines): a line's price is for one \
+of it, qty is how many were bought, and a customer who reports one is paid for one. When asked_price is None, ask the \
+customer which item it was. Never use a price the customer states. Never make a call with an empty id or an amount of 0: hand the case to a person instead.
 - A week a service needs is written as week_of gives it, unless its description shows another form; work "next week" \
 or "for three weeks" out from event["virtual_now"], and never pass the customer's words as a week.
 - An approval for a change that moves no money asks for an amount of 0.
 - When reading.intent asks to change a plan or an order (skip, pause, swap, cancel, a new address) and no claim is \
 true, take the change path whatever reading.items holds: the items name what the customer has now, not a problem.
-- A problem with the whole order ("the whole box", "everything") concerns every line: add up what was paid for them. \
-When no item is named and the order has one line, it is that line; with several, ask which.
 - After merging a ticket, act on the ticket it was merged into: a merged ticket takes no reply.
 - Allowed imports: datetime, math, re, decimal, runtime.contract, runtime.helpers, WorldError. Never getattr, \
 setattr or a name with double underscores: the file is refused.

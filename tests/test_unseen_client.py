@@ -11,6 +11,7 @@ from harness.build.samples import (
     guessed,
     known_answers,
     learned,
+    line_cases,
     probe,
     said_in_full,
     wish_cases,
@@ -20,10 +21,22 @@ from harness.build.samples import (
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
 from harness.models.pool import Completion
-from harness.verify.checks import Check, FakeWorld
+from harness.verify.checks import Check, FakeWorld, situation_for
 from runtime.contract import Reading
 from runtime.executor import Services, shape
-from runtime.helpers import cents, count_said, find, first_found, flat, line_of, moment, next_weekly, week_of
+from runtime.helpers import (
+    asked_for,
+    asked_price,
+    cents,
+    count_said,
+    find,
+    first_found,
+    flat,
+    line_of,
+    moment,
+    next_weekly,
+    week_of,
+)
 from runtime.world import WorldError
 
 
@@ -346,3 +359,49 @@ async def test_a_merged_ticket_takes_no_reply_and_none_merges_into_itself():
     await world.call("helpdesk_reply", ticket_id="T-1", text="hi", idempotency_key="c")
     with pytest.raises(WorldError, match="ticket_merged"):
         await world.call("helpdesk_reply", ticket_id="T-2", text="hi", idempotency_key="d")
+
+
+def test_what_a_customer_reports_is_priced_by_what_they_mean_and_not_by_the_whole_line():
+    curry, bread = {"item": "Curry", "price": "12.50", "qty": 4}, {"item": "Bread", "price": "3.00", "qty": 1}
+
+    assert asked_price(["1 x curry"], [curry, bread]) == 1250
+    assert asked_price(["3 x meal"], [curry]) == 3750
+    assert asked_price([], [curry]) == 1250
+    assert asked_price(["2 x 9.50"], [curry]) == 2500
+    assert asked_price(["the whole box"], [curry, bread]) == 5300
+    assert asked_price(["curry", "bread"], [curry, bread]) == 1550
+    assert asked_price(["two breads"], [curry, bread]) == 300
+    assert asked_price([], [curry, bread]) is None
+    assert asked_for(["soup"], [curry, bread]) == []
+
+
+def test_an_order_with_quantities_is_tried_with_one_none_and_all_of_it_reported():
+    order = {
+        "id": "o-1",
+        "total": 900,
+        "lines": [{"item": "Curry", "kind": "meal", "price": "9.00", "qty": 1}],
+    }
+    situation = {
+        "reading": {
+            "intent": "skip",
+            "items": [],
+            "claims": {"missing_parts": False},
+            "details": {"week": "x"},
+        },
+        "reads": {
+            "orders_get": {"order": order},
+            "payments_get": {"paid": 900, "refunded": 5, "remaining": 895},
+        },
+    }
+
+    cases = line_cases(situation)
+
+    assert [c.changes[-1].value for c in cases] == [["1 x Curry"], [], ["the whole box"]]
+    case = situation_for(situation, cases[0].changes)
+    assert case["reads"]["orders_get"]["order"]["lines"][0] == {
+        **order["lines"][0],
+        "price": "10.00",
+        "qty": 3,
+    }
+    assert case["reads"]["payments_get"] == {"paid": 3000, "refunded": 0, "remaining": 3000}
+    assert line_cases({"reading": {}, "reads": {}}) == []

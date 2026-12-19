@@ -12,7 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from harness.build.examiner import second_opinion
-from harness.build.samples import schedule_cases, wish_cases
+from harness.build.samples import line_cases, schedule_cases, wish_cases
 from harness.build.services import common_cases
 from harness.discovery.mold import Mold
 from harness.verify.checks import WORDED, Call, Check, CheckSet, Failure, compare, kind_of, stated
@@ -166,6 +166,7 @@ class Gate:
             *self.checks.checks,
             *common_cases(self.checks.situation),
             *wish_cases(self.mold, self.checks.situation),
+            *line_cases(self.checks.situation),
             *schedule_cases(self.mold),
         ]
         trial = self.folder / "cases.json"

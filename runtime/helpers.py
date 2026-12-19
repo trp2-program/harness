@@ -121,21 +121,8 @@ def percent(amount: int, pct: int) -> int:
     return share(amount, pct, 100)
 
 
-NAMELESS = {
-    "meal",
-    "item",
-    "thing",
-    "product",
-    "one",
-    "box",
-    "order",
-    "parcel",
-    "whole",
-    "entire",
-    "all",
-    "the",
-    "two",
-}
+NAMELESS = set("meal item thing product one two three box order parcel the".split())
+WHOLE = re.compile(r"\b(whole|entire|everything|complete|all)\b", re.IGNORECASE)
 
 
 def best_match(wanted: list[str], names: list[str]) -> int | None:
@@ -163,6 +150,32 @@ def count_said(words: list[str]) -> int:
     if found := re.search(r"(?<![\d.,€$£])(\d{1,2})\s*(?:x\b|×|[a-z]{3,})", said):
         return max(int(found[1]), 1)
     return next((n for n, word in enumerate(NUMBERS, 2) if re.search(rf"\b{word}\b", said)), 1)
+
+
+def asked_for(words: list[str], lines: list[dict], name: str = "item") -> list[tuple[dict, int]]:
+    """The order lines a customer means, each with how many of it: never more than were bought.
+
+    "The whole box" is every line in full, "2 x curry" two of that line, and no name the only line there
+    is; empty when it stays unclear, so ask which item."""
+    if WHOLE.search(" ".join(words)):
+        return [(line, _bought(line)) for line in lines]
+    found = []
+    for one in words or [""]:
+        line = line_of([one], lines, name)
+        if line is not None and all(line is not other for other, _ in found):
+            found.append((line, min(count_said([one]), _bought(line))))
+    return found
+
+
+def asked_price(words: list[str], lines: list[dict], name: str = "item", price: str = "price") -> int | None:
+    """What the items a customer means cost together, in cents; None when the items or a price are unclear."""
+    found = [(cents(line.get(price)), count) for line, count in asked_for(words, lines, name)]
+    return sum(each * count for each, count in found) if found and all(each for each, _ in found) else None
+
+
+def _bought(line: dict) -> int:
+    qty = line.get("qty") or line.get("quantity") or 1
+    return qty if isinstance(qty, int) and qty > 0 else 1
 
 
 def _words(text: str) -> set[str]:

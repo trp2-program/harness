@@ -339,3 +339,40 @@ def wish_cases(mold: Mold | None, situation: dict) -> list:
                   after_approval=[], changes=[Change(path=p, value=v) for p, v in changes.items()])
         )  # fmt: skip
     return found
+
+
+def line_cases(situation: dict) -> list:
+    """What a customer may mean by the items they report, when this client's orders have lines with a quantity (D54)."""
+    from harness.verify.checks import Change, Check
+
+    at = next((path for path, value in _lists(situation.get("reads", {})) if path.endswith(".lines")), None)
+    reading = situation.get("reading")
+    line = find("lines", *situation.get("reads", {}).values()) if at and reading else None
+    if not line or not isinstance(line[0], dict) or not {"item", "price", "qty"} <= set(line[0]):
+        return []
+    three = {**line[0], "price": "10.00" if isinstance(line[0]["price"], str) else 1000, "qty": 3}
+    same = {f"reads.{at}": [three], "reading.intent": "refund", "reading.claims.missing_parts": True}
+    same |= {f"reading.details.{name}": None for name in reading.get("details") or {}}
+    same[f"reads.{at.removesuffix('.lines')}.total"] = 3000
+    for tool, answer in situation["reads"].items():
+        if isinstance(answer, dict) and {"paid", "remaining"} <= set(answer):
+            same |= {f"reads.{tool}.{k}": 3000 if k in ("paid", "remaining") else 0
+                     for k in ("paid", "remaining", "refunded", "credited") if k in answer}  # fmt: skip
+    said = {
+        "one of three of the same item is missing": [f"1 x {three['item']}"],
+        "something is missing and the customer does not name it": [],
+        "everything in the order is missing": ["the whole box"],
+    }
+    return [
+        Check(id=f"L{n}", rule_ids=[], title=title, first=[], after_approval=[],
+              changes=[Change(path=p, value=v) for p, v in {**same, "reading.items": items}.items()])
+        for n, (title, items) in enumerate(said.items(), 1)
+    ]  # fmt: skip
+
+
+def _lists(value, path: str = ""):
+    if isinstance(value, list):
+        yield path, value
+    elif isinstance(value, dict):
+        for key, inner in value.items():
+            yield from _lists(inner, f"{path}.{key}" if path else key)
