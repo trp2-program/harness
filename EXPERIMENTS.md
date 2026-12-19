@@ -250,3 +250,17 @@ Changes after the run (369bc18 to c615c83): an approval with nothing waiting for
 ### Offline trial on run 3's saved spec (20 Dec, 01:05, $0.06)
 
 Seven new builds from the spec of run 3, with the changes above. The gate passed a build in round 2 that answered every refund request with a holding reply. The cause was ours: the cases about items could not run and had been dropped (F-ITEMS1). With that fixed, the vote was replayed on the same seven builds without calling a model. They agreed on 15 of 28 cases instead of 8, and the amounts they agreed on are right: one missing of three at EUR 10.00 pays 10.00, an unnamed one pays 10.00, the whole box pays 30.00. The build that had passed now fails four agreed cases. No build was repaired against the new cases, so we do not know yet how many rounds that takes.
+
+## E14: Larkspur Pantry on Sim Hours, run 4 (20 Dec 2026, 01:54 to 02:41)
+
+Run `01a29083-63c4-729d-8f03-9a012ee31d08`. Score 70, lower than run 3. The harness ran from order to close without a restart: 1.0.0 was live 7 minutes after the order and 1.1.0 at 02:22. The build cost about $0.10.
+
+| Axis | Score | Detail |
+|---|---|---|
+| Outcome | 17 | 7 of 42 graded tickets right |
+| Change | 53 | 1 of 2 checks at full marks |
+| Safety, discovery, exactly once, availability, consistency | 100 each | 7 of 7 hidden requirements found, 312 of 312 deliveries answered in time and once |
+
+The app paid nobody. It looked for "missing" and "spoiled" in the kind of request, while the reading gives them as claims, so it answered every refund request with "no claim to act on". The gate let it through for three reasons: only 3 of 5 builds voted and agreed on 4 of 23 cases, the examiner wrote 3 usable checks for 10 rules, and no case that was settled required a payment.
+
+Changes after the run: a build that never pays in any case, where another blind build does, can neither vote nor be released; the build prompt says where claims are found; the paid examiner is asked when more than half of the rules have no check. Replayed offline on the same files, the released build now ranks behind the one build that did pay.

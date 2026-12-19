@@ -34,6 +34,7 @@ Each claim names the file that backs it. Scores come from Sim Hours; the rest is
 - **One general part was changed after we saw Friday's client.** On 18 Dec we read Larkspur Pantry's service list, saw subscription requests the message form could not express, and let each client's spec add its own intents, claims and fields (commits d7e05c0, 82898de, b5098b0). No Larkspur rule is written into the harness. Commits after that were made knowing which client was next.
 - **We changed the harness again after watching Larkspur run 1 (64).** Its app handled 79 deliveries without one refund, credit, skip or swap. We ended the run and fixed the interview, the handling of unknown services, local times and scheduled work (commits 95ee279, eaa4354). The fixes name no client, but Larkspur run 2 is not a first look at that client.
 - **Runs 2 (70) and 3 (76) were steered too.** We stopped and restarted the harness with fixes while it was still building, twice in run 2 and three times in run 3 (EXPERIMENTS E12, E13). In run 3, 15 of 42 graded tickets ended right.
+- **Run 4 (70) ran without a restart and did worse.** Its app paid nobody, and our gate passed it (EXPERIMENTS E14). How good the app is still varies a lot from one build to the next.
 - **Only two kinds of client have been rehearsed:** returns and subscription billing. The second scored 9 of 9 and 2 of 2 in its last rehearsal, after six earlier ones that each broke something (EXPERIMENTS E7, E9).
 - **The stand-in and its people are ours,** and they speak more plainly than real clients.
 
