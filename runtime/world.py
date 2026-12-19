@@ -1,14 +1,35 @@
 import asyncio
 import itertools
 import json
+import random
 
 import httpx
 
 PROTOCOL_VERSION = "2025-06-18"
 
 
+OVER = ("run_ended", "run has ended", "http 401", "http 403")
+PASSING = (
+    "503", "unavailable", "timeout", "timed out", "try again", "retry",
+    "http 429", "http 500", "http 502", "http 504",
+)  # fmt: skip
+
+
 class WorldError(Exception):
-    pass
+    def __init__(self, message: str, retry_after: float = 0.0):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def transient(err: Exception) -> bool:
+    """Worth trying again; never once the run is over."""
+    text = str(err).lower()
+    return not any(s in text for s in OVER) and any(s in text for s in PASSING)
+
+
+def wait_for(delay: float, err: Exception) -> float:
+    """The delay, or the longer one the server asked for, spread so that clients do not return together."""
+    return max(delay, getattr(err, "retry_after", 0.0)) * random.uniform(1, 1.25)
 
 
 class WorldClient:
@@ -83,8 +104,11 @@ class WorldClient:
             r = await self._client.post(self.mcp_url, json=payload, headers=headers)
         except httpx.TransportError as e:
             raise WorldError(f"unavailable: {type(e).__name__} {e}") from e
+        if r.status_code == 404 and self._session:
+            self.reset()
+            raise WorldError("HTTP 404: the session is gone; try again")
         if r.status_code >= 400:
-            raise WorldError(f"HTTP {r.status_code}: {r.text[:300]}")
+            raise WorldError(f"HTTP {r.status_code}: {r.text[:300]}", _retry_after(r))
         self._session = r.headers.get("mcp-session-id", self._session)
         return r
 
@@ -98,6 +122,13 @@ def _parse(response: httpx.Response) -> dict:
                     return data
         raise WorldError("no JSON-RPC response in event stream")
     return response.json()
+
+
+def _retry_after(response: httpx.Response) -> float:
+    try:
+        return min(float(response.headers.get("retry-after", 0)), 60.0)
+    except ValueError:
+        return 0.0
 
 
 def _text(result: dict) -> str:

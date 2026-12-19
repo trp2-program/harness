@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 
 from runtime.contract import Action
-from runtime.world import WorldError
+from runtime.world import WorldError, transient, wait_for
 
 
 class ServiceUnavailable(Exception):
@@ -15,15 +15,10 @@ def idempotency_key(product_id: str, tool: str, parts: list[str]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:40]
 
 
-def _transient(err: Exception) -> bool:
-    text = str(err).lower()
-    return any(s in text for s in ("503", "unavailable", "timeout", "timed out", "try again", "retry"))
-
-
 class Services:
     """World services with retries; `read` refuses tools that change something."""
 
-    def __init__(self, world, product_id: str, retries: int = 6, backoff_s: float = 0.5):
+    def __init__(self, world, product_id: str, retries: int = 6, backoff_s: float = 1.0):
         self.world = world
         self.product_id = product_id
         self.retries = retries
@@ -32,7 +27,7 @@ class Services:
 
     async def mutating_tools(self) -> set[str]:
         if self._mutating is None:
-            tools = await self.world.list_tools()
+            tools = await self._patiently(self.world.list_tools)
             self._mutating = {
                 t["name"]
                 for t in tools
@@ -41,19 +36,25 @@ class Services:
         return self._mutating
 
     async def _call(self, tool: str, args: dict) -> dict:
+        async def once():
+            result = await self.world.call(tool, **args)
+            if result.get("error"):
+                raise WorldError(f"{tool}: {result['error']}")
+            return result
+
+        return await self._patiently(once)
+
+    async def _patiently(self, attempt):
         delay = self.backoff_s
-        for attempt in range(self.retries + 1):
+        for left in range(self.retries, -1, -1):
             try:
-                result = await self.world.call(tool, **args)
-                if result.get("error"):
-                    raise WorldError(f"{tool}: {result['error']}")
-                return result
+                return await attempt()
             except (WorldError, OSError) as e:
-                if attempt == self.retries or not _transient(e):
+                if not left or not transient(e):
                     raise
-                await asyncio.sleep(delay)
+                await asyncio.sleep(wait_for(delay, e))
                 delay = min(delay * 2, 8)
-        raise ServiceUnavailable(tool)
+        raise ServiceUnavailable
 
     async def read(self, tool: str, **args) -> dict:
         if tool in await self.mutating_tools():

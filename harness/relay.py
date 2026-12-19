@@ -9,7 +9,7 @@ from collections import OrderedDict
 from mcp.server.mcpserver.exceptions import ToolError
 
 from harness.deploy.router import NotLive
-from runtime.world import WorldClient, WorldError
+from runtime.world import WorldClient, WorldError, wait_for
 
 log = logging.getLogger("harness.relay")
 MAX_REPLY_BYTES = 64 * 1024
@@ -64,12 +64,14 @@ class RelayLoop:
                     await self._take(item)
                 continue
             except (WorldError, OSError, ValueError) as e:
+                failure = e
                 log.warning("relay poll failed, retrying in %.0f s: %s", delay, e)
-            except Exception:  # noqa: BLE001 - polling must outlive any one odd reply
+            except Exception as e:  # noqa: BLE001 - polling must outlive any one odd reply
+                failure = e
                 log.exception("relay poll broke unexpectedly, retrying in %.0f s", delay)
             connected = False
             self.inbox.reset()
-            await asyncio.sleep(delay)
+            await asyncio.sleep(wait_for(delay, failure))
             delay = min(delay * 2, 30)
 
     async def _take(self, item: dict) -> None:

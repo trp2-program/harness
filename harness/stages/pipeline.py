@@ -25,7 +25,8 @@ from harness.repos.product import ProductRepo
 from harness.store import Store
 from harness.verify.mutation import record
 from harness.watch import file_failures, group_failures
-from runtime.world import WorldClient
+from harness.world import PatientWorld
+from runtime.world import WorldError
 
 log = logging.getLogger("harness.pipeline")
 
@@ -34,8 +35,8 @@ class GateFailed(Exception):
     pass
 
 
-def connect_factory(world: dict) -> WorldClient:
-    return WorldClient(world["mcp_url"], world["factory_token"], timeout_s=60)
+def connect_factory(world: dict) -> PatientWorld:
+    return PatientWorld(world["mcp_url"], world["factory_token"], timeout_s=30)
 
 
 def next_version(version: str) -> str:
@@ -87,14 +88,24 @@ class Pipeline:
         self.candidates = candidates
         self.panel = max(panel, candidates)
 
-    def start(self, order: dict) -> None:
+    def start(self, order: dict, again: bool = False) -> None:
         if "://" not in order["world"]["mcp_url"]:
             log.info("order %s has no real world (contract check); not worked on", order["order_id"])
             return
         work = self._new_product(order) if order["kind"] == "new_product" else self._change(order)
+        work = self._if_open(order, work) if again else work
         task = asyncio.get_running_loop().create_task(self._guarded(order, work))
         self._running.add(task)
         task.add_done_callback(self._running.discard)
+
+    async def _if_open(self, order: dict, work) -> None:
+        """Work left over from before a restart is dropped when its run has ended."""
+        try:
+            await self.connect(order["world"]).call("view")
+        except WorldError:
+            work.close()
+            raise
+        await work
 
     async def settled(self) -> None:
         while self._running:
@@ -422,10 +433,13 @@ class Pipeline:
         self._show(order, state="live", stage="live", release=version, note=f"{version} live at {sha[:10]}")
 
     async def restore(self) -> None:
-        """After a restart, bring back the last released version of each product."""
+        """After a restart, bring back the last version of each product whose run can still be open."""
         await self.supervisor.clear_leftovers()
         latest = {r["product_id"]: r for r in self.store.releases()}
+        now = datetime.now(UTC).isoformat()
         for product_id, r in latest.items():
+            if (r["world"].get("expires_at") or now) < now:
+                continue
             try:
                 running = await self.supervisor.start(product_id, r["version"], Path(r["folder"]), r["world"])
             except Exception as e:  # noqa: BLE001 - one product failing must not stop the rest
@@ -444,7 +458,7 @@ class Pipeline:
             ready = product in self._live if order["kind"] == "change" else product not in released
             if ready and expires > now:
                 log.info("taking up order %s again", order["order_id"])
-                self.start(order)
+                self.start(order, again=True)
 
     async def _open_repo(self, order: dict) -> tuple[ProductRepo, int]:
         """The product's repo and the issue this order is worked on under."""

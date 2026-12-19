@@ -291,6 +291,17 @@ async def test_a_failed_first_build_is_taken_up_again_after_a_restart_while_its_
     assert factory.store.get_order("o-past")["state"] == "failed"
 
 
+async def test_a_restart_leaves_products_of_ended_runs_alone(factory):
+    factory.orders.submit(halden("o-past", expires_at="2020-01-01T00:00:00+00:00"))
+    factory.orders.submit(halden("o-open", expires_at="2099-01-01T00:00:00+00:00"))
+    await factory.settled()
+    factory.supervisor.started.clear()
+
+    await factory.restore()
+
+    assert len(factory.supervisor.started) == 1
+
+
 async def test_no_token_reaches_the_records(factory):
     factory.orders.submit(halden(app_token="app-token-9f2", webhook_secret="whsec_c2VjcmV0"))
     await factory.settled()
