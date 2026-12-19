@@ -188,3 +188,16 @@ Run `01a28ef4-d21a-75ef-bda1-9336a489c548`, on commit 0889ab5. Not submitted: th
 - Reading adds for this client: claims `open_payment_dispute` and `returns_over_limit`.
 - 1.0.0 went live with five failed checks, all disputed; one hid a real bug (F-GATE3, D61). 1.1.0 passed all 50 of its checks.
 - No world call needed a retry. One approval webhook took 10.2 s, so its first reply expired; the re-sent one was accepted and the refund was paid once.
+
+## E11: Larkspur Pantry on Sim Hours, run 1 (19 Dec 2026)
+
+Run `01a28f26-0ca6-7630-b9da-e1be577b8da6`, on commit 4cbec3e. Score 64. We ended it mid-shift, before the change order.
+
+- Sim Hours was down from 19:33 to about 20:17. The order was taken up again at 20:18 and the app was live at 20:38.
+- The interview asked 46 questions. Most answers were "Ask me about the kitchen, cutoffs or what goes in a box": these people answer only a question that names its subject.
+- Only 1 of 6 unknown read tools could be probed, because the practice copy holds no customers. A model wrote the other shapes.
+- Two of the first builds could vote, and they agreed on 0 of 23 cases. The checks caught 1 of 10 planted bugs.
+- 79 deliveries: 28 "no subscription found", 21 needless questions, 16 handed over after a refused call, and no refund, credit, skip or swap.
+- The packing report failed: the app tried to reply to a ticket that did not exist.
+
+Changes (commits 95ee279 and eaa4354): people are asked about each subject they offer, each action the services allow and whether each public page is current; the scenario text is read for scheduled work; searches are probed with an unknown name; guessed answers are marked for the builders; helpers compare local times and find an id at any depth; a running app logs the shape of each answer, without its values, for the next build.

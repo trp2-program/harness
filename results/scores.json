@@ -10,6 +10,7 @@
     {"run_id": "01a288a8-dac4-7411-83f1-adb0cf319407", "scenario": "factory-contract-check", "score": 85},
     {"run_id": "01a288e2-888e-7308-b47a-bc865142da5c", "scenario": "factory-contract-check", "score": 100},
     {"run_id": "01a28ed9-fa7b-73a9-bd0b-9f5720befe73", "scenario": "factory-contract-check", "score": 0},
-    {"run_id": "01a28ef4-d21a-75ef-bda1-9336a489c548", "scenario": "halden-trail", "score": 98}
+    {"run_id": "01a28ef4-d21a-75ef-bda1-9336a489c548", "scenario": "halden-trail", "score": 98},
+    {"run_id": "01a28f26-0ca6-7630-b9da-e1be577b8da6", "scenario": "larkspur-pantry", "score": 64, "note": "ended by us mid-shift"}
   ]
 }
