@@ -201,3 +201,18 @@ Run `01a28f26-0ca6-7630-b9da-e1be577b8da6`, on commit 4cbec3e. Score 64. We ende
 - The packing report failed: the app tried to reply to a ticket that did not exist.
 
 Changes (commits 95ee279 and eaa4354): people are asked about each subject they offer, each action the services allow and whether each public page is current; the scenario text is read for scheduled work; searches are probed with an unknown name; guessed answers are marked for the builders; helpers compare local times and find an id at any depth; a running app logs the shape of each answer, without its values, for the next build.
+
+## E12: Larkspur Pantry on Sim Hours, run 2 (19 Dec 2026)
+
+Run `01a28f71-66e1-748b-8075-99a40163f5fd`. Score 70, with the whole shift and the change order.
+
+- We stopped and restarted the harness twice before the app was live, each time with a fix: the question about money limits goes to whoever handles them (1c26a12), and a missing example answer is asked for again (148f1ba).
+- 1.0.0 was live at 22:07 after six build rounds that all failed the same six checks. 1.1.0 was live at 22:32, under 8 minutes after the change order; 7 builds agreed on 23 of 26 cases.
+- The packing report was filed. Every skip, swap and refund we saw refused was our fault: an empty subscription id, "next week" passed as the week, or an amount of 0.
+- The checks caught 0 of 4 and 0 of 6 planted bugs.
+
+Why the build rounds stood still: the starting case asked to skip a week that was already past, so a sensible build asked the customer instead, and every check built on that case failed. The stand-in also refused an approval amount of 0, which the service takes.
+
+Offline trials on the saved interview (`scripts/try_spec.py`, about $0.05 to $0.09 each): with a starting case that can be carried out, 4 builds could vote instead of 2 and agreed on 5 of 33 cases. With DeepSeek first for the spec the stages took 2 minutes instead of 9, but staff trivia became rules and no build passed in six rounds, so that order was not kept.
+
+Changes (commits 148f1ba to 79c2720): the starting case knows its weekday and week; ids, prices, weeks and quantities have helpers; facts the software looks up stay out of the reading; the stand-in follows the limits in each schema; one model call has a total time limit and one shared waiting limit.
