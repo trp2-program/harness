@@ -116,6 +116,9 @@ class Cut:
             raise WorldError(self.message)
         return await self.world.call(tool, **arguments)
 
+    async def list_tools(self):
+        return await self.world.list_tools()
+
 
 async def test_an_outage_while_reading_the_policies_stops_the_order_instead_of_dropping_them(client_side):
     cut = Cut(client_side.world, "policy_read", "HTTP 503: server is busy; retry shortly")
@@ -143,3 +146,45 @@ async def test_an_outage_during_the_interview_stops_the_order_and_keeps_what_was
     talk = await Interview(client_side.world, FollowUps(empty=True), client_side.log).run()
     assert len([e for e in talk.entries if e["kind"] == "policy"]) == 1
     assert [e for e in talk.entries if e["kind"] == "person"]
+
+
+class Reserved:
+    """A client whose people only answer about the subject a question names."""
+
+    people = [
+        {"id": "dee", "display_name": "Dee", "role": "Kitchen operations"},
+        {"id": "ann", "display_name": "Ann", "role": "Accounts"},
+    ]
+    knows = {
+        "dee": ("Ask me about the kitchen, cutoffs or what goes in a box.", {
+            "cutoffs": "Tuesday's box closes on Sunday at 18:00.",
+            "swap meal": "A swap may never bring in an allergen.",
+            "out of date": "That page is old; the cutoff is per delivery day.",
+        }),
+        "ann": ("I look after refunds and credits; office invoices.", {
+            "office invoices": "Office invoices are credited, never refunded.",
+        }),
+    }  # fmt: skip
+
+    async def call(self, tool, **arguments):
+        if tool == "view":
+            return {"people": self.people, "brief": "A box service."}
+        if tool == "policy_list":
+            return {"pages": [{"page_id": "box"}]}
+        if tool == "policy_read":
+            return {"page": {"title": "Changing your box", "text": "Change your box up to 48 hours before."}}
+        usual, rules = self.knows[arguments["persona_id"]]
+        return {"answer": next((a for k, a in rules.items() if k in arguments["question"]), usual)}
+
+    async def list_tools(self):
+        text = {"type": "string"}
+        schema = {"properties": {"account": text, "meal": text, "idempotency_key": text}}
+        return [{"name": "kitchen_swap_meal", "description": "Swap a meal in a box.", "inputSchema": schema}]
+
+
+async def test_people_are_asked_about_what_they_offer_what_the_services_do_and_old_pages(tmp_path):
+    talk = await Interview(Reserved(), FollowUps(empty=True), tmp_path / "log.jsonl").run()
+
+    heard = {e["answer"] for e in talk.entries}
+    for _, rules in Reserved.knows.values():
+        assert set(rules.values()) <= heard

@@ -7,8 +7,10 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from harness.discovery.checklist import BROAD, SOLO, TOPICS, Topic
+from harness.build.services import service_tools
+from harness.discovery.checklist import BROAD, INTRO, SOLO, TOPICS, Topic
 from harness.models.pool import NoCapacity
+from harness.verify.checks import kind_of
 from runtime.world import WorldClient, WorldError, transient
 
 log = logging.getLogger("harness.discovery")
@@ -16,7 +18,11 @@ REDIRECT = re.compile(
     r"not (really )?(sure|mine|my area)|(some|any)one else|(ask|check with|talk to|speak to) \w+|don't know",
     re.I,
 )
+OFFER = re.compile(r"\b(?:ask me about|i (?:look after|own|handle|approve|run|manage))\s+([^.?!]+)", re.I)
 MAX_QUESTION = 500
+# questions kept for what the answers leave unclear
+KEPT_BACK = 5
+MAX_OFFERS = 5
 FOLLOW_UPS = {
     "type": "object",
     "properties": {
@@ -75,7 +81,7 @@ class Interview:
         world: WorldClient,
         models,
         log_path: Path,
-        limit: int = 55,
+        limit: int = 58,
         parallel: int = 4,
         brief: str = "",
         client_name: str = "",
@@ -101,8 +107,11 @@ class Interview:
         self.talk = Conversation(name, brief, people)
         self._resume()
         await self._read_policies()
+        await asyncio.gather(*(self._ask(p, INTRO, "intro") for p in people))
         await asyncio.gather(*(self._ask(p, BROAD, "broad") for p in people))
         await asyncio.gather(*(self._ask(p, SOLO, "solo") for p in people))
+        await self._ask_what_they_offer()
+        await self._ask_about_actions()
         suggested = [(p, q) for p in people for q in (p.get("suggested_questions") or [])[:3]]
         await asyncio.gather(*(self._ask(p, _text(q), "suggested") for p, q in suggested))
         await asyncio.gather(*(self._cover(topic) for topic in TOPICS))
@@ -140,10 +149,51 @@ class Interview:
                 raise  # a spec without the written rules is worse than an order to take up again
             log.warning("policy pages not read: %s", e)
 
+    async def _ask_what_they_offer(self) -> None:
+        """People say what they can be asked about; a question that does not name it gets them nowhere."""
+        wanted = [(p, s) for p in self.talk.people for s in _offered(self._said(p))[:MAX_OFFERS]]
+        await asyncio.gather(
+            *(self._ask(p, f"What are the exact rules for {s}?", "offered") for p, s in wanted)
+        )
+
+    async def _ask_about_actions(self) -> None:
+        """Every action the client's services allow has a rule someone knows; a public page may be out of date."""
+        questions = [
+            (f"{e['title']} {e['answer']}", f"Is our page '{e['title']}' still right, or is it out of date? {e['answer']}")
+            for e in self.talk.entries
+            if e["kind"] == "policy" and len(e["answer"]) < MAX_QUESTION - 100
+        ]  # fmt: skip
+        try:
+            tools = service_tools(await self.world.list_tools())
+        except WorldError as e:
+            if transient(e):
+                raise
+            log.warning("services not listed: %s", e)
+            tools = []
+        for tool in tools:
+            if kind_of(tool) in ("money", "other"):
+                action = tool["name"].partition("_")[2].replace("_", " ") or tool["name"]
+                about = f"{tool['name'].replace('_', ' ')} {tool['description']}"
+                questions.append(
+                    (about, f"What are the exact rules for {action}, and until when is it allowed?")
+                )
+        await asyncio.gather(*(self._ask(self._owner(about), q, "action") for about, q in questions))
+
+    def _said(self, person: dict) -> str:
+        """Their role and first answers; later ones would change whom a resumed interview asks."""
+        first = [e for e in self.talk.entries if e.get("topic") in ("intro", "broad", "solo")]
+        said = [e["answer"] for e in first if e["persona_id"] == person["id"]]
+        return " ".join([person["role"], *said])
+
+    def _owner(self, about: str) -> dict:
+        return max(self.talk.people, key=lambda p: len(_words(about) & _words(self._said(p))))
+
     async def _cover(self, topic: Topic) -> None:
         """Ask the likeliest owner first; a redirect sends the question to the next two people."""
         answered = 0
         for person in sorted(self.talk.people, key=lambda p: -_fit(topic, p["role"]))[:3]:
+            if self._asked >= self.limit - KEPT_BACK:
+                return
             answer = await self._ask(person, topic.question, topic.name)
             answered += bool(answer) and not REDIRECT.search(answer)
             if answered:
@@ -212,6 +262,24 @@ class Interview:
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         with self.log_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def _offered(said: str) -> list[str]:
+    """'Ask me about the kitchen, cutoffs or invoices.' → kitchen, cutoffs, invoices."""
+    found = {}
+    for offer in OFFER.findall(said):
+        for part in re.split(r"\s*[;,]\s*|\s+(?:and|or)\s+", offer):
+            subject = re.sub(
+                r"^(?:(?:the|our|my|your|look after|own|handle)\s+)+", "", part.strip(), flags=re.I
+            )
+            if 3 <= len(subject) <= 60 and not re.match(r"i\b|i'|anything|its?\b", subject, re.I):
+                found[subject.lower()] = subject
+    return list(found.values())
+
+
+def _words(text: str) -> set[str]:
+    """Words of four letters or more, cut to a stem so that 'refunds' meets 'refund'."""
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower())}
 
 
 def _fit(topic: Topic, role: str) -> int:

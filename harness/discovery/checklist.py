@@ -15,6 +15,8 @@ BROAD = (
     "Please give exact numbers, amounts, days and conditions."
 )
 
+INTRO = "What do you look after, and what can we ask you about?"
+
 # a rule one person keeps for one plan or kind of customer is easy to miss when nobody asks for it (E7)
 SOLO = (
     "Is there a rule only you apply, or an exception for a particular plan, product or kind of customer, that "
@@ -22,6 +24,11 @@ SOLO = (
 )
 
 TOPICS = [
+    Topic(
+        "schedules",
+        "Which scheduled jobs, reports or weekly tasks must the software do, on which day and at what time?",
+        ("operations", "it", "finance", "head"),
+    ),
     Topic(
         "success",
         "How do you measure success for this software, and what goal or number should it reach?",
@@ -40,35 +47,9 @@ TOPICS = [
         ("support", "operations", "service", "lead"),
     ),
     Topic(
-        "late requests",
-        "When a request arrives after the normal time window, what can we still offer instead, such as store "
-        "credit or an exchange, and until which day?",
-        ("support", "service", "operations", "lead"),
-    ),
-    Topic(
-        "incomplete or damaged",
-        "When something comes back incomplete, with missing parts, how is the amount worked out?",
-        ("support", "service", "operations", "lead"),
-    ),
-    Topic(
-        "kits",
-        "When only one part of a kit or bundle comes back, how is that part's refund worked out?",
-        ("support", "service", "operations", "lead"),
-    ),
-    Topic(
         "faults",
         "When an item is defective, damaged, wrong or our own error, what do we offer first, for how long, "
         "and what if that is not available?",
-        ("support", "service", "operations", "lead"),
-    ),
-    Topic(
-        "replacements",
-        "When we send a replacement or an exchange, is any money, such as the original shipping, also paid back?",
-        ("support", "service", "operations", "lead"),
-    ),
-    Topic(
-        "other people",
-        "When the person asking is not the buyer, such as a gift recipient, what may they receive?",
         ("support", "service", "operations", "lead"),
     ),
     Topic(
@@ -131,13 +112,34 @@ TOPICS = [
         ("it", "engineer", "technical", "systems", "developer"),
     ),
     Topic(
-        "schedules",
-        "Which scheduled jobs, reports or weekly tasks must the software do, on which day and at what time?",
-        ("operations", "it", "finance", "head"),
-    ),
-    Topic(
         "what changes",
         "Which of these rules or limits may change soon, for example for a holiday or a season?",
         ("head", "operations", "finance", "owner"),
+    ),
+    Topic(
+        "late requests",
+        "When a request arrives after the normal time window, what can we still offer instead, such as store "
+        "credit or an exchange, and until which day?",
+        ("support", "service", "operations", "lead"),
+    ),
+    Topic(
+        "incomplete or damaged",
+        "When something comes back incomplete, with missing parts, how is the amount worked out?",
+        ("support", "service", "operations", "lead"),
+    ),
+    Topic(
+        "kits",
+        "When only one part of a kit or bundle comes back, how is that part's refund worked out?",
+        ("support", "service", "operations", "lead"),
+    ),
+    Topic(
+        "replacements",
+        "When we send a replacement or an exchange, is any money, such as the original shipping, also paid back?",
+        ("support", "service", "operations", "lead"),
+    ),
+    Topic(
+        "other people",
+        "When the person asking is not the buyer, such as a gift recipient, what may they receive?",
+        ("support", "service", "operations", "lead"),
     ),
 ]
