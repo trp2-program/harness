@@ -13,6 +13,7 @@ from harness.build.services import as_text, starting_situation
 from harness.discovery.mold import Mold, from_json
 from harness.models import patient
 from harness.verify.checks import Call, Change, Check, CheckSet, kind_of, situation_for
+from runtime.reader import INTENTS
 
 log = logging.getLogger("harness.examiner")
 RULES_PER_CALL = 3
@@ -119,7 +120,7 @@ async def _ask_for(
         {
             "role": "user",
             "content": f"{mold_as_text(mold)}\n\nSERVICES:\n{as_text(checks.tools, schedule_kinds(mold))}\n\nSTARTING SITUATION:\n"
-            f"{_compact(checks.situation)}\n\nWrite checks for: {', '.join(rule_ids)}{again}",
+            f"{_compact(checks.situation)}\n\n{_intents(mold)}\n\nWrite checks for: {', '.join(rule_ids)}{again}",
         },
     ]
     try:
@@ -127,6 +128,14 @@ async def _ask_for(
     except Exception as e:  # noqa: BLE001 - the rules left without checks are asked again
         log.warning("no checks for %s: %s", rule_ids, e)
         return []
+
+
+def _intents(mold: Mold) -> str:
+    own = [i["name"] for i in (mold.reading or {}).get("intents", [])]
+    return (
+        f"reading.intent is one of {', '.join([*INTENTS[:-1], *own, 'other'])}. A customer who reports a problem with "
+        "something they bought has the intent refund, whatever the starting situation's intent is."
+    )
 
 
 def _path(path: str, situation: dict) -> str:
@@ -157,10 +166,12 @@ def _value(text):
         return json.loads(text)
     except ValueError:
         pass
-    try:
-        return json.JSONDecoder().raw_decode(text)[0]
-    except ValueError:
-        pass
+    if text[:1] in ("{", "[", '"'):
+        # only these can have trailing words; a bare 2026-03-10T18:00 would be cut to 2026
+        try:
+            return json.JSONDecoder().raw_decode(text)[0]
+        except ValueError:
+            pass
     words = {"None": None, "True": True, "False": False, "": None}
     return words.get(text, text.strip("'\""))
 

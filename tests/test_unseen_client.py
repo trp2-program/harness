@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from harness.build.examiner import _path
+from harness.build.examiner import _path, _value
 from harness.build.samples import (
     guessed,
     known_answers,
@@ -239,3 +239,18 @@ def test_a_real_answer_wins_over_an_outline_logged_by_an_earlier_version():
         "search": {"ids": ["text"]},
         "order": {"total": 1},
     }
+
+
+def test_a_bare_time_in_a_case_stays_whole():
+    assert _value("2026-03-10T18:00:00Z") == "2026-03-10T18:00:00Z"
+    assert _value('["a"] as asked') == ["a"]
+    assert _value("30000") == 30000
+
+
+def test_a_read_whose_id_nothing_gives_is_shown_with_its_exact_call():
+    plan = {**_read("get_plan", "plan_id"), "example": {"plan": {"status": "active"}}}
+    order = {**_read("get_order", "order_id"), "example": {"order": {"id": "o-1"}}}
+
+    assert 'first_found(read, "get_plan", "plan_id", find("plan_id", ticket, order)' in as_text([plan, order])
+    order["example"]["order"]["plan_id"] = "p-1"
+    assert "first_found(" not in as_text([plan, order])

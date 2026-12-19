@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from harness.verify.checks import Change, Check, kind_of
+from runtime.helpers import find
 
 NOTES = yaml.safe_load(Path(__file__).with_name("service_notes.yaml").read_text(encoding="utf-8"))
 NOT_SERVICES = {"view", "ask_person", "practice_reset", "mark_build_complete", "report_change_live"}
@@ -48,10 +49,27 @@ def as_text(tools: list[dict], schedules: list[str] | tuple = ()) -> str:
                 note = (
                     f"GUESSED: the real answer may sit inside one key, so read it as flat(read(...)). {note}"
                 )
+            note = f"{note} {_where_from(tool, tools)}"
             lines.append(f"READ {name}({args}) -> {json.dumps(read_example(tool))}  {note}".strip())
         else:
             lines.append(f"WRITE {name}({args})  {_write_note(tool) or _own_words(tool)}".strip())
     return "\n".join(lines)
+
+
+def _where_from(tool: dict, tools: list[dict]) -> str:
+    """The exact call for a read whose id neither an event nor another service's answer gives."""
+    if tool["name"] in NOTES["reads"]:
+        return ""
+    given = {key for payload in NOTES["events"].values() for key in payload}
+    others = [read_example(t) for t in tools if kind_of(t) == "read" and t["name"] != tool["name"]]
+    for arg in tool["inputSchema"].get("required", []):
+        if arg.endswith("_id") and arg not in given and find(arg, *others) is None:
+            return (
+                f"NO EVENT OR ANSWER GIVES {arg}: in fetch, always read this as found = first_found(read, "
+                f'"{tool["name"]}", "{arg}", find("{arg}", ticket, order), <the ticket\'s customer>, <the order id>); '
+                f'when found is not None, the id every later call takes is found["{arg}"].'
+            )
+    return ""
 
 
 def _type_of(spec: dict) -> str:

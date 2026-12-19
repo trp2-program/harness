@@ -231,6 +231,13 @@ def _take(base: dict, reads: dict, written: dict) -> list[str]:
     return left
 
 
+def _add_up(answer) -> None:
+    """What remains of a payment follows from the rest; a model writes it wrong often enough to spoil a case."""
+    parts = [answer.get(k) for k in ("paid", "refunded", "credited")] if isinstance(answer, dict) else [None]
+    if "remaining" in (answer or {}) and all(isinstance(p, int) for p in parts):
+        answer["remaining"] = max(parts[0] - parts[1] - parts[2], 0)
+
+
 def said_in_full(today: str) -> str:
     """A moment with its weekday and ISO week, which a model gets wrong when it works them out."""
     when = moment(today)
@@ -288,6 +295,8 @@ async def client_situation(
         log.info("starting situation keeps the example for %s", name)
     if isinstance(payload, dict) and payload:
         base["event"]["payload"] = payload
+    for answer in base["reads"].values():
+        _add_up(answer)
     base["reading"] = reading
     base["virtual_now"] = today
     return base
