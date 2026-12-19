@@ -60,12 +60,16 @@ def find(name: str, *answers):
 
 
 def first_found(read, tool: str, argument: str, *ids) -> dict | None:
-    """The first answer, flat, to reading tool with each id in turn; None when the service knows none."""
+    """The first answer, flat, to reading tool with each id in turn; None when the service knows none.
+
+    The answer's own id is under the argument's name, whichever id found it.
+    """
     for one in dict.fromkeys(i for i in ids if i):
         try:
-            return flat(read(tool, **{argument: one}))
+            answer = flat(read(tool, **{argument: one}))
         except WorldError:
             continue
+        return {**answer, argument: answer.get(argument) or answer.get("id") or one}
     return None
 
 

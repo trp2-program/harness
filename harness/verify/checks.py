@@ -166,8 +166,11 @@ class FakeWorld:
         if lacking or extra:
             raise WorldError(f"invalid_request: {tool} lacks {lacking}, does not take {extra}")
         for name, value in args.items():
-            if known[name].get("type") == "integer" and (type(value) is not int or value <= 0):
-                raise WorldError(f"invalid_request: {tool}.{name} must be a whole number above 0")
+            least = known[name].get("minimum", 1)
+            if known[name].get("type") == "integer" and (type(value) is not int or value < least):
+                raise WorldError(f"invalid_request: {tool}.{name} must be a whole number, {least} or more")
+            if isinstance(value, str) and len(value) < known[name].get("minLength", 0):
+                raise WorldError(f"invalid_args: {tool}.{name} is empty")
             if (allowed := known[name].get("enum")) and value not in allowed:
                 raise WorldError(f"invalid_args: {tool}.{name} must be one of {allowed}")
 

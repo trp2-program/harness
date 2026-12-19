@@ -9,6 +9,7 @@ from harness.build.samples import guessed, learned, probe, said_in_full, within_
 from harness.build.services import as_text
 from harness.discovery.mold import Mold
 from harness.models.pool import Completion
+from harness.verify.checks import FakeWorld
 from runtime.contract import Reading
 from runtime.executor import Services, shape
 from runtime.helpers import cents, count_said, find, first_found, flat, line_of, moment, next_weekly, week_of
@@ -163,7 +164,7 @@ def test_each_possible_id_is_tried_until_the_service_knows_one():
             raise WorldError("subscription_unknown")
         return {"subscription": {"id": "s-1", "customer": subscription_id}}
 
-    assert first_found(read, "get", "subscription_id", None, "o-1", "c-1")["id"] == "s-1"
+    assert first_found(read, "get", "subscription_id", None, "o-1", "c-1")["subscription_id"] == "s-1"
     assert first_found(read, "get", "subscription_id", "o-1") is None
 
 
@@ -207,3 +208,15 @@ def test_the_line_a_customer_means_and_how_many_of_it():
     assert line_of(["meal"], []) is None
     said = (["3 x 12.50"], ["2 meals (at $9.00 each)"], ["two meals"], ["fish pie"], ["$12 curry"])
     assert [count_said(words) for words in said] == [3, 2, 2, 1, 1]
+
+
+def test_the_stand_in_takes_what_the_services_own_schema_takes():
+    schema = {"amount": {"type": "integer", "minimum": 0}, "week": {"type": "string", "minLength": 1}}
+    tools = [{"name": "ask", "description": "", "inputSchema": {"properties": schema, "required": []}}]
+    world = FakeWorld(tools, {"reads": {}})
+
+    world._validate("ask", {"amount": 0, "week": "2026-W11"})
+    with pytest.raises(WorldError, match="0 or more"):
+        world._validate("ask", {"amount": -1})
+    with pytest.raises(WorldError, match="week is empty"):
+        world._validate("ask", {"week": ""})
