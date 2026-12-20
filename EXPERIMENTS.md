@@ -264,3 +264,11 @@ Run `01a29083-63c4-729d-8f03-9a012ee31d08`. Score 70, lower than run 3. The harn
 The app paid nobody. It looked for "missing" and "spoiled" in the kind of request, while the reading gives them as claims, so it answered every refund request with "no claim to act on". The gate let it through for three reasons: only 3 of 5 builds voted and agreed on 4 of 23 cases, the examiner wrote 3 usable checks for 10 rules, and no case that was settled required a payment.
 
 Changes after the run: a build that never pays in any case, where another blind build does, can neither vote nor be released; the build prompt says where claims are found; the paid examiner is asked when more than half of the rules have no check. Replayed offline on the same files, the released build now ranks behind the one build that did pay.
+
+### Offline replay before Run 5 (20 Dec 2026)
+
+In the saved 1.1.0 examiner cases, C7, C8, C9, C11 and C12 required a refund. In the voted checks all five required only a pending status. The released application passed those checks again offline. With the revised gate, the same application failed all five payment expectations. The 1.0.0 examiner had no positive refund case, so that suite now fails coverage before release.
+
+The replay used the original product commits `3d93b5c` and `328a953`, the local candidate files and the saved cases. Neither release nor any of the eight initial-version and seven change-version candidates qualified for release. The replay used no model referee. The stored readings preserved claims on 76 of 83 refund requests, including 67 reporting missing parts. The logs cannot reconstruct the original messages or all service answers.
+
+Run `python -m pytest -q tests/test_refund_gate.py` offline to check the failure against the archived records. The positive control uses C7–C12 with photo evidence represented by registered claims. It passed all six cases. Removing only the direct missing-item refund from the control caused C7 to fail and blocked fallback. The test also checks both decisions on a second approval and the €20 boundary. This establishes how the gate behaves on those examples. A fresh generated application has yet to demonstrate the same behavior.

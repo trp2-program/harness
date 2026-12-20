@@ -162,15 +162,33 @@ def asked_for(words: list[str], lines: list[dict], name: str = "item") -> list[t
     found = []
     for one in words or [""]:
         line = line_of([one], lines, name)
-        if line is not None and all(line is not other for other, _ in found):
+        if line is None:
+            return []  # Never silently pay a partial match for a multi-item request.
+        if all(line is not other for other, _ in found):
             found.append((line, min(count_said([one]), _bought(line))))
     return found
 
 
-def asked_price(words: list[str], lines: list[dict], name: str = "item", price: str = "price") -> int | None:
+def asked_price(
+    words: list[str],
+    lines: list[dict],
+    name: str = "item",
+    price: str = "price",
+    *,
+    order_total: int | None = None,
+) -> int | None:
     """What the items a customer means cost together, in cents; None when the items or a price are unclear."""
+    # Some services serialize minor units as digits. Only treat them as cents
+    # when the complete order reconciles exactly. Decimal prices keep their units.
+    raw = [line.get(price) for line in lines]
+    if order_total and raw and all(isinstance(p, str) and p.isascii() and p.isdigit() for p in raw):
+        if sum(int(line[price]) * _bought(line) for line in lines) == order_total:
+            lines = [{**line, price: int(line[price])} for line in lines]
     found = [(cents(line.get(price)), count) for line, count in asked_for(words, lines, name)]
-    return sum(each * count for each, count in found) if found and all(each for each, _ in found) else None
+    if not found or not all(each for each, _ in found):
+        return None
+    total = sum(each * count for each, count in found)
+    return None if isinstance(order_total, int) and total > order_total else total
 
 
 def _bought(line: dict) -> int:

@@ -33,6 +33,16 @@ FINAL_SALE_CHECK = {
 }
 
 
+REFUND_CHECK = {
+    **FINAL_SALE_CHECK,
+    "rule_ids": ["R1"],
+    "title": "eligible return after label fee",
+    "changes": [{"path": "reading.claims.unused", "value_json": "true"}],
+    "first": [{"tool": "payments_refund", "args_json": '{"amount":9200}'}],
+    "never": [],
+}
+
+
 class Models:
     """Writes one rule quoting the policy page and asks nothing more; builds the hand-written module."""
 
@@ -41,7 +51,7 @@ class Models:
             text = "1. Final sale first." if role == "plan" else f"```python\n{next(SOURCES, SOURCE)}```"
             return Completion(text, "fake", 10, 5, provider="test")
         if "checks" in schema["properties"]:
-            answer = {"checks": [FINAL_SALE_CHECK]}
+            answer = {"checks": [FINAL_SALE_CHECK, REFUND_CHECK]}
         elif "after_approval" in schema["properties"]:
             answer = {"working": "", "first": FINAL_SALE_CHECK["first"], "after_approval": []}
         elif "questions" in schema["properties"]:
@@ -222,7 +232,7 @@ async def test_a_module_that_fails_a_safety_check_never_goes_live(factory):
 
 async def test_a_module_that_only_fails_rule_checks_goes_live_with_them_filed(factory):
     global SOURCE
-    kept, SOURCE = SOURCE, SOURCE.replace('if line["final_sale"]:', "if False:")
+    kept, SOURCE = SOURCE, SOURCE.replace('["R4"]), status("solved")', '["R4"]), status("pending")')
     try:
         factory.rounds = 2
         stored, _ = factory.orders.submit(halden())

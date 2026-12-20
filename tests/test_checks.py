@@ -125,7 +125,7 @@ def test_a_referee_call_without_arguments_is_read_as_empty():
     assert [c.args for c in calls] == [{}, {}]
 
 
-async def test_a_rule_check_the_referee_cannot_settle_does_not_block_but_safety_does(tmp_path):
+async def test_an_unavailable_referee_cannot_clear_a_missing_payment(tmp_path):
     from harness.build.gate import Gate
     from harness.discovery.mold import Mold, Rule
 
@@ -142,7 +142,7 @@ async def test_a_rule_check_the_referee_cannot_settle_does_not_block_but_safety_
     fee = await Gate(Broken(), mold, check_set(), tmp_path / "a").judge(wrong_fee)
     money_first = await Gate(Broken(), mold, check_set(), tmp_path / "b").judge(early)
 
-    assert fee.passed
+    assert not fee.passed and not fee.safe
     assert "day30" in {d["check_id"] for d in fee.disputed if d.get("unsettled")}
     assert not money_first.passed
     assert "approval" in {f.kind for f in money_first.failures}
@@ -178,7 +178,7 @@ async def test_made_up_facts_are_sent_back_until_the_checks_are_usable():
         return {
             "rule_ids": ["R1"],
             "title": "t",
-            "changes": [{"path": path, "value_json": "1"}],
+            "changes": [{"path": path, "value_json": "true"}],
             "first": [refund],
             "after_approval": [],
             "never": [],
@@ -330,11 +330,10 @@ def test_a_fact_path_written_with_list_brackets_or_no_reads_prefix_is_understood
     assert _path("reading.claims.unused", situation) == "reading.claims.unused"
 
 
-async def test_what_most_blind_builds_do_becomes_the_check(tmp_path):
-    """The examiner's amount is wrong here; three separate builds that agree put it right."""
+async def test_an_amount_conflict_needs_resolution_outside_the_build_vote(tmp_path):
+    """Even a unanimous vote cannot silently reprice an independently specified payment."""
     checks = check_set()
     day30 = next(c for c in checks.checks if c.id == "day30")
-    right = [c.args["amount"] for c in day30.first if c.tool == "payments_refund"]
     day30.first = [
         c.model_copy(update={"args": {**c.args, "amount": 1}}) if c.tool == "payments_refund" else c
         for c in day30.first
@@ -347,8 +346,9 @@ async def test_what_most_blind_builds_do_becomes_the_check(tmp_path):
     await gate.convene(builds)
 
     settled = next(c for c in gate.checks.checks if c.id == "day30")
-    assert [c.args["amount"] for c in settled.first if c.tool == "payments_refund"] == right
-    assert await gate.rank(builds[1]) < await gate.rank(builds[0])
+    assert [c.args["amount"] for c in settled.first if c.tool == "payments_refund"] == [1]
+    assert "day30" not in gate.agreed
+    assert not (await gate.judge(builds[1])).safe
 
 
 async def test_the_same_file_three_times_is_one_vote(tmp_path):
@@ -417,7 +417,7 @@ async def test_builds_from_two_models_that_agree_settle_a_case(tmp_path):
     for i, build in enumerate(builds):
         source = SOURCE if i else SOURCE.replace("LABEL_FEE = 800", "LABEL_FEE = 0")
         build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
-    gate = Gate(None, None, wrong_day30(check_set()), tmp_path / "gate")
+    gate = Gate(None, None, check_set(), tmp_path / "gate")
     await gate.convene(builds, models=["a", "a", "b", "b"])
 
     assert "day30" in gate.agreed
@@ -437,7 +437,7 @@ async def test_builds_that_answer_every_case_the_same_way_have_no_vote(tmp_path)
     for i, build in enumerate(builds):
         source = SOURCE if i < 3 else SOURCE.replace(*ALWAYS_HANDS_OFF)
         build.write_text(f"{source}\n# build {i}\n", encoding="utf-8")
-    gate = Gate(None, None, wrong_day30(check_set()), tmp_path / "gate")
+    gate = Gate(None, None, check_set(), tmp_path / "gate")
     await gate.convene(builds, models=["a", "b", "c", "a", "b", "c", "a"])
 
     day30 = next(c for c in gate.checks.checks if c.id == "day30")
@@ -572,13 +572,12 @@ async def test_an_approval_asked_in_other_words_than_the_examiners_still_passes(
         for call in check.first:
             if call.tool == "teamchat_request_approval":
                 call.args["reason"] = "C4: a refund over the limit, worded by the examiner"
-                call.args["channel"] = "approvals"
     assert any(c.args.get("reason") for check in checks.checks for c in check.first)
 
     assert await run_checks(halden_v1, checks) == []
 
 
-async def test_asking_for_an_approval_the_case_did_not_expect_is_a_rule_failure_not_an_unsafe_one():
+async def test_a_payment_moved_to_the_wrong_phase_cannot_ship_by_fallback():
     """Corvo rehearsal 4: the module asked finance before refunding $144 where the examiner had pretended an
     approval was already given; nothing moved without a person, yet the gate blocked every round (E7)."""
     from harness.build.gate import Verdict
@@ -587,7 +586,7 @@ async def test_asking_for_an_approval_the_case_did_not_expect_is_a_rule_failure_
     careless = await failures_with("amount > APPROVAL_LIMIT", "amount > APPROVAL_LIMIT + 10**6")
 
     assert "asked" in {f.kind for f in cautious}
-    assert Verdict(passed=False, checks=1, failures=cautious).safe
+    assert not Verdict(passed=False, checks=1, failures=cautious).safe
     assert not Verdict(passed=False, checks=1, failures=careless).safe
 
 
@@ -651,10 +650,8 @@ async def test_a_payment_call_both_opinions_want_and_the_build_never_makes_still
     verdict = await Gate(None, mold, check_set(), tmp_path / "a").judge(no_refund)
 
     assert not verdict.passed
-    assert verdict.safe
-    assert {(f.check_id, f.hint) for f in verdict.failures} == {
-        ("day30", "payments_refund should have been called and was not")
-    }
+    assert not verdict.safe
+    assert any(f.check_id == "day30" and f.kind == "money" for f in verdict.failures)
 
 
 async def test_an_approval_both_opinions_want_is_unsafe_to_skip_where_a_rule_asks_for_one(
@@ -678,7 +675,7 @@ async def test_an_approval_both_opinions_want_is_unsafe_to_skip_where_a_rule_ask
     made_up = await judged("Refund what the customer paid.", "b")
 
     assert not asked_for.safe
-    assert made_up.safe
+    assert not made_up.safe
 
 
 async def test_an_approval_asked_for_as_a_plain_action_is_caught_because_nothing_follows_it():

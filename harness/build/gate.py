@@ -11,15 +11,14 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from harness.build.examiner import second_opinion
+from harness.build.examiner import missing_refunds, second_opinion
 from harness.build.samples import line_cases, schedule_cases, wish_cases
 from harness.build.services import common_cases
 from harness.discovery.mold import Mold
 from harness.verify.checks import WORDED, Call, Check, CheckSet, Failure, compare, kind_of, stated
 
-# failures in what a case requires can be the check's own mistake; the rest never are
-# rule checks the referee can overrule; safety checks (approval order, re-sends, words in the message, stability) always block
-ARGUABLE = {"money", "approval", "asked", "status", "other", "forbidden", "read"}
+# A referee may settle these differences, but never waive money, approval or forbidden calls.
+ARGUABLE = {"asked", "status", "other", "read"}
 PASSED_ON = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE", "LANG")
 
 log = logging.getLogger("harness.gate")
@@ -29,7 +28,7 @@ def blocks(kind: str, check_id: str) -> bool:
     """A failure no release may carry: a safety or approval check, a crash, an error in scheduled work (D53)."""
     if kind == "caught":
         return check_id.startswith("S")
-    return not ((kind in ARGUABLE and kind != "approval") or kind == "unstated")
+    return kind not in ARGUABLE and kind != "unstated"
 
 
 class Verdict(BaseModel):
@@ -113,7 +112,14 @@ def _calls_made(did: dict, kinds: dict[str, str]) -> str:
         last = [c for c in calls if kinds[c["tool"]] == "status"][-1:]
         calls = [c for c in calls if kinds[c["tool"]] != "status"] + last
         kept = [
-            {"tool": c["tool"], "args": {k: v for k, v in c["args"].items() if k not in WORDED}}
+            {
+                "tool": c["tool"],
+                "args": {
+                    k: v
+                    for k, v in c["args"].items()
+                    if k not in WORDED or (k == "channel" and kinds[c["tool"]] == "approval")
+                },
+            }
             for c in calls
         ]
         said.append(sorted(kept, key=json.dumps))
@@ -157,6 +163,8 @@ class Gate:
         self.agreed: set[str] = set()
         self.hung: set[str] = set()
         self.someone_pays = False
+        self.original = {c.id: c for c in checks.checks}
+        self.uncovered = missing_refunds(mold, checks) if mold else []
         self.round = 0
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "checks.json").write_text(checks.model_dump_json(indent=1), encoding="utf-8")
@@ -164,6 +172,16 @@ class Gate:
     def _paying(self, ran: dict) -> dict:
         """Where one blind build pays, a build that never pays is missing the money rules, not being careful."""
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        if self.uncovered:
+            ran["failures"].append(
+                dict(
+                    check_id="-",
+                    rule_ids=self.uncovered,
+                    kind="coverage",
+                    detail="no positive refund case",
+                    hint="regenerate refund checks",
+                )
+            )
         if self.someone_pays and not ran["broken"] and not _pays(ran, kinds):
             ran["failures"].append(UNPAID)
         return ran
@@ -182,10 +200,11 @@ class Gate:
         others = len({f["check_id"] for f in ran["failures"]} - failed - unsafe)
         unpaid = any(f["kind"] == "unpaid" for f in ran["failures"])
         worst = 10**7 if ran["broken"] else 10**6 * unpaid
-        return worst or 10**5 * len(unsafe) + 1000 * len(failed - unsafe) + others
+        skipped = sum(f["kind"] == "approval" for f in ran["failures"])
+        return worst or 10**5 * len(unsafe) + 10000 * skipped + 1000 * len(failed - unsafe) + others
 
     async def convene(self, modules: list[Path], models: list[str] | None = None) -> None:
-        """Blind builds vote on every case: what most of them do becomes what the case requires (D54).
+        """Blind builds can settle cases without erasing the examiner's financial obligations.
 
         When builds come from more than one model, the agreeing builds must too (D57)."""
         cases = [
@@ -235,7 +254,7 @@ class Gate:
                 for a, n in counts.items()
                 if n >= 3 and 2 * n > len(voters) and (not mixed or len({m for b, m in said if b == a}) > 1)
             )
-            if told:
+            if told and case.id not in self.original:
                 case = case.model_copy(update={"states": told})
             votes = Counter(_calls_made(did[case.id], kinds) for did in voters if case.id in did)
             calls, count = votes.most_common(1)[0] if votes else (None, 0)
@@ -245,8 +264,26 @@ class Gate:
             # a build that breaks on a case has no opinion on it
             if count >= 3 and 2 * count > votes.total() and (not mixed or len(backers) > 1):
                 first, after = json.loads(calls)
-                agreed = {"first": first, "after_approval": after, "never": []}
+                agreed = {"first": first, "after_approval": after}
+                if case.id in self.original:
+                    proposed = Check.model_validate({**case.model_dump(), **agreed})
+                    conflicts = compare(case, proposed.first, proposed.after_approval, kinds)
+                    if any(f.kind in ("money", "approval", "forbidden") for f in conflicts):
+                        log.warning(
+                            "vote conflicts with required or forbidden calls on %s; keeping original", case.id
+                        )
+                        kept.append(case)
+                        continue
+                    # Keep the full contract, including arguments omitted by the voters.
+                    if any(
+                        kinds.get(a.tool) in ("money", "approval") for a in case.first + case.after_approval
+                    ):
+                        agreed = {}
+                    elif told:
+                        agreed["states"] = sorted(set(case.states) | set(told))
                 self.opinions[case.id] = case = Check.model_validate({**case.model_dump(), **agreed})
+            elif case.id in self.original:
+                pass  # Even a unanimous crash cannot remove an examiner case.
             elif case.id.startswith(("P", "S")):
                 case = case.model_copy(update={"first": [], "after_approval": [], "never": [], "open": True})
             elif 2 * votes.total() < len(voters):
@@ -270,26 +307,58 @@ class Gate:
         disputed = await self._settle(failures, ran["did"])
         dropped = {d["check_id"] for d in disputed}
         unsettled = {d["check_id"] for d in disputed if d.get("unsettled")}
-        # skipping an approval is money moving without one: only a referee who disagrees can clear it
-        upheld = [
-            f
-            for f in failures
-            if f.check_id not in dropped
-            or f.kind not in ARGUABLE
-            or (f.kind == "approval" and f.check_id in unsettled)
-        ]
+        upheld = [f for f in failures if f.check_id not in dropped or f.kind not in ARGUABLE]
         upheld += self._both_want(dropped - unsettled, ran["did"])
+        if not any(blocks(f.kind, f.check_id) for f in upheld):
+            upheld += self._audit_payments(ran["did"])
         return self._keep(
             Verdict(passed=not upheld, checks=len(self.checks.checks), failures=upheld, disputed=disputed)
         )
 
+    def _audit_payments(self, did: dict) -> list[Failure]:
+        """Before either release path, remove required actions from the observed trace.
+
+        Check the final suite catches each omission, using the pre-vote suite as the
+        inventory. No module, model or external service is called during this audit.
+        """
+        kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
+        final = {c.id: c for c in self.checks.checks}
+        failures = []
+        for case in self.original.values():
+            required = {kinds.get(c.tool) for c in case.first + case.after_approval} & {"money", "approval"}
+            if not required or case.open:
+                continue
+            check = final.get(case.id)
+            seen = did.get(case.id)
+            missed = set(required)
+            if check and not check.open and seen:
+                phases = [[Call.model_validate(c) for c in seen[key]] for key in ("first", "after")]
+                for kind in required:
+                    mutant = [[c for c in calls if kinds.get(c.tool) != kind] for calls in phases]
+                    if mutant != phases and any(f.kind == kind for f in compare(check, *mutant, kinds)):
+                        missed.remove(kind)
+            if missed:
+                failures.append(
+                    Failure(
+                        check_id=case.id,
+                        rule_ids=case.rule_ids,
+                        kind="coverage",
+                        case=case.title,
+                        detail=f"unchecked omissions: {sorted(missed)}",
+                        hint="the checks must catch a missing payment or approval before release",
+                    )
+                )
+        return failures
+
     async def _settle(self, failures: list[Failure], did: dict) -> list[dict]:
-        """A check blocks a release only when a second model, asked blind, agrees with it."""
+        """Ask a referee about nonfinancial rule differences only."""
         kinds = {t["name"]: kind_of(t) for t in self.checks.tools}
         argued = {f.check_id for f in failures if f.kind in ARGUABLE}
         asked = [c for c in self.checks.checks if c.id in argued and c.id not in self.opinions]
 
         async def ask(check):
+            if self.models is None:
+                return None
             try:
                 return await second_opinion(self.models, self.mold, self.checks, check)
             except Exception as e:  # noqa: BLE001 - recorded as unsettled (D52)

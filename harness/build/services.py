@@ -120,6 +120,15 @@ def common_cases(situation: dict) -> list[Check]:
     found = []
     for number, (title, changes) in enumerate(NOTES["cases"].items(), 1):
         wanted = [Change(path=p, value=v) for p, v in changes.items()]
+        if "reading.intent" not in changes and any(
+            changes.get(f"reading.claims.{name}")
+            for name in ("missing_parts", "defective", "wrong_item", "damaged_on_arrival")
+        ):
+            wanted.append(Change(path="reading.intent", value="refund"))
+            wanted.extend(
+                Change(path=f"reading.details.{key}", value=None)
+                for key in (situation.get("reading") or {}).get("details") or {}
+            )
         if all(c.path.startswith("refuse.") or _has(situation, c.path) for c in wanted):
             found.append(
                 Check(id=f"P{number}", rule_ids=[], title=title, changes=wanted, first=[], after_approval=[])

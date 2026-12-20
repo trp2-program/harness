@@ -15,7 +15,7 @@ from harness.discovery.mold import Mold, from_json
 from harness.models import patient
 from harness.verify.checks import Call, Change, Check, CheckSet, kind_of, situation_for
 from runtime.helpers import find
-from runtime.reader import INTENTS
+from runtime.reader import INTENTS, reading_schema
 
 log = logging.getLogger("harness.examiner")
 RULES_PER_CALL = 3
@@ -50,9 +50,9 @@ VERDICT_SCHEMA = _obj(working=STR, first=CALLS, after_approval=CALLS)
 
 CALLS_GUIDE = """Expected calls: list only calls that move money, ask for approval, send goods or set the final \
 status, with the arguments that matter as a JSON object in args_json, for example {"amount": 9200, "line_id": "L1"}. \
-Leave out replies, notes, reasons, channels and labels. Amounts are whole cents, rounded half up; write the \
+Leave out replies, notes, reasons and labels. Include approval channels specified by policy. Amounts are whole cents, rounded half up; write the \
 arithmetic in working first. If a rule needs approval, first holds the approval request alone and after_approval \
-holds the money and the final status; otherwise after_approval is empty. If something is only offered and the \
+holds any further approval requests in order, then the money and the final status; otherwise after_approval is empty. If something is only offered and the \
 customer still has to accept, expect no money call, only the status that waits for them. Every case ends in a final \
 status, or in an approval request that waits for one, so first is never empty."""
 EXAMINER = f"""You are an examiner. From a client's rules you write checks for software you have never seen. Each \
@@ -79,6 +79,30 @@ Work through the rules one by one, then give the service calls they require.
 {CALLS_GUIDE}"""
 
 
+def missing_refunds(mold: Mold, checks: CheckSet) -> list[str]:
+    """A refund policy needs a positive example, even if every rule ID was cited."""
+    refunds = {t["name"] for t in checks.tools if kind_of(t) == "money" and "refund" in t["name"]}
+    if not refunds:
+        return []
+    for case in checks.checks:
+        for call in case.first + case.after_approval:
+            amount = call.args.get("amount")
+            if call.tool in refunds and type(amount) is int and amount > 0 and not case.open:
+                return []
+    return sorted(
+        {
+            m["rule_id"]
+            for m in mold.money
+            if "refund" in str(m.get("outcome", "")).lower() and m.get("kind") != "window"
+        }
+        | {
+            r.id
+            for r in mold.rules
+            if re.search(r"\b(?:are refunded|refund the|refunds? for|refund to)\b", r.text, re.I)
+        }
+    )
+
+
 async def write_checks(
     models,
     mold: Mold,
@@ -98,12 +122,20 @@ async def write_checks(
     # a model that made facts up is told which exist; the last try goes to the paid model
     for retry_role in (role, "examine_last"):
         missed = [r for r in wanted if not any(r in c.rule_ids for c in checks.checks)]
-        if not missed or (retry_role == "examine_last" and 2 * len(missed) <= len(wanted)):
+        financial = missing_refunds(mold, checks)
+        if financial:
+            missed = list(dict.fromkeys(financial + missed))
+            problems.append(
+                "Include an eligible refund with a positive integer amount in cents, after approval if required. Set reading.intent to refund and set the complaint in reading.claims."
+            )
+        elif not missed or (retry_role == "examine_last" and 2 * len(missed) <= len(wanted)):
             break
         raw = await _ask_for(models, mold, checks, missed, retry_role, sleep, problems)
         problems = _add(mold, checks, missed, raw)
     if not checks.checks:
         raise RuntimeError("the examiner wrote no usable checks; nothing may be released unchecked")
+    if missing_refunds(mold, checks):
+        raise RuntimeError("no positive refund case for the refund policy; cannot verify payments")
     return checks
 
 
@@ -138,7 +170,9 @@ def _intents(mold: Mold) -> str:
     own = [i["name"] for i in (mold.reading or {}).get("intents", [])]
     return (
         f"reading.intent is one of {', '.join([*INTENTS[:-1], *own, 'other'])}. A customer who reports a problem with "
-        "something they bought has the intent refund, whatever the starting situation's intent is."
+        "something they bought has the intent refund, whatever the starting situation's intent is. "
+        "Set the matching boolean in reading.claims, including spoiled and has_photo if listed. "
+        "Do not invent details or put evidence flags inside reading.details."
     )
 
 
@@ -218,7 +252,7 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
                 never=raw["never"],
             )
             check.changes += _item_named(check, checks.situation)
-            problem = wrong_with(check, checks)
+            problem = wrong_with(check, checks) or reading_problem(mold, checks, check)
         except (ValueError, KeyError, TypeError, IndexError, ValidationError) as e:
             problem = f"{type(e).__name__}: {e}"
         if problem:
@@ -227,6 +261,28 @@ def _add(mold: Mold, checks: CheckSet, rule_ids: list[str], answer: list[dict]) 
             continue
         checks.checks.append(check)
     return problems
+
+
+def reading_problem(mold: Mold, checks: CheckSet, check: Check) -> str | None:
+    """Validate the whole object too: a change can replace a parent with invented children."""
+    reading = situation_for(checks.situation, check.changes).get("reading")
+    if reading is None:
+        return None
+    props = reading_schema(mold.reading)["properties"]
+    if not isinstance(reading, dict) or reading.get("intent") not in props["intent"]["enum"]:
+        return "unknown reading.intent; use a registered intent"
+    for part in ("claims", "details"):
+        if not isinstance(reading.get(part, {}), dict):
+            return f"reading.{part} must be an object"
+        allowed = props.get(part, {}).get("properties", {})
+        for name, value in (reading.get(part) or {}).items():
+            if name not in allowed:
+                return f"unknown reading.{part}.{name}; the live reader drops this field"
+            if part == "claims" and not isinstance(value, bool):
+                return f"reading.claims.{name} must be boolean"
+            if part == "details" and value is not None and not isinstance(value, str):
+                return f"reading.details.{name} must be text or null"
+    return None
 
 
 def _item_named(check: Check, base: dict) -> list[Change]:
@@ -256,6 +312,8 @@ def wrong_with(check: Check, checks: CheckSet) -> str | None:
         if not change.path.startswith("refuse.") and not _exists(checks.situation, change.path):
             return f"no such fact: {change.path}"
     for call in [*check.first, *check.after_approval]:
+        if call.tool in check.never:
+            return f"{call.tool} is both required and forbidden"
         if call.tool not in tools:
             return f"no such tool: {call.tool}"
         if unknown := [a for a in call.args if a not in tools[call.tool]]:

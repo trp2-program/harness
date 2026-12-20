@@ -199,7 +199,8 @@ class Bench:
             module,
             Services(self.world, "check", retries=1, backoff_s=0),
             reader,
-            RuntimeState(folder / "check.db"),
+            # Each bench owns one connection. No case needs a persistent database.
+            RuntimeState(Path(":memory:")),
             version="check",
             # the module's own keys are on trial here, so the runtime's guard must not hide a repeat
             once_per_ticket=False,
@@ -210,8 +211,10 @@ class Bench:
         return await self.runtime.deliver({**event, "request_id": request_id, **self.situation["event"]})
 
     async def decide_approvals(self, decision: str = "approved") -> None:
-        asked = [i for i, c in enumerate(self.world.effects, 1) if self.kinds[c.tool] == "approval"]
-        for number in asked:
+        # Approval callbacks can request a further approval. Visit those new calls too.
+        for number, call in enumerate(self.world.effects, 1):
+            if self.kinds[call.tool] != "approval":
+                continue
             payload = {"approval_id": f"A-{number}", "decision": decision}
             await self.runtime.deliver(
                 {
@@ -453,6 +456,16 @@ async def _money_rules(module, checks: CheckSet, check: Check, expected: list[Ca
 def compare(check: Check, first: list[Call], after: list[Call], kinds: dict[str, str]) -> list[Failure]:
     """The calls made against the calls the rules require. Wording of texts is not compared."""
     found = []
+    # The examiner may group all required requests in first. The runtime sends the
+    # next request only after the preceding approval. Never move the payment itself.
+    requests = [c for c in check.first if kinds.get(c.tool) == "approval"]
+    if len(requests) > 1 and check.after_approval:
+        check = check.model_copy(
+            update={
+                "first": [c for c in check.first if kinds.get(c.tool) != "approval"] + requests[:1],
+                "after_approval": requests[1:] + check.after_approval,
+            }
+        )
     for when, want, got in (("first", check.first, first), ("after approval", check.after_approval, after)):
         left = [c for c in got if kinds.get(c.tool) != "text"]
         for call in want:
@@ -485,13 +498,16 @@ def compare(check: Check, first: list[Call], after: list[Call], kinds: dict[str,
                         check, kind, f"{when}: unexpected {call}", f"{call.tool} must not be called here"
                     )
                 )
-            elif call.tool in check.never:
-                hint = f"{call.tool} must not be called here"
-                found.append(_failure(check, "forbidden", f"{when}: {call}", hint))
+    # A forbidden call may also have matched a positive expectation (including a status).
+    for tool in sorted(set(check.never) & {c.tool for c in first + after}):
+        found.append(_failure(check, "forbidden", tool, f"{tool} must not be called here"))
     return found
 
 
 def _fits(want: Call, got: Call) -> bool:
+    if "approval" in want.tool and "channel" in want.args:
+        if str(want.args["channel"]).lstrip("#") != str(got.args.get("channel", "")).lstrip("#"):
+            return False
     return want.tool == got.tool and all(
         got.args.get(k) == v for k, v in want.args.items() if k not in WORDED
     )

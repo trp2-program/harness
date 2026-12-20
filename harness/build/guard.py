@@ -18,6 +18,26 @@ BANNED_NAMES = {
 REQUIRED = {"customer_text": 2, "fetch": 3, "decide": 3, "on_error": 2}
 
 
+def _claim_in_intent(node: ast.Compare) -> bool:
+    """Catch complaint substring tests on intent, including the common local alias."""
+    if not isinstance(node.left, ast.Constant) or node.left.value not in (
+        "spoil",
+        "spoiled",
+        "missing",
+        "damage",
+        "damaged",
+        "defect",
+        "defective",
+        "wrong",
+    ):
+        return False
+    target = node.comparators[0]
+    return isinstance(node.ops[0], (ast.In, ast.NotIn)) and (
+        (isinstance(target, ast.Name) and target.id == "intent")
+        or (isinstance(target, ast.Attribute) and target.attr == "intent")
+    )
+
+
 def problems_in(source: str) -> list[str]:
     try:
         tree = ast.parse(source)
@@ -25,7 +45,12 @@ def problems_in(source: str) -> list[str]:
         return [f"line {e.lineno}: {e.msg}"]
     found = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+        if isinstance(node, ast.Compare) and _claim_in_intent(node):
+            found.append(
+                f"line {node.lineno}: check reading.claims for the complaint, "
+                "not words in intent. A missing item can have intent refund and missing_parts=True."
+            )
+        elif isinstance(node, ast.Import):
             found += [f"import {a.name} is not allowed" for a in node.names if a.name not in ALLOWED_IMPORTS]
         elif isinstance(node, ast.ImportFrom) and (node.level or node.module not in ALLOWED_IMPORTS):
             found.append(f"import from {node.module} is not allowed")

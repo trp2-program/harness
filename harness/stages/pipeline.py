@@ -26,7 +26,7 @@ from harness.build.services import NOTES, service_tools
 from harness.deploy.supervisor import release_folder, runtime_pin, vendor_runtime
 from harness.discovery.interview import Interview
 from harness.discovery.mold import Mold, amend_mold, write_mold
-from harness.discovery.vocabulary import reading_for
+from harness.discovery.vocabulary import reading_for, with_evidence
 from harness.records.ledger import Ledger
 from harness.repos.git import GitError
 from harness.repos.homes import HomeError
@@ -267,6 +267,10 @@ class Pipeline:
                 mold.reading = await reading_for(stage.models, mold, tools)
             mold.save(repo.path / "mold" / "mold.yaml")
             log.info("%s reading adds %s", product_id, mold.reading or "nothing")
+        extended = with_evidence(mold, mold.reading or {})
+        if extended != mold.reading:
+            mold.reading = extended
+            mold.save(repo.path / "mold" / "mold.yaml")
         situation = None
         if unknown_reads(tools):
             # tools the service notes do not describe: learn their answers, so checks use this client's data

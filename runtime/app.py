@@ -188,6 +188,18 @@ class Runtime:
             )
             actions = [Action.model_validate(a) for a in pending[0 if approved else 1]]
             ticket = {"kind": "approval.decided", "payload": {**payload, "ticket_id": payload.get("subject")}}
+            # A second approval in the continuation is another wait, not permission to pay.
+            for index, action in enumerate(actions):
+                if approved and "approval" in action.tool:
+                    # Delay every remaining effect until the full chain is authorized.
+                    result = await self.services.act(action)
+                    remaining = actions[:index] + actions[index + 1 :]
+                    self.state.save_pending(
+                        result["approval_id"], [a.model_dump() for a in remaining], pending[1]
+                    )
+                    summary = "waiting for the next approval"
+                    self.state.save_event(event_id, {"summary": summary})
+                    return "deferred", summary
             done_all = await self._run_or_hand_off(ticket, actions)
             summary = f"approval {approval_id} {'approved' if approved else 'rejected'}; done"
             if not done_all:

@@ -76,8 +76,21 @@ async def reading_for(models, mold: Mold, tools: list[dict], sleep=asyncio.sleep
         raw = await _ask(models, messages, schema, 2000, sleep)
     except Exception as e:  # noqa: BLE001 - the fixed list still reads every message
         log.warning("no client reading vocabulary: %s", e)
-        return {}
-    return tidy(raw, allowed)
+        raw = {}
+    return with_evidence(mold, tidy(raw, allowed))
+
+
+def with_evidence(mold: Mold, extra: dict) -> dict:
+    """Evidence is a customer claim, even when no write tool takes it as an argument."""
+    text = " ".join(r.text.lower() for r in mold.rules)
+    claims = list(extra.get("claims", []))
+    for word, name, when in (
+        ("photo", "has_photo", "the customer supplied a photo, not just a promise to send one"),
+        ("spoil", "spoiled", "the customer reports spoiled food"),
+    ):
+        if word in text and not any(c["name"] == name for c in claims):
+            claims.append({"name": name, "when": when})
+    return {**extra, "claims": claims} if claims else extra
 
 
 # words of facts that the clock, an amount or a record settles; a reader can only guess them, mostly as false
