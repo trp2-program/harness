@@ -1,0 +1,101 @@
+{
+ "planted": 10,
+ "caught": 0,
+ "released_fails": [
+  "C1",
+  "C11",
+  "C13",
+  "C2",
+  "C6",
+  "C7",
+  "C8",
+  "C9",
+  "I1",
+  "I5",
+  "P1",
+  "P17",
+  "P21"
+ ],
+ "mutants": [
+  {
+   "file": "m1.py",
+   "kind": "limit",
+   "line": 19,
+   "what": "APPROVAL_LIMIT = 30000 -> APPROVAL_LIMIT = 30100",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m2.py",
+   "kind": "boundary",
+   "line": 219,
+   "what": "base <= 0 -> base < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m3.py",
+   "kind": "boundary",
+   "line": 241,
+   "what": "base <= 0 -> base < 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m4.py",
+   "kind": "boundary",
+   "line": 272,
+   "what": "moment(created, tz) <= deadline -> moment(created, tz) < deadline",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m5.py",
+   "kind": "boundary",
+   "line": 279,
+   "what": "wk > 52 -> wk >= 52",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m6.py",
+   "kind": "boundary",
+   "line": 531,
+   "what": "refund >= APPROVAL_LIMIT -> refund > APPROVAL_LIMIT",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m7.py",
+   "kind": "boundary",
+   "line": 202,
+   "what": "q > 0 -> q >= 0",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m8.py",
+   "kind": "boundary",
+   "line": 239,
+   "what": "qty > 1 -> qty >= 1",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m9.py",
+   "kind": "boundary",
+   "line": 341,
+   "what": "moment(created, tz) > deadline -> moment(created, tz) >= deadline",
+   "caught": false,
+   "by": []
+  },
+  {
+   "file": "m10.py",
+   "kind": "boundary",
+   "line": 526,
+   "what": "refund <= 0 -> refund < 0",
+   "caught": false,
+   "by": []
+  }
+ ]
+}

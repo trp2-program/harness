@@ -1,0 +1,217 @@
+{
+ "passed": false,
+ "checks": 33,
+ "failures": [
+  {
+   "check_id": "C11",
+   "rule_ids": [
+    "R16"
+   ],
+   "kind": "approval",
+   "detail": "first: want tool='teamchat_request_approval' args={'channel': 'accounts', 'subject': 'T-2417', 'amount': 41950, 'reason': 'Missing-item refund ≥ €300: Lemon herb chicken €14.50 + Butternut squash 20 × €13.50 = €419.50 (R16)'}, got [Call(tool='teamchat_request_approval', args={'channel': 'accounts', 'subject': 'T-2417', 'amount': 2800, 'reason': 'missing item Lemon herb chicken with roast carrots, Butternut squash and sage risotto'})]",
+   "hint": "the amount given to teamchat_request_approval is too low",
+   "case": "Missing items total €350.00 in a single refund — ≥ €300.00 so Aoife's approval in accounts is needed before money moves"
+  },
+  {
+   "check_id": "C11",
+   "rule_ids": [
+    "R16"
+   ],
+   "kind": "money",
+   "detail": "after approval: want tool='payments_refund' args={'order_id': 'LP-58831', 'amount': 41950, 'reason': 'Missing items refund R16'}, got [Call(tool='payments_refund', args={'order_id': 'LP-58831', 'amount': 2800, 'reason': 'missing item Lemon herb chicken with roast carrots, Butternut squash and sage risotto, rules R13, R16, R29'}), Call(tool='helpdesk_set_status', args={'ticket_id': 'T-2417', 'status': 'solved'})]",
+   "hint": "the amount given to payments_refund is too low",
+   "case": "Missing items total €350.00 in a single refund — ≥ €300.00 so Aoife's approval in accounts is needed before money moves"
+  },
+  {
+   "check_id": "C12",
+   "rule_ids": [
+    "R16"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'ticket_id': 'T-2417', 'status': 'pending'}, got []",
+   "hint": "the final status is wrong",
+   "case": "Missing-item refund is €25.00 — above the €20 threshold but below €300, so Aoife's approval is still required under the new R16 wording"
+  },
+  {
+   "check_id": "C13",
+   "rule_ids": [
+    "R29"
+   ],
+   "kind": "approval",
+   "detail": "first: want tool='teamchat_request_approval' args={'channel': 'office-orders', 'subject': 'T-2417', 'amount': 0, 'reason': 'Office order skip for week 2026-W12 requires Tomás approval (R29)'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-2417', 'status': 'pending'})]",
+   "hint": "teamchat_request_approval should have been called and was not",
+   "case": "Office order skip request — R29 requires Tomás's approval in office-orders before processing, even though no money moves"
+  },
+  {
+   "check_id": "C13",
+   "rule_ids": [
+    "R29"
+   ],
+   "kind": "other",
+   "detail": "both opinions want subscription_skip",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Office order skip request — R29 requires Tomás's approval in office-orders before processing, even though no money moves"
+  },
+  {
+   "check_id": "C13",
+   "rule_ids": [
+    "R29"
+   ],
+   "kind": "approval",
+   "detail": "both opinions want teamchat_request_approval",
+   "hint": "teamchat_request_approval should have been called and was not",
+   "case": "Office order skip request — R29 requires Tomás's approval in office-orders before processing, even though no money moves"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C11",
+   "title": "Missing items total €350.00 in a single refund — ≥ €300.00 so Aoife's approval in accounts is needed before money moves",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "subject": "T-2417",
+       "amount": 41950,
+       "reason": "Missing-item refund ≥ €300: Lemon herb chicken €14.50 + Butternut squash 20 × €13.50 = €419.50 (R16)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-2417",
+       "status": "pending"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "LP-58831",
+       "amount": 41950,
+       "reason": "Missing items refund R16"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-2417",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "accounts",
+       "subject": "T-2417",
+       "amount": 14950,
+       "reason": "Missing-item refund for order LP-58831: Lemon herb chicken with roast carrots €14.50 + Butternut squash and sage risotto €135.00 (10×€13.50) = €149.50"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "payments_refund",
+      "args": {
+       "order_id": "LP-58831",
+       "amount": 14950,
+       "reason": "Missing items: Lemon herb chicken with roast carrots and Butternut squash and sage risotto (ticket T-2417)"
+      }
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-2417",
+       "text": "Hi Niamh, sorry about the missing items in your box! We've requested approval and will refund €149.50 (€14.50 + €135.00) to your card as soon as it's confirmed. Per our missing-item refund policy (R13), we'll have this sorted promptly. The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-2417",
+       "status": "pending"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C13",
+   "title": "Office order skip request — R29 requires Tomás's approval in office-orders before processing, even though no money moves",
+   "examiner": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "office-orders",
+       "subject": "T-2417",
+       "amount": 0,
+       "reason": "Office order skip for week 2026-W12 requires Tomás approval (R29)"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-2417",
+       "status": "pending"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "LP-SUB-77204",
+       "week": "2026-W12"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-2417",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "teamchat_request_approval",
+      "args": {
+       "channel": "office-orders",
+       "subject": "T-2417",
+       "amount": 0,
+       "reason": "Office order LP-58831 skip request for week 2026-W12 requires approval per R29"
+      }
+     }
+    ],
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "LP-SUB-77204",
+       "week": "2026-W12"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-2417",
+       "status": "solved"
+      }
+     }
+    ]
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}

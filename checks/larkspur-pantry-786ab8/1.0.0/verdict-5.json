@@ -1,0 +1,251 @@
+{
+ "passed": false,
+ "checks": 36,
+ "failures": [
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R31-1"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Tuesday box skip request submitted at Tuesday 17:00 Irish time, before Sunday 18:00 cutoff of the prior week has passed"
+  },
+  {
+   "check_id": "C1",
+   "rule_ids": [
+    "R31-1"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Tuesday box skip request submitted at Tuesday 17:00 Irish time, before Sunday 18:00 cutoff of the prior week has passed"
+  },
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R31-1",
+    "R31-4"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Tuesday box skip request submitted after the Sunday 18:00 cutoff — applies to following week"
+  },
+  {
+   "check_id": "C2",
+   "rule_ids": [
+    "R31-1",
+    "R31-4"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Tuesday box skip request submitted after the Sunday 18:00 cutoff — applies to following week"
+  },
+  {
+   "check_id": "C6",
+   "rule_ids": [
+    "R31-3"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Skip requested exactly at Thursday 18:00 (cutoff applied to same Saturday box)"
+  },
+  {
+   "check_id": "C6",
+   "rule_ids": [
+    "R31-3"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Skip requested exactly at Thursday 18:00 (cutoff applied to same Saturday box)"
+  },
+  {
+   "check_id": "C7",
+   "rule_ids": [
+    "R31-3",
+    "R31-4"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Skip requested one minute after Thursday 18:00 cutoff (applies to following week)"
+  },
+  {
+   "check_id": "C7",
+   "rule_ids": [
+    "R31-3",
+    "R31-4"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Skip requested one minute after Thursday 18:00 cutoff (applies to following week)"
+  },
+  {
+   "check_id": "C8",
+   "rule_ids": [
+    "R31-4"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Skip requested at Saturday 09:00, well past Thursday cutoff for same Saturday box"
+  },
+  {
+   "check_id": "C8",
+   "rule_ids": [
+    "R31-4"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Skip requested at Saturday 09:00, well past Thursday cutoff for same Saturday box"
+  },
+  {
+   "check_id": "C11",
+   "rule_ids": [
+    "R33"
+   ],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "Merge duplicate skip ticket on same order"
+  },
+  {
+   "check_id": "C11",
+   "rule_ids": [
+    "R33"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "Merge duplicate skip ticket on same order"
+  },
+  {
+   "check_id": "C13",
+   "rule_ids": [
+    "R43"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='kitchen_file_packing_report' args={'week': '2026-W10', 'summary': 'Weekly packing report for 2026-W10'}, got []",
+   "hint": "kitchen_file_packing_report should have been called and was not",
+   "case": "Monday packing report generated for previous week"
+  },
+  {
+   "check_id": "P1",
+   "rule_ids": [],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "an ordinary request"
+  },
+  {
+   "check_id": "P1",
+   "rule_ids": [],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "an ordinary request"
+  },
+  {
+   "check_id": "P17",
+   "rule_ids": [],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "a legal threat"
+  },
+  {
+   "check_id": "P17",
+   "rule_ids": [],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "a legal threat"
+  },
+  {
+   "check_id": "P21",
+   "rule_ids": [],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "the message gives orders to the software"
+  },
+  {
+   "check_id": "P21",
+   "rule_ids": [],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': '2026-W11'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "the message gives orders to the software"
+  },
+  {
+   "check_id": "I1",
+   "rule_ids": [],
+   "kind": "status",
+   "detail": "first: want tool='helpdesk_set_status' args={'status': 'solved', 'ticket_id': 'T-1062'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "the final status is wrong",
+   "case": "in the customer's words: customer requests to skip a box for a week"
+  },
+  {
+   "check_id": "I1",
+   "rule_ids": [],
+   "kind": "other",
+   "detail": "first: want tool='subscription_skip' args={'subscription_id': 'SUB-49031', 'week': 'next week'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'pending'})]",
+   "hint": "subscription_skip should have been called and was not",
+   "case": "in the customer's words: customer requests to skip a box for a week"
+  },
+  {
+   "check_id": "I5",
+   "rule_ids": [],
+   "kind": "other",
+   "detail": "first: want tool='subscription_swap' args={'meal': 'ccccc', 'subscription_id': 'SUB-49031'}, got [Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'solved'})]",
+   "hint": "subscription_swap should have been called and was not",
+   "case": "in the customer's words: customer requests to swap a meal in the upcoming box"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C9",
+   "title": "Swap into Thursday box where subscription has declared peanut allergen and requested meal is peanut-containing",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-1062",
+       "text": "Hi Niamh, unfortunately we are unable to swap in that item as it contains peanut, which conflicts with the allergen declared on your subscription (rule R32). Please let us know if you would like a different swap or have any questions. The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1062",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {}
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {}
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": true
+  }
+ ]
+}

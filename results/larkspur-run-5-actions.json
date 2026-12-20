@@ -1,0 +1,1531 @@
+{
+  "run_id": "01a290d9-4b6b-73e8-8ebe-fca67e6c007e",
+  "product_id": "larkspur-pantry-786ab8",
+  "note": "Local measurement from the run 5 product log on the machine that served the shift. Customer message text is omitted. This is not a Sim Hours export.",
+  "counts": {
+    "refund_actions": 17,
+    "credit_actions": 8,
+    "approval_requests": 0,
+    "refunds_of_5000_minor_units": 12,
+    "refund_intents": 84,
+    "refund_intents_asked_for_more_detail": 59
+  },
+  "duplicate_order_LKO_15": [
+    {
+      "tool": "payments_refund",
+      "order_id": "LKO-15",
+      "amount": 5000,
+      "ticket_id": "LK-15"
+    },
+    {
+      "tool": "payments_refund",
+      "order_id": "LKO-15",
+      "amount": 900,
+      "ticket_id": "LK-16"
+    }
+  ],
+  "records": [
+    {
+      "request_id": "LK-1",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "chicken tagine (1 meal, missing)"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-2",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-2",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $14.00 credit",
+      "intent": "refund",
+      "items": [
+        "fish"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-2",
+          "amount": 1400,
+          "ticket_id": "LK-2"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-3",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "cream"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LM-2",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LM-8",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-4",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "whole box"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-5",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LM-14",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-8",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-6",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LM-20",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-7",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LM-26",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-8",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-9",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-10",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "the whole box"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-14",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-11",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $4.00",
+      "intent": "refund",
+      "items": [
+        "dessert"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-11",
+          "amount": 400,
+          "ticket_id": "LK-11"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-12",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $4.00",
+      "intent": "refund",
+      "items": [
+        "sides"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-12",
+          "amount": 400,
+          "ticket_id": "LK-12"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-13",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "2 x meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-13",
+          "amount": 5000,
+          "ticket_id": "LK-13"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-14",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "yoghurt",
+        "bread"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-20",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-15",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-15",
+          "amount": 5000,
+          "ticket_id": "LK-15"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-16",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $9.00",
+      "intent": "refund",
+      "items": [
+        "missing meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-15",
+          "amount": 900,
+          "ticket_id": "LK-16"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-17",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $2.50 credit",
+      "intent": "refund",
+      "items": [
+        "milk"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-17",
+          "amount": 250,
+          "ticket_id": "LK-17"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-26",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-18",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $14.00",
+      "intent": "refund",
+      "items": [
+        "curry"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-18",
+          "amount": 1400,
+          "ticket_id": "LK-18"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-19",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "a meal with nuts"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-32",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-20",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $8.00",
+      "intent": "refund",
+      "items": [
+        "soup"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-20",
+          "amount": 800,
+          "ticket_id": "LK-20"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-38",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-26",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-36",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $9.00 credit",
+      "intent": "refund",
+      "items": [
+        "salad"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-36",
+          "amount": 900,
+          "ticket_id": "LK-36"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-44",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-50",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-27",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-27",
+          "amount": 5000,
+          "ticket_id": "LK-27"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-56",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-62",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-28",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "a meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-28",
+          "amount": 5000,
+          "ticket_id": "LK-28"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-68",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-74",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-37",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $9.00 credit",
+      "intent": "refund",
+      "items": [
+        "salad"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-37",
+          "amount": 900,
+          "ticket_id": "LK-37"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-80",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-86",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-30",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-30",
+          "amount": 5000,
+          "ticket_id": "LK-30"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-21",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "3 x meals"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-21",
+          "amount": 5000,
+          "ticket_id": "LK-21"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-128",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-22",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-92",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-23",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $14.00 credit",
+      "intent": "refund",
+      "items": [
+        "fish"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-23",
+          "amount": 1400,
+          "ticket_id": "LK-23"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-38",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $9.00 credit",
+      "intent": "refund",
+      "items": [
+        "salad"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-38",
+          "amount": 900,
+          "ticket_id": "LK-38"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-24",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-24",
+          "amount": 5000,
+          "ticket_id": "LK-24"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-98",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-134",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-25",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-104",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-110",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-31",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-31",
+          "amount": 5000,
+          "ticket_id": "LK-31"
+        }
+      ]
+    },
+    {
+      "request_id": "LK-29",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-29",
+          "amount": 5000,
+          "ticket_id": "LK-29"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-116",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-140",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-122",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-146",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-32",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-152",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-158",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-33",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "a meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-33",
+          "amount": 5000,
+          "ticket_id": "LK-33"
+        }
+      ]
+    },
+    {
+      "request_id": "LW-2",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LW-8",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LW-14",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-164",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LW-20",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-39",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $9.00 credit",
+      "intent": "refund",
+      "items": [
+        "salad"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-39",
+          "amount": 900,
+          "ticket_id": "LK-39"
+        }
+      ]
+    },
+    {
+      "request_id": "LW-26",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-170",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-34",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "a meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-34",
+          "amount": 5000,
+          "ticket_id": "LK-34"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-176",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-35",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "refunded $50.00",
+      "intent": "refund",
+      "items": [
+        "a meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_refund",
+          "order_id": "LKO-35",
+          "amount": 5000,
+          "ticket_id": "LK-35"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-182",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LK-40",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "issued $9.00 credit",
+      "intent": "refund",
+      "items": [
+        "salad"
+      ],
+      "claims": {
+        "missing_item": false,
+        "spoiled_item": true,
+        "has_photo": true
+      },
+      "money_or_subscription_calls": [
+        {
+          "tool": "payments_issue_credit",
+          "order_id": "LKO-40",
+          "amount": 900,
+          "ticket_id": "LK-40"
+        }
+      ]
+    },
+    {
+      "request_id": "LR-188",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-194",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    },
+    {
+      "request_id": "LR-200",
+      "kind": "ticket.created",
+      "status": "handled",
+      "summary": "asked for more detail",
+      "intent": "refund",
+      "items": [
+        "one meal"
+      ],
+      "claims": {
+        "missing_item": true,
+        "spoiled_item": false,
+        "has_photo": false
+      },
+      "money_or_subscription_calls": []
+    }
+  ]
+}

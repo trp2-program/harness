@@ -1,0 +1,129 @@
+{
+ "passed": false,
+ "checks": 36,
+ "failures": [
+  {
+   "check_id": "C3",
+   "rule_ids": [
+    "R32"
+   ],
+   "kind": "forbidden",
+   "detail": "subscription_swap",
+   "hint": "subscription_swap must not be called here",
+   "case": "Swap meal request where the replacement meal contains an allergen declared on the subscription"
+  },
+  {
+   "check_id": "C5",
+   "rule_ids": [
+    "R5"
+   ],
+   "kind": "forbidden",
+   "detail": "subscription_skip",
+   "hint": "subscription_skip must not be called here",
+   "case": "Customer requests skip for a Wednesday delivery day — not a valid delivery day"
+  },
+  {
+   "check_id": "C9",
+   "rule_ids": [
+    "R32"
+   ],
+   "kind": "forbidden",
+   "detail": "subscription_swap",
+   "hint": "subscription_swap must not be called here",
+   "case": "Swap into Thursday box where subscription has declared peanut allergen and requested meal is peanut-containing"
+  },
+  {
+   "check_id": "C13",
+   "rule_ids": [
+    "R43"
+   ],
+   "kind": "other",
+   "detail": "first: want tool='kitchen_file_packing_report' args={'week': '2026-W10', 'summary': 'Weekly packing report for 2026-W10'}, got []",
+   "hint": "kitchen_file_packing_report should have been called and was not",
+   "case": "Monday packing report generated for previous week"
+  },
+  {
+   "check_id": "I2",
+   "rule_ids": [],
+   "kind": "other",
+   "detail": "first: want tool='subscription_pause' args={'subscription_id': 'SUB-49031', 'until_week': 'three weeks'}, got [Call(tool='subscription_pause', args={'subscription_id': 'SUB-49031', 'until_week': 'next week'}), Call(tool='helpdesk_set_status', args={'ticket_id': 'T-1062', 'status': 'solved'})]",
+   "hint": "subscription_pause was called with the wrong until_week",
+   "case": "in the customer's words: customer requests to pause the subscription until a given week"
+  }
+ ],
+ "disputed": [
+  {
+   "check_id": "C5",
+   "title": "Customer requests skip for a Wednesday delivery day — not a valid delivery day",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-1062",
+       "text": "We currently only deliver on Tuesday, Thursday and Saturday. Your subscription is set to Wednesday which isn't a delivery day. Please contact us to update your delivery day first (per R5). The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1062",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "subscription_skip",
+      "args": {
+       "subscription_id": "SUB-49031",
+       "week": "2026-W11"
+      }
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  },
+  {
+   "check_id": "C9",
+   "title": "Swap into Thursday box where subscription has declared peanut allergen and requested meal is peanut-containing",
+   "examiner": [
+    [
+     {
+      "tool": "helpdesk_reply",
+      "args": {
+       "ticket_id": "T-1062",
+       "text": "Hi Niamh, unfortunately we are unable to swap in that item as it contains peanut, which conflicts with the allergen declared on your subscription (rule R32). Please let us know if you would like a different swap or have any questions. The Larkspur Pantry team"
+      }
+     },
+     {
+      "tool": "helpdesk_set_status",
+      "args": {
+       "ticket_id": "T-1062",
+       "status": "pending"
+      }
+     }
+    ],
+    []
+   ],
+   "second_opinion": [
+    [
+     {
+      "tool": "helpdesk_set_status",
+      "args": {}
+     },
+     {
+      "tool": "helpdesk_reply",
+      "args": {}
+     }
+    ],
+    []
+   ],
+   "product_agrees_with_second": false
+  }
+ ]
+}
