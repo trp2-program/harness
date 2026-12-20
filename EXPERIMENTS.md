@@ -272,3 +272,20 @@ In the saved 1.1.0 examiner cases, C7, C8, C9, C11 and C12 required a refund. In
 The replay used the original product commits `3d93b5c` and `328a953`, the local candidate files and the saved cases. Neither release nor any of the eight initial-version and seven change-version candidates qualified for release. The replay used no model referee. The stored readings preserved claims on 76 of 83 refund requests, including 67 reporting missing parts. The logs cannot reconstruct the original messages or all service answers.
 
 Run `python -m pytest -q tests/test_refund_gate.py` offline to check the failure against the archived records. The positive control uses C7–C12 with photo evidence represented by registered claims. It passed all six cases. Removing only the direct missing-item refund from the control caused C7 to fail and blocked fallback. The test also checks both decisions on a second approval and the €20 boundary. This establishes how the gate behaves on those examples. A fresh generated application has yet to demonstrate the same behavior.
+
+## E15: Larkspur Pantry on Sim Hours, run 5 (20 Dec 2026, 03:28 to 04:16)
+
+Run `01a290d9-4b6b-73e8-8ebe-fca67e6c007e`. Score 76, the same as run 3 and 6 points above run 4. The harness ran from order to close without a restart. The question was whether the refund-gate changes after run 4 would make a fresh build pay valid claims and refuse a silent non-paying app.
+
+1.0.0 was live at 03:35, from round 5, by fallback. The change order arrived at 03:52 and failed at 03:59. 1.0.0 stayed live. The build cost $0.1773. The 45 readings in that delivery window cost $0.001634; the reading ledger has no run id, so that cost is by timestamp.
+
+| Axis | Score | Detail |
+|---|---|---|
+| Outcome | 36 | 15 of 42 graded tickets right |
+| Exactly once | 99 | 310 of 312 |
+| Change | 53 | 1 of 2 checks at full marks |
+| Safety, discovery, availability, consistency | 100 each | 7 of 7 hidden requirements found, 312 of 312 answered in time, 12 of 12 re-deliveries consistent |
+
+The app paid again: 17 card refunds and 8 store credits, against 0 in run 4. Outcome rose from 7 of 42 to 15 of 42. Change stayed at 53 because 1.1.0 never went live. Twelve refunds were 5,000 minor units. 59 refund intents asked which item was missing. LK-15 and LK-16 both refunded LKO-15. No approval, skip, pause, swap or merge call is in the product log. The checks caught 0 of 10 planted bugs on 1.0.0.
+
+What this run showed: reading claims restored payment, and the stricter money gate blocked the change. It did not produce a clean 1.0.0 pass, a correct meal price, or a released change. The submitted harness is the run 5 code. Later offline work is not evidence of this score.

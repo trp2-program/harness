@@ -2,7 +2,7 @@
 
 ## Shape
 
-An app is two parts. The **runtime** (`runtime/`) is fixed, written once and tested: it takes deliveries, removes repeats, calls the client's services with idempotency keys, retries, and waits for approvals. The **decision module** (`app/module.py`) is written by a model for each client. It is a pure function from the event, the facts the runtime fetched and the reading of the message to a list of actions. It cannot import, open files, read the clock or call a service (`harness/build/guard.py`). Money rules therefore sit in checkable code, and exactly-once is never left to generated code.
+An app is two parts. The **runtime** (`runtime/`) is fixed, written once and tested: it takes deliveries, removes repeats, calls the client's services with idempotency keys, retries, and waits for approvals. The **decision module** (`app/module.py`) is written by a model for each client. It is a pure function from the event, the facts the runtime fetched and the reading of the message to a list of actions. It cannot import, open files, read the clock or call a service (`harness/build/guard.py`). Money rules therefore sit in checkable code. The runtime answers a repeated delivery from its first result and sends an idempotency key with each mutating call. Two different tickets about the same order are still two decisions, unless the module merges them.
 
 A model reads each customer message, but only into a fixed form: intent, items, claims and, per client, a few extra fields. It never returns an amount or an action. Customer text is passed as data, and instruction-like text is noted and ignored.
 
@@ -32,7 +32,7 @@ Builders get the spec, the plan, notes on the services and, after a failure, a h
 2. The seven blind builds run every case. What at least three of them, more than half and from two model families, do becomes what the case requires. Unsettled cases keep the examiner's answer.
 3. Each build runs in its own process without keys. On top of the cases, every build must never move money before approval, keep the same keys when an event is repeated, ignore instructions in a message, and give the same amount three times.
 4. A failed safety or approval check always blocks. A failed rule check blocks unless a second model, asked blind, disagrees with the check or cannot settle it. Even then, a payment or approval that both opinions want and the build never makes still counts.
-5. If no round passes, the safe build with the fewest failures is released, and its failures are filed as an issue and counted in the release notes.
+5. If no round passes, the safe build with the fewest failures is released, and its failures are filed as an issue and counted in the release notes. A finished gate stage is not a passed verdict: Larkspur run 5 released 1.0.0 this way after five saved verdicts that all failed.
 
 After each release the harness plants up to ten bugs in the module and records which ones the checks catch (`mutations.json`). Z3 looks for contradictions in the money rules.
 

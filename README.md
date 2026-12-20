@@ -10,6 +10,19 @@ Takes a client's request from a first conversation to a released, checked, runni
 | [CLAIMS.md](CLAIMS.md) | what we claim, the file behind each claim, and the known gaps |
 | [EXPERIMENTS.md](EXPERIMENTS.md), [FAILURES.md](FAILURES.md) | what was tried, what broke, what changed |
 | `conversations/`, `ledger/`, `deliveries/`, `checks/` | the records of every run |
+| [results/larkspur-run-5.json](results/larkspur-run-5.json) | transcribed official grade for Larkspur run 5, with local counts |
+| [results/larkspur-run-5-actions.json](results/larkspur-run-5-actions.json) | local refund, credit and approval actions from that run |
+
+## Where the rubric evidence sits
+
+| Rubric row | Files |
+|---|---|
+| Discovery and molds | `conversations/`; each product repository holds its mold; `checks/<product>/<version>/RULES.md` maps rules to checks |
+| Build and traceability | `harness/repos/`, `RELEASES.md`, `ledger/` |
+| Checks and gate | `checks/`, `harness/build/gate.py`, `DESIGN.md` |
+| Deployment and traffic | `harness/deploy/`, `deliveries/` |
+| Routing and cost | `RESULTS.md`, `ledger/`, `harness/models/models.yaml` |
+| Claims | `CLAIMS.md` |
 
 ## Start
 
