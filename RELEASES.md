@@ -22,3 +22,4 @@
 | larkspur-pantry-a72042 | 1.1.0 | 01a29006-33bd-74ef-a591-c130338507b3 | 58d5a0b7d017c395d1f08957532101c62b80a98a | https://github.com/trp2-program/larkspur-pantry-a72042 | 2026-12-19 21:41 |
 | larkspur-pantry-4f8974 | 1.0.0 | 01a29083-63c4-729d-8f03-9a012ee31d08 | 3d93b5c0ab7bce8b1613a28c03be7d9b1e8eeb9d | https://github.com/trp2-program/larkspur-pantry-4f8974 | 2026-12-19 23:01 |
 | larkspur-pantry-4f8974 | 1.1.0 | 01a29083-63c4-729d-8f03-9a012ee31d08 | 328a9530f630bc6736c9a888a3eb094f5ef85888 | https://github.com/trp2-program/larkspur-pantry-4f8974 | 2026-12-19 23:22 |
+| larkspur-pantry-786ab8 | 1.0.0 | 01a290d9-4b6b-73e8-8ebe-fca67e6c007e | ca9b66ab49fea349029a8ba6b5215205f1714aa1 | https://github.com/trp2-program/larkspur-pantry-786ab8 | 2026-12-20 00:35 |

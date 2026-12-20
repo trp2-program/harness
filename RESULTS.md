@@ -33,8 +33,11 @@ The tables from "Runs on Sim Hours" down are built by `scripts/build_records.py`
 | 99a40163f5fd | larkspur-pantry | 70 | larkspur-pantry-09e1a5 | 311 | 0.1428 | 0.00046 | 3711 |
 | c130338507b3 | larkspur-pantry | 76 | larkspur-pantry-a72042 | 317 | 0.2832 | 0.00089 | 2439 |
 | 9a012ee31d08 | larkspur-pantry | 70 | larkspur-pantry-4f8974 | 311 | 0.0979 | 0.00031 | 671 |
+| fca67e6c007e | larkspur-pantry | 76 | larkspur-pantry-786ab8 | 311 | 0.1773 | 0.00057 | 884 |
 
-Building cost $1.1028 over 306 stage runs. Reading customers' messages cost $0.0048 over 291 readings (`ledger/readings.jsonl`). Runs are named by the last part of their id.
+Building cost $1.2801 over 340 stage runs. Reading customers' messages cost $0.0064 over 336 readings (`ledger/readings.jsonl`). Runs are named by the last part of their id.
+
+The delivery counts above leave out `refund.settled` notices. Larkspur run 5 therefore shows 311 deliveries: 310 tickets and 1 packing report. The official grade for that run counted 312 cases. Version 1.1.0 of `larkspur-pantry-786ab8` was built and gated, and it was never released, so it does not appear under accepted changes or versions served.
 
 ## Per stage
 
@@ -151,6 +154,16 @@ Building cost $1.1028 over 306 stage runs. Reading customers' messages cost $0.0
 | 9a012ee31d08 | gate | 3 | 0 | 0 | 0 | 0.0000 | 12 | 0 |
 | 9a012ee31d08 | deploy | 2 | 0 | 0 | 0 | 0.0000 | 3 | 0 |
 | 9a012ee31d08 | release | 2 | 0 | 0 | 0 | 0.0000 | 8 | 0 |
+| fca67e6c007e | discover | 1 | 1 | 1611 | 748 | 0.0000 | 39 | 0 |
+| fca67e6c007e | mold | 2 | 4 | 3841 | 3150 | 0.0007 | 89 | 0 |
+| fca67e6c007e | reading | 1 | 1 | 1331 | 600 | 0.0000 | 1 | 0 |
+| fca67e6c007e | samples | 2 | 2 | 3686 | 2192 | 0.0012 | 81 | 0 |
+| fca67e6c007e | examine | 2 | 10 | 40863 | 22446 | 0.0042 | 59 | 0 |
+| fca67e6c007e | plan | 1 | 7 | 20668 | 34329 | 0.0111 | 59 | 0 |
+| fca67e6c007e | implement | 12 | 53 | 920028 | 326065 | 0.1602 | 522 | 0 |
+| fca67e6c007e | gate | 11 | 0 | 0 | 0 | 0.0000 | 30 | 0 |
+| fca67e6c007e | deploy | 1 | 0 | 0 | 0 | 0.0000 | 1 | 0 |
+| fca67e6c007e | release | 1 | 0 | 0 | 0 | 0.0000 | 3 | 0 |
 
 ## Per accepted change
 
@@ -186,6 +199,7 @@ Building cost $1.1028 over 306 stage runs. Reading customers' messages cost $0.0
 | larkspur-pantry-a72042 | 1.1.0 | 174 | 156 | 18 | 0 | 4.5 | 185.8 |
 | larkspur-pantry-4f8974 | 1.0.0 | 141 | 125 | 16 | 0 | 5.0 | 20.0 |
 | larkspur-pantry-4f8974 | 1.1.0 | 170 | 170 | 0 | 0 | 4.4 | 246.0 |
+| larkspur-pantry-786ab8 | 1.0.0 | 311 | 307 | 4 | 0 | 4.8 | 454.1 |
 
 Times run from receiving a delivery to finishing it, so work held for a change order counts its wait.
 
@@ -212,5 +226,7 @@ Times run from receiving a delivery to finishing it, so work held for a change o
 | larkspur-pantry-4f8974 | 1.0.0 | 10 | 7 | 23 | 2 | 0 | 1 | 0 of 8 |
 | larkspur-pantry-4f8974 | 1.1.0 | 10 | 0 | 39 | 1 | 0 | 0 | 0 of 10 |
 | larkspur-pantry-5d980e | 1.0.0 | 11 | 3 | 19 | 4 | 0 | 7 | 1 of 10 |
+| larkspur-pantry-786ab8 | 1.0.0 | 12 | 4 | 36 | 5 | 12 | 1 | 0 of 10 |
+| larkspur-pantry-786ab8 | 1.1.0 | 12 | 0 | 33 | 6 | 8 | 2 | not run |
 | larkspur-pantry-a72042 | 1.0.0 | 10 | 4 | 21 | 6 | 0 | 4 | 0 of 10 |
 | larkspur-pantry-a72042 | 1.1.0 | 10 | 0 | 19 | 1 | 0 | 0 | 0 of 10 |
